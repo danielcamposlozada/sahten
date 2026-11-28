@@ -342,14 +342,15 @@ describe('demo de la pizzería y tour guiado', () => {
     expect(a.ev('PRODUCTS.every(p => mostradorFinalPrice(p) > p.receta_cost && p.receta_cost > 0)')).toBe(true);
     a.window.close();
   }, 60000);
-  it('el demo abre el tour solo; se puede salir, repetir desde Ajustes y recorrer hasta el final', async () => {
+  it('el demo ya no abre el tour solo (acción 10); se inicia desde Ajustes, se puede salir, repetir y recorrer hasta el final', async () => {
     const a = await app({}); await a.p.openDemo(); const d = a.window.document;
     await new Promise(r => setTimeout(r, 600));
-    expect(a.window.sahtenTour.isOpen()).toBe(true); expect(d.getElementById('st-tour')).toBeTruthy();
-    d.querySelector('[data-t=next]').click(); expect(d.querySelector('[role=dialog][aria-label="Tour guiado"]').textContent).toMatch(/Paso 2/);
-    d.querySelector('[data-t=skip]').click(); expect(a.window.sahtenTour.isOpen()).toBe(false);
+    expect(a.window.sahtenTour.isOpen()).toBe(false); expect(d.getElementById('st-tour')).toBeNull();
     await a.window.SAHTEN.projectUi.renderBackupPanel();
     const btn = Array.from(d.querySelectorAll('#aj-tab-ayuda button')).find(b => /Ver el tour/.test(b.textContent)); expect(btn).toBeTruthy();
+    btn.click(); expect(a.window.sahtenTour.isOpen()).toBe(true); expect(d.getElementById('st-tour')).toBeTruthy();
+    d.querySelector('[data-t=next]').click(); expect(d.querySelector('[role=dialog][aria-label="Tour guiado"]').textContent).toMatch(/Paso 2/);
+    d.querySelector('[data-t=skip]').click(); expect(a.window.sahtenTour.isOpen()).toBe(false);
     btn.click(); expect(a.window.sahtenTour.isOpen()).toBe(true);
     for (let i = 0; i < 20 && a.window.sahtenTour.isOpen(); i++) d.querySelector('[data-t=next]').click();
     expect(a.window.sahtenTour.isOpen()).toBe(false); expect(a.window.sahtenTour.seen()).toBe(true);

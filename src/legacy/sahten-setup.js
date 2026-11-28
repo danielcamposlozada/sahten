@@ -35,11 +35,14 @@ const css = `
 .sp-item{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:9px;cursor:pointer;font-size:13px}.sp-item:hover{background:var(--sand)}
 .sp-dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
 .sp-item.done .sp-dot{background:var(--green);border-color:var(--green);color:#fff}.sp-item.done .sp-t{color:var(--muted);text-decoration:line-through}
-.sg-tip{position:fixed;right:20px;bottom:20px;z-index:9400;max-width:340px;background:var(--card,#fff);color:var(--ink);border:1px solid var(--border);border-radius:16px;padding:16px 18px;box-shadow:0 16px 48px rgba(0,0,0,.22);animation:sgIn .25s ease}
-.sg-tip h5{margin:0 0 6px;font-size:14px}.sg-tip p{margin:0;font-size:13px;line-height:1.5;color:var(--ink);text-wrap:pretty}.sg-tip small{display:block;margin-top:6px;font-size:11px;color:var(--muted)}
-.sg-act{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:12px}
-@keyframes sgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@media(max-width:600px){.sw-grid2,.sw-yn{grid-template-columns:1fr}.sw-pal{grid-template-columns:repeat(2,1fr)}.sg-tip{left:12px;right:12px;bottom:84px;max-width:none}}`;
+/* Guía por sección: franja dentro del contenido del panel (no flota ni tapa nada; acción 10 de la auditoría de UX) */
+.sg-tip{position:relative;box-sizing:border-box;background:var(--card,#fff);color:var(--ink);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:var(--r,14px);padding:12px 52px 12px 16px;margin-bottom:16px;box-shadow:var(--shadow)}
+.sg-tip h5{margin:0 0 4px;font-size:14px}.sg-tip p{margin:0;font-size:13px;line-height:1.5;color:var(--ink);text-wrap:pretty}.sg-tip small{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
+.sg-act{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:flex-start;align-items:center;margin-top:10px}
+.sg-act .sw-btn,.sg-act .sw-link{min-height:44px}
+.sg-x{position:absolute;top:2px;right:2px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--r-md,10px);background:transparent;color:var(--muted);font:inherit;font-size:22px;line-height:1;cursor:pointer}
+.sg-x:hover{background:var(--sand);color:var(--ink)}
+@media(max-width:600px){.sw-grid2,.sw-yn{grid-template-columns:1fr}.sw-pal{grid-template-columns:repeat(2,1fr)}}`;
 const st=document.createElement('style'); st.textContent=css; document.head.appendChild(st);
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
@@ -219,19 +222,29 @@ const GUIDE={
   ajustes:['Ajustes','Tiers, canales de venta, respaldo y datos del proyecto.','Los tiers y canales cambian todos los precios.'],
   personalizacion:['Personalización','Nombre, logo y colores de tu negocio.','Cada proyecto tiene su propia identidad.']
 };
-const TKEY='sahten-guide';
+const TKEY='sahten-guide';   // formato sin cambios: {seccion:1, …, _off:1}
 const seen=()=>{ try{ return JSON.parse(localStorage.getItem(TKEY)||'{}'); }catch(e){ return {}; } };
 const markSeen=(o)=>{ try{ localStorage.setItem(TKEY,JSON.stringify(o)); }catch(e){} };
+// En Mostrador no se muestra: la prioridad es ver el primer producto, y su grilla ocupa toda la altura útil.
+const NO_STRIP={mostrador:1};
+function removeTip(){ const el=document.getElementById('sg-tip'); if(!el) return;
+  const had=el.contains(document.activeElement); el.remove();
+  if(had){ const m=document.getElementById('main-content'); m&&m.focus({preventScroll:true}); } }
 window.sahtenGuide=function(name,force){
-  const g=GUIDE[name]; const s=seen(); document.getElementById('sg-tip')?.remove();
-  if(!g||(!force&&(s._off||s[name]))) return;
+  // Va dentro del panel visible: si entretanto se pasó a otro (p. ej. Ajustes abre «Marca y apariencia»), no se toca nada.
+  if(window.currentPanel&&name!==window.currentPanel) return;
+  const g=GUIDE[name]; const s=seen(); removeTip();
+  if(!g||NO_STRIP[name]||(!force&&(s._off||s[name]))) return;
   if(document.getElementById('sw-ov')||document.getElementById('st-tour')) return;
-  const el=document.createElement('div'); el.id='sg-tip'; el.className='sg-tip';
-  el.innerHTML=`<h5>${g[0]}</h5><p>${g[1]}</p><small>${g[2]}</small><div class="sg-act"><button class="sw-link" onclick="sahtenGuideOff()">No mostrar más guías</button><button class="sw-btn pri" style="padding:7px 16px;font-size:13px" onclick="sahtenGuideOk('${name}')">Entendido</button></div>`;
-  document.body.appendChild(el);
+  const panel=document.getElementById('panel-'+name); if(!panel) return;
+  // «Ver el recorrido»: solo en Inicio y mientras el recorrido no se terminó. Nunca lo abre sola.
+  const tour=name==='dashboard'&&window.sahtenTour&&!window.sahtenTour.seen()?'<button type="button" class="sw-btn" data-sg-tour onclick="sahtenTour.start()">Ver el recorrido</button>':'';
+  const el=document.createElement('div'); el.id='sg-tip'; el.className='sg-tip'; el.setAttribute('role','note'); el.setAttribute('aria-labelledby','sg-tip-title');
+  el.innerHTML=`<h5 id="sg-tip-title">${g[0]}</h5><p>${g[1]}</p><small>${g[2]}</small><button type="button" class="sg-x" data-sg-close aria-label="Cerrar" title="Cerrar" onclick="sahtenGuideOk('${name}')">×</button><div class="sg-act"><button class="sw-btn pri" style="padding:7px 16px;font-size:13px" onclick="sahtenGuideOk('${name}')">Entendido</button>${tour}<button class="sw-link" onclick="sahtenGuideOff()">No mostrar más guías</button></div>`;
+  panel.insertBefore(el,panel.firstChild);
 };
-window.sahtenGuideOk=n=>{ const s=seen(); s[n]=1; markSeen(s); document.getElementById('sg-tip')?.remove(); };
-window.sahtenGuideOff=()=>{ const s=seen(); s._off=1; markSeen(s); document.getElementById('sg-tip')?.remove(); };
+window.sahtenGuideOk=n=>{ const s=seen(); s[n]=1; markSeen(s); removeTip(); };
+window.sahtenGuideOff=()=>{ const s=seen(); s._off=1; markSeen(s); removeTip(); };
 window.sahtenGuideReset=()=>{ markSeen({}); if(typeof currentPanel!=='undefined') sahtenGuide(currentPanel,true); };
 
 // ── Enganches ────────────────────────────────────────────

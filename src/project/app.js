@@ -168,7 +168,7 @@ export const project = {
       if (typeof w.sahtenOpenSetup === 'function') w.sahtenOpenSetup();
     } catch (e) { fail(e); }
   },
-  async openDemo() { try { await session.openText(serialize(demoFile()), null, 'Pizzería de ejemplo.sahten'); if (w.sahtenTour) setTimeout(() => w.sahtenTour.start(), 400); } catch (e) { fail(e); } },
+  async openDemo() { try { await session.openText(serialize(demoFile()), null, 'Pizzería de ejemplo.sahten'); } catch (e) { fail(e); } },   // el recorrido guiado ya no se abre solo: Ajustes › Esta app › Ayuda y tour, o «Ver el recorrido» en Inicio
   async save() { try { const r = await session.saveNow({ force: true }); if (r) toast('Proyecto guardado'); } catch (e) { fail(e); } },
   async saveAs() { try { await session.saveAs(); } catch (e) { fail(e); } },
   async duplicate() { const n = await w.sahtenAsk('Nombre de la copia:', (session.name || 'Proyecto') + ' (copia)'); if (!n) return; try { await session.duplicate(n); toast('Copia creada: ' + n); } catch (e) { fail(e); } },

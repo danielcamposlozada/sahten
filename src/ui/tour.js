@@ -1,5 +1,5 @@
 // Tour guiado: recorre las secciones con un recuadro que resalta el menú y explica qué hace cada una.
-// Se abre solo en el proyecto de ejemplo y se puede repetir cuando quieras: Ajustes › Esta app › Ayuda y tour.
+// No se abre solo: se inicia a pedido desde Ajustes › Esta app › Ayuda y tour, o con «Ver el recorrido» de la guía de Inicio.
 // Los textos están juntos acá para poder traducirlos (i18n) sin tocar la lógica.
 export const TOUR_STEPS = [
   { panel: 'dashboard', title: 'Bienvenido a Sahten', text: 'Este es el resumen de tu negocio: precios promedio, márgenes y gastos fijos. Te muestro en 1 minuto cómo se conecta todo. Podés salir cuando quieras.' },
