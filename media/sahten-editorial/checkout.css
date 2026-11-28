@@ -54,3 +54,12 @@ body[data-editorial-shell="pedir"] #menuwrap .price{margin-top:auto}
  body[data-editorial-shell="pedir"] #menuwrap .card .body{padding:0 0 14px}
  body[data-editorial-shell="pedir"] #menuwrap .card .ph{height:104px}
 }
+/* Carta en celular (acción 6): misma compactación que la plantilla, con las medidas de la web editorial. */
+@media(max-width:760px){
+ body[data-editorial-shell="pedir"] .catalog-heading{padding-block:4px 0}
+ body[data-editorial-shell="pedir"] .catalog-heading h1{font-size:28px;line-height:1.15;margin-bottom:4px}
+ body[data-editorial-shell="pedir"] #catalog-benefit{margin:0 0 8px}
+ body[data-editorial-shell="pedir"] #catalog-benefit>.catalog-benefit{flex-direction:row;padding:0 2px 0 12px;margin:0 0 4px}
+ body[data-editorial-shell="pedir"] #catalog-benefit>.catalog-benefit strong{font-size:14px;margin:0;padding:6px 0}
+ body[data-editorial-shell="pedir"] .catalog-offers-toggle{margin:0 0 4px}
+}
