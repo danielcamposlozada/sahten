@@ -29,6 +29,25 @@
 
 ---
 
+## 2026-11-28 — Publicación web (cookies, delivery, carta), reconciliación y color de la tarjeta de video 3 — Claude (Claude Code, Fable 5.2, director)
+
+- **Fecha y agente:** 28/11/2026, Claude (Claude Code), sesión directora.
+- **Objetivo solicitado:** el dueño pidió «publica todo lo que hay que publicar» y eligió «Cookies + delivery + carta»; después avisó que la tercera tarjeta de video de la portada estaba verde y no debía.
+- **Estado inicial observado:** `main` en `7aee7a2`; producción en el deployment `9dd85d7a-6f79-44e6-8be4-e7da432d0523` (run 46155237460), con el pin del flujo todavía en `ac179069`.
+- **Archivos inspeccionados:** `.github/workflows/sahten-promo-checkout.yml`, `scripts/deploy/sahten-safe-promo-checkout.mjs`, `scripts/deploy/editorial-home.mjs`, `media/sahten-editorial/{design,production}.css`, `home-approved.html`.
+- **Archivos modificados / creados:** pin del deploy en el script y en el workflow; `media/sahten-editorial/production.css` (2 reglas); `tests/editorial-reel-surface.test.js` (nuevo); `CHANGELOG.md`; esta entrada. Antes, en `ux/06-carta-celular` (`4665be0`): `carta.css` e `index.html` (decisiones del dueño).
+- **Implementación (detalle técnico):** (1) PR #151 unió #146, #147 y #148; su deploy se detuvo en la guarda sin publicar, como se esperaba, e informó el id vigente. (2) Este PR reconcilia `SOURCE_DEPLOYMENT_ID`/`PINNED_URL` y la aserción del workflow a `9dd85d7a…`. (3) Tarjeta 3 de videos: `editorial-home.mjs` envuelve las tarjetas 2 y 3 en `<details class="extra-reel">`; dentro, toda `.reel` es `:nth-child(2)` y tomaba el verde de `.route-c .reel:nth-child(2)` aunque estuviera declarada `data-surface="orange"` (tinta oscura sobre verde). Se agregan reglas para que la superficie declarada mande dentro de `.extra-reel`.
+- **Decisiones tomadas y motivos:** del dueño (28/11): condiciones del 10 % plegadas, botón «Condiciones», contador de productos solo para lectores de pantalla en el celular; publicar las tres cosas hoy. El color correcto de la tarjeta 3 sale de `home-approved.html` (naranja, verde, naranja).
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:** rama de publicación: `npx vitest run` 1200/1202 (2 fallas de `pricing-import-app` por el stub local de `xlsx`); CI de GitHub verde en #151. Aquí: `tests/editorial-reel-surface.test.js` + `tests/editorial-web.test.js` 8/8; en Chrome, portada armada en local a 1366 y 390: fondos naranja/verde/naranja y tinta legible en las tres tarjetas. Carta a 390 con los cambios finales: área 162/162.
+- **Problemas encontrados:** cada deploy cambia el id de producción y el flujo no lo informa salvo al fallar la guarda: la publicación exige siempre dos integraciones. Convendría que el flujo imprima el id nuevo al terminar.
+- **Funcionalidades pendientes:** PR #149 y #150 (app) con correcciones en curso; acción 7 (selector de pago) aprobada por el dueño para subir como borrador; acción aparte para el corrimiento de pantalla al cambiar de medio de pago.
+- **Estado de publicación o despliegue:** #151 integrado (`4111ed4`), sin desplegar (guarda). Este PR, al integrarse, despliega la web; ver el comentario del PR para la verificación en vivo.
+- **Resumen:** Implementado: publicación unida, reconciliación, color de la tarjeta 3 · Probado: suite local y CI, medición en Chrome local · Publicado: se confirma en el PR tras verificar producción · Pendiente: pedido de prueba real y prueba en celular por el dueño.
+- **Instrucciones para continuar:** tras este deploy la producción tendrá un id nuevo; antes de la próxima publicación web hay que volver a reconciliar (el id sale del error de la guarda o de la API de Cloudflare).
+
+---
+
 ## 2026-11-28 — Auditoría de UX, acción 6: la carta en celular muestra el primer plato sin desplazarse — Claude (Claude Code, subagente programador)
 
 - **Fecha y agente:** 28/11/2026, Claude (subagente `programador` de una sesión de Claude Code; el director integra y abre el PR).
