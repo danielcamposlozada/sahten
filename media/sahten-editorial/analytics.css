@@ -1,4 +1,4 @@
-/* Aviso de analítica: barra fija en el borde inferior, sin tapar la cabecera ni el primer contenido. */
+/* Aviso de cookies (Google Analytics): barra fija en el borde inferior, sin tapar la cabecera ni el primer contenido. */
 .sahten-analytics-notice {
   position: fixed;
   right: 0;
@@ -25,7 +25,7 @@
   flex: 1 1 0;
   min-width: 44px;
   min-height: 44px;
-  padding: .5rem 1rem;
+  padding: .5rem .75rem;
   border: 1px solid #235328;
   border-radius: .5rem;
   background: #235328;
@@ -37,6 +37,13 @@
   background: transparent;
   color: #235328;
 }
+/* Elección vigente al reabrir desde «Preferencias de cookies»: anillo y negrita, además de aria-pressed. */
+.sahten-analytics-notice button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px #fff4d6, 0 0 0 4px #235328;
+  font-weight: 700;
+}
+.sahten-analytics-status:empty { display: none; }
+.sahten-analytics-status { font-weight: 600; }
 .sahten-analytics-notice button:focus-visible {
   outline: 2px solid #235328;
   outline-offset: 2px;
