@@ -1,4 +1,4 @@
-/* Aviso de analítica: barra fija en el borde inferior, sin tapar la cabecera ni el primer contenido. */
+/* Aviso de cookies (Google Analytics): barra fija en el borde inferior, sin tapar la cabecera ni el primer contenido. */
 .sahten-analytics-notice {
   position: fixed;
   right: 0;
@@ -19,13 +19,22 @@
   text-align: center;
 }
 .sahten-analytics-notice[hidden] { display: none; }
+/* Pantallas angostas (menos de 360 px): menos relleno vertical y mensaje de 13 px; los botones siguen en 44 px. */
+@media (max-width: 359.98px) {
+  .sahten-analytics-notice {
+    gap: .25rem .75rem;
+    padding-top: .25rem;
+    padding-bottom: calc(.25rem + env(safe-area-inset-bottom, 0px));
+  }
+  .sahten-analytics-notice p { font-size: .8125rem; }
+}
 .sahten-analytics-notice p { flex: 1 1 18rem; max-width: 40rem; margin: 0; }
 .sahten-analytics-notice div { display: flex; flex: 1 1 auto; max-width: 20rem; align-items: center; gap: .5rem; }
 .sahten-analytics-notice button {
   flex: 1 1 0;
   min-width: 44px;
   min-height: 44px;
-  padding: .5rem 1rem;
+  padding: .5rem .75rem;
   border: 1px solid #235328;
   border-radius: .5rem;
   background: #235328;
@@ -37,6 +46,13 @@
   background: transparent;
   color: #235328;
 }
+/* Elección vigente al reabrir desde «Preferencias de cookies»: anillo y negrita, además de aria-pressed. */
+.sahten-analytics-notice button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px #fff4d6, 0 0 0 4px #235328;
+  font-weight: 700;
+}
+.sahten-analytics-status:empty { display: none; }
+.sahten-analytics-status { font-weight: 600; }
 .sahten-analytics-notice button:focus-visible {
   outline: 2px solid #235328;
   outline-offset: 2px;

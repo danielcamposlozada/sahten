@@ -302,7 +302,7 @@ function benefitNotice(){
   if(!policy.enabled||!policy.channels.online||!policy.percent||!methods.length)return '';
   var names=methods.map(function(k){return k==='efectivo'?'efectivo':'transferencia'}).join(' o ');
   // En celular las condiciones se pliegan detrás de «Condiciones»; en escritorio se ven siempre. El texto es el mismo.
-  return '<div class="catalog-benefit" data-benefit-percent="'+policy.percent+'"><strong>'+policy.percent+' % de descuento en productos</strong><button type="button" class="catalog-benefit-more" data-benefit-terms aria-expanded="false" aria-controls="catalog-benefit-terms">Condiciones</button><span class="catalog-benefit-terms" id="catalog-benefit-terms">Con '+names+'. El envío se calcula aparte. No acumulable con otros descuentos.</span></div>';
+  return '<div class="catalog-benefit" data-benefit-percent="'+policy.percent+'"><strong>'+policy.percent+' % de descuento en productos</strong><button type="button" class="catalog-benefit-more" data-benefit-terms aria-label="Condiciones del descuento" aria-expanded="false" aria-controls="catalog-benefit-terms">Condiciones</button><span class="catalog-benefit-terms" id="catalog-benefit-terms">Con '+names+'. El envío se calcula aparte. No acumulable con otros descuentos.</span></div>';
 }
 var benefitTermsOpen=false;
 function applyBenefitTermsState(host){

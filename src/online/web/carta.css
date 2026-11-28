@@ -272,5 +272,6 @@
  #catalog-benefit .is-open .catalog-benefit-more::after{transform:translateY(2px) rotate(-135deg)}
  #catalog-benefit>.catalog-benefit .catalog-benefit-terms{display:none;flex:1 0 100%;padding:0 0 10px}
  #catalog-benefit>.catalog-benefit.is-open .catalog-benefit-terms{display:block}
- .catalog-results{margin:0 0 8px;font-size:13px}
+ /* El contador sigue anunciándose (role=status); a la vista se oculta para que el primer plato suba. */
+ .catalog-results{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 }
