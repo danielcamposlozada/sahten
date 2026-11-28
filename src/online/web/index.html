@@ -554,6 +554,8 @@ function sendStatus(){
   if(unavailableItems())return 'Hay productos no disponibles en tu pedido. Volvé al pedido y quitalos para continuar.';
   if(type==='delivery'&&MENU.delivery?.enabled===false)return 'El delivery está pausado por el local. Podés elegir retiro.';
   if(!selectedServiceStatus().open)return serviceHoursClosedMessage(MENU,type,Date.now()+deliveryServerOffset);
+  if(couponBusy)return 'Esperá: estamos verificando tu cupón.';
+  if(couponCode.trim()&&!activeCoupon(pay))return 'Aplicá el cupón o borralo para enviar el pedido.';
   if(!promotionIsReady())return serverCartQuoteMessage||'Esperá la verificación del descuento antes de enviar.';
   if(sending)return pay==='mercadopago'?'Preparando el pago…':'Enviando pedido…';
   if(!payMethods().length)return 'La tienda todavía no habilitó un medio de pago.';
@@ -701,7 +703,10 @@ function refreshCatalogOffers(){
 function couponSection(){
   if(!sb()||MENU.promotions?.enabled!==true)return '';
   var allowed=['efectivo','transferencia','mercadopago'].includes(pay),active=activeCoupon(pay);
-  return '<div class="promo-coupon-entry"><label for="coupon-code">¿Tenés un cupón de Sahten?</label>'
+  // Plegado por defecto; abierto si el cliente lo abrió o si hay algo del cupón que no se puede esconder.
+  return '<details class="promo-coupon-entry" data-disclosure="coupon"'+(couponMustShow()||disclosures.coupon?' open':'')+'>'
+    +'<summary id="coupon-toggle">¿Tenés un cupón de Sahten?</summary>'
+    +'<label for="coupon-code">Código del cupón</label>'
     +'<div class="promo-coupon-controls"><input type="text" id="coupon-code" autocomplete="off" maxlength="40"'
     +' placeholder="SHT-XXXXXXXX" value="'+esc(couponCode)+'"'
     +(allowed?'':' disabled')+'>'
@@ -710,8 +715,10 @@ function couponSection(){
     +(active?'<p class="note ok">Cupón validado · descuento incluido en el total</p>':'')
     +(couponMessage?'<p role="status">'+esc(couponMessage)+'</p>':'')
     +(!allowed?'<p class="cart-help">Este medio de pago no admite cupones.</p>':'')
-    +'</div>';
+    +'</details>';
 }
+// Solo lectura del estado del cupón: texto escrito, cupón aplicado, mensaje o verificación en curso.
+function couponMustShow(){return !!(couponCode.trim()||activeCoupon(pay)||couponMessage||couponBusy);}
 function applyCoupon(){
   if(couponBusy||!['efectivo','transferencia','mercadopago'].includes(pay)||!sb())return;
   var code=couponCode.trim().toUpperCase(),key=couponFingerprint(pay);
@@ -853,7 +860,8 @@ function sheet(){
     if(couponCode.trim().toUpperCase()!==autoWelcomeCode){autoWelcomeCode='';autoWelcomePhone='';autoWelcomeAttempt='';}
     refreshTotals();refreshSend();
   });
-  s.querySelector('[data-coupon-apply]')?.addEventListener('click',applyCoupon);bind('f-apartment','addressApartment');bind('f-reference','deliveryReference');
+  s.querySelector('[data-coupon-apply]')?.addEventListener('click',applyCoupon);
+  s.querySelector('details[data-disclosure="coupon"]')?.addEventListener('toggle',function(){if(!this.open&&couponMustShow())this.open=true;disclosures.coupon=this.open;});bind('f-apartment','addressApartment');bind('f-reference','deliveryReference');
   if($('f-cash'))$('f-cash').addEventListener('input',function(){form.cashTendered=this.value;refreshCashStatus();refreshSend();});refreshCashStatus();
   s.querySelectorAll('[data-payment-choice]').forEach(function(b){b.addEventListener('click',function(){pay=this.dataset.paymentChoice;manualComparisonKey='';manualComparisonError='';if(autoWelcomeCode&&couponCode.trim().toUpperCase()===autoWelcomeCode){couponCode='';autoWelcomeCode='';autoWelcomePhone='';autoWelcomeAttempt='';}couponQuote=null;couponMessage=couponCode.trim()?'Volvé a aplicar el cupón para verificar sus condiciones con este medio de pago.':'';sheet();var next=s.querySelector('[data-payment-choice="'+pay+'"]');if(next)next.focus({preventScroll:true});});});
   if($('f-addr'))$('f-addr').addEventListener('input',function(){form.address=this.value;geo=null;ship=null;deliveryRoute=null;deliveryAuthorization=null;deliveryQuoteId=null;deliveryGeneration++;addressGeneration++;deliveryLoading=false;deliveryError='';recalcDelivery();var card=$('delivery-card');if(card)card.innerHTML=shipNote();document.querySelectorAll('[data-shipping-total]').forEach(function(el){el.remove()});refreshTotals();suggest(this.value,true);refreshSend();});

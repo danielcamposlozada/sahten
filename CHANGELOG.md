@@ -9,6 +9,7 @@
 
 ## Sin publicar
 
+- Tienda online (todas las tiendas publicadas desde la app con promociones activas): en «Entrega y pago», el cupón arranca plegado en una sola fila «¿Tenés un cupón de Sahten?» y se abre al tocarla. Queda abierto mientras haya un código escrito, un cupón aplicado, un mensaje del cupón o una verificación en curso. Si el cupón bloquea el envío, el texto junto al botón lo explica: «Esperá: estamos verificando tu cupón.» o «Aplicá el cupón o borralo para enviar el pedido.». Los avisos de productos no disponibles, delivery pausado y horario siguen teniendo prioridad.
 - Tienda online (todas las tiendas publicadas desde la app que tengan calendario de horarios): al comienzo de la carta se ve el estado del local y una línea de delivery cuando difiere, cierra antes o está pausado («Delivery hasta las 22:00», «Delivery cerrado · abre hoy a las 18:00», «Delivery cerrado por hoy», «Delivery pausado por el local»). Sin un calendario publicado y válido no se muestra estado. En el checkout, los avisos fuera de horario usan el mismo formato («Vuelve hoy a las 18:00») y, si el retiro y el delivery están cerrados, nombran a los dos y cuándo vuelve cada uno.
 - Web de Sahten: el encabezado de la portada, la tienda y las páginas informativas muestra si el local está abierto («Abierto ahora · hasta las 23:00», «Cerrado · abrimos mañana a las 12:00») y se actualiza solo.
 
