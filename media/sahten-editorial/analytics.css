@@ -19,6 +19,15 @@
   text-align: center;
 }
 .sahten-analytics-notice[hidden] { display: none; }
+/* Pantallas angostas (menos de 360 px): menos relleno vertical y mensaje de 13 px; los botones siguen en 44 px. */
+@media (max-width: 359.98px) {
+  .sahten-analytics-notice {
+    gap: .25rem .75rem;
+    padding-top: .25rem;
+    padding-bottom: calc(.25rem + env(safe-area-inset-bottom, 0px));
+  }
+  .sahten-analytics-notice p { font-size: .8125rem; }
+}
 .sahten-analytics-notice p { flex: 1 1 18rem; max-width: 40rem; margin: 0; }
 .sahten-analytics-notice div { display: flex; flex: 1 1 auto; max-width: 20rem; align-items: center; gap: .5rem; }
 .sahten-analytics-notice button {

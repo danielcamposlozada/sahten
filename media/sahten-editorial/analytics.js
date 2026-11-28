@@ -5,31 +5,39 @@
 
   const storageKey = 'sahten.analytics.consent';
   const consent = { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' };
-  let choice;
-  try { choice = localStorage.getItem(storageKey); } catch {}
-  if (choice !== 'granted' && choice !== 'denied') choice = null;
-  // Modelo de aviso de cookies: sin elección guardada se mide, salvo que el navegador
-  // envíe Global Privacy Control. Una elección «denied» (también la del modelo anterior) se respeta.
-  const privacySignal = navigator.globalPrivacyControl === true;
-  let measuring = choice === 'granted' || (choice === null && !privacySignal);
+  const noticeKey = 'sahten.analytics.notice';
+  const readChoice = value => value === 'granted' || value === 'denied' ? value : null;
+  // Si el almacenamiento falla (lectura o escritura), la elección no se puede recordar: no se mide por defecto.
+  let storageOk = true;
+  function store(key, value) {
+    try { localStorage.setItem(key, value); } catch { storageOk = false; }
+  }
+  let choice = null;
+  let noticeState = null;
+  try {
+    choice = readChoice(localStorage.getItem(storageKey));
+    noticeState = localStorage.getItem(noticeKey);
+  } catch { storageOk = false; }
   // Tres textos del aviso: cada visitante conserva el suyo (clave propia) para comparar cuál funciona mejor.
   const variants = {
-    a: ['Usamos cookies para ver qué te gusta más y mejorar la web. Son solo estadísticas de visitas, sin publicidad.', '¡Dale!'],
-    b: ['Nos ayudás a mejorar si nos dejás ver qué platos y páginas se visitan más. Solo estadísticas, sin publicidad.', '¡Claro!'],
-    c: ['Un par de cookies (de las del navegador) nos cuentan qué páginas se visitan más. Solo estadísticas, sin publicidad.', '¡Dale!'],
+    a: ['Usamos cookies para ver qué te gusta más y mejorar la web. Son solo estadísticas de visitas, sin publicidad. Usamos Google Analytics.', '¡Dale!'],
+    b: ['Nos ayudás a mejorar: vemos qué platos y páginas se visitan más. Solo estadísticas, sin publicidad. Usamos Google Analytics.', '¡Claro!'],
+    c: ['Un par de cookies (de las del navegador) nos cuentan qué páginas se visitan más. Solo estadísticas, sin publicidad. Usamos Google Analytics.', '¡Dale!'],
   };
-  const noticeKey = 'sahten.analytics.notice';
-  let noticeState = null;
-  try { noticeState = localStorage.getItem(noticeKey); } catch {}
   const storedVariant = /^([abc])(-visto)?$/.exec(noticeState || '');
   const variant = storedVariant ? storedVariant[1] : 'abc'[Math.floor(Math.random() * 3)];
   let noticeSeen = Boolean(storedVariant && storedVariant[2]);
   function saveNoticeState() {
-    try { localStorage.setItem(noticeKey, variant + (noticeSeen ? '-visto' : '')); } catch {}
+    store(noticeKey, variant + (noticeSeen ? '-visto' : ''));
   }
-  if (!storedVariant) saveNoticeState();
-  // Los eventos del aviso solo salen si el visitante está en el modelo por defecto (sin elección previa ni GPC).
-  const noticeEvents = choice === null && !privacySignal;
+  if (storageOk && !storedVariant) saveNoticeState();
+  // Modelo de aviso de cookies: sin elección guardada se mide, salvo que el navegador envíe
+  // Global Privacy Control o que no haya almacenamiento. Una elección «denied» (también la del aviso anterior) se respeta.
+  const privacySignal = navigator.globalPrivacyControl === true;
+  const measureByDefault = storageOk && !privacySignal;
+  let measuring = choice === 'granted' || (choice === null && measureByDefault);
+  // Los eventos del aviso solo salen si el visitante está en el modelo por defecto (sin elección previa, GPC ni falta de almacenamiento).
+  const noticeEvents = choice === null && measureByDefault;
   let loaded = false;
   const tag = function () { (window.dataLayer ||= []).push(arguments); };
   const safeLocation = new URL(location.pathname, location.origin);
@@ -130,16 +138,16 @@
     '<button type="button" data-choice="denied">Prefiero que no</button></div>';
   banner.hidden = choice !== null;
   const status = banner.querySelector('.sahten-analytics-status');
-  // El botón de la elección vigente queda marcado (aria-pressed) y el texto la nombra.
+  // Solo una elección hecha queda marcada (aria-pressed); el texto de estado describe qué pasa ahora.
   function syncChoice() {
-    const current = choice || (privacySignal ? 'denied' : null);
     for (const button of banner.querySelectorAll('button')) {
-      if (current) button.setAttribute('aria-pressed', String(button.dataset.choice === current));
+      if (choice) button.setAttribute('aria-pressed', String(button.dataset.choice === choice));
       else button.removeAttribute('aria-pressed');
     }
-    status.textContent = choice === 'granted' ? 'Elegiste «' + okLabel + '».' :
-      choice === 'denied' ? 'Elegiste «Prefiero que no»: no medimos tus visitas.' :
-      privacySignal ? 'Tu navegador pidió no medir, así que no medimos tus visitas.' : '';
+    status.textContent = choice === 'granted' ? 'Estamos midiendo tus visitas para mejorar la web.' :
+      choice === 'denied' ? 'No medimos tus visitas.' :
+      privacySignal ? 'Tu navegador pidió no medir, así que no medimos tus visitas.' :
+      !storageOk ? 'No medimos tus visitas.' : '';
   }
   syncChoice();
   const header = document.querySelector('#s-nav, header.sahten-shell');
@@ -170,18 +178,22 @@
     if (!next) return;
     const firstChoice = choice === null;
     choice = next;
-    measuring = choice === 'granted';
-    try { localStorage.setItem(storageKey, choice); } catch {}
+    store(storageKey, choice);
     syncChoice();
     banner.hidden = true;
     syncNoticeSpace();
     if (openedFromPreferences) preferences.focus();
     openedFromPreferences = false;
-    if (choice === 'granted') {
+    applyMeasuring(choice === 'granted');
+    if (choice === 'granted' && firstChoice && noticeEvents) record('cookie_notice_ok', { notice_variant: variant });
+  });
+  // Arranca o corta la medición en esta carga.
+  function applyMeasuring(next) {
+    measuring = next;
+    if (measuring) {
       window['ga-disable-' + id] = false;
       if (loaded) tag('consent', 'update', { ...consent, analytics_storage: 'granted' });
       else enable();
-      if (firstChoice && noticeEvents) record('cookie_notice_ok', { notice_variant: variant });
     } else {
       if (loaded) {
         window['ga-disable-' + id] = true;
@@ -189,6 +201,24 @@
       }
       clearCookies();
     }
+  }
+  // Otra pestaña cambió la elección, o la página vuelve desde la caché de atrás/adelante:
+  // se relee la elección guardada y se aplica el mismo corte o la reanudación.
+  function resync() {
+    let next;
+    try { next = readChoice(localStorage.getItem(storageKey)); } catch { return; }
+    if (next === choice) return;
+    choice = next;
+    syncChoice();
+    banner.hidden = choice !== null;
+    syncNoticeSpace();
+    applyMeasuring(choice === 'granted' || (choice === null && measureByDefault));
+  }
+  window.addEventListener('storage', event => {
+    if (event.key === storageKey || event.key === null) resync();
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) resync();
   });
   if (measuring) enable();
   else if (choice === 'denied') clearCookies();

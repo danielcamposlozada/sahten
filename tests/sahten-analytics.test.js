@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const script = readFileSync(new URL('../media/sahten-editorial/analytics.js', import.meta.url), 'utf8');
 const id = 'G-TEST123';
 
-function setup(host = 'sahten.online', choice, { gpc = false, cookies = [], source = script, notice = 'a', random, noStorage = false } = {}) {
+function setup(host = 'sahten.online', choice, { gpc = false, cookies = [], source = script, notice = 'a', random, noStorage = false, noWrite = false, beforeRun } = {}) {
   const dom = new JSDOM(`<body data-editorial-shell="pedir">
     <a id="fab" href="https://wa.me/123?text=private">Contacto</a>
     <a data-whatsapp-placement="checkout_retry" href="https://wa.me/123?text=private">Reintento</a>
@@ -18,12 +18,14 @@ function setup(host = 'sahten.online', choice, { gpc = false, cookies = [], sour
   if (notice) window.localStorage.setItem('sahten.analytics.notice', notice);
   if (random !== undefined) window.Math.random = () => random;
   if (noStorage) Object.defineProperty(window, 'localStorage', { get() { throw new Error('sin almacenamiento'); } });
+  if (noWrite) window.Storage.prototype.setItem = () => { throw new Error('almacenamiento lleno'); };
   if (gpc) Object.defineProperty(window.navigator, 'globalPrivacyControl', { value: true });
   const { document } = window;
   for (const cookie of cookies) document.cookie = cookie;
   const tag = document.createElement('script');
   tag.dataset.measurementId = id;
   tag.textContent = source;
+  beforeRun?.(window);
   document.body.append(tag);
   document.addEventListener('click', event => {
     if (event.target.closest('a')) event.preventDefault();
@@ -95,7 +97,7 @@ describe('GA4 de sahten.online: aviso de cookies (mide por defecto, se puede rec
       expect(notice().hidden).toBe(false);
       expect(notice().getAttribute('aria-label')).toBe('Aviso de cookies');
       expect(notice().querySelector('p').textContent.trim())
-        .toBe('Usamos cookies para ver qué te gusta más y mejorar la web. Son solo estadísticas de visitas, sin publicidad.');
+        .toBe('Usamos cookies para ver qué te gusta más y mejorar la web. Son solo estadísticas de visitas, sin publicidad. Usamos Google Analytics.');
       expect(pressed()).toEqual([['¡Dale!', null], ['Prefiero que no', null]]);
       expect(document.querySelector('.sahten-analytics-preferences').textContent).toBe('Preferencias de cookies');
       expect(window.localStorage.getItem('sahten.analytics.consent')).toBeNull();
@@ -140,7 +142,7 @@ describe('GA4 de sahten.online: aviso de cookies (mide por defecto, se puede rec
       click('.sahten-analytics-preferences');
       expect(notice().hidden).toBe(false);
       expect(pressed()).toEqual([['¡Dale!', 'true'], ['Prefiero que no', 'false']]);
-      expect(notice().querySelector('.sahten-analytics-status').textContent).toBe('Elegiste «¡Dale!».');
+      expect(notice().querySelector('.sahten-analytics-status').textContent).toBe('Estamos midiendo tus visitas para mejorar la web.');
     } finally { close(); }
   });
 
@@ -165,7 +167,7 @@ describe('GA4 de sahten.online: aviso de cookies (mide por defecto, se puede rec
       page.click('.sahten-analytics-preferences');
       expect(page.pressed()).toEqual([['¡Dale!', 'false'], ['Prefiero que no', 'true']]);
       expect(page.notice().querySelector('.sahten-analytics-status').textContent)
-        .toBe('Elegiste «Prefiero que no»: no medimos tus visitas.');
+        .toBe('No medimos tus visitas.');
       // Volver a elegir «¡Dale!» reanuda en la misma carga sin cargar gtag otra vez.
       page.click('[data-choice="granted"]');
       expect(page.window['ga-disable-' + id]).toBe(false);
@@ -201,7 +203,8 @@ describe('GA4 de sahten.online: aviso de cookies (mide por defecto, se puede rec
     try {
       expect(activity()).toBe(0);
       expect(notice().hidden).toBe(false);
-      expect(pressed()).toEqual([['¡Dale!', 'false'], ['Prefiero que no', 'true']]);
+      // Sin elección guardada no se marca ningún botón: el texto de estado explica la señal del navegador.
+      expect(pressed()).toEqual([['¡Dale!', null], ['Prefiero que no', null]]);
       expect(notice().querySelector('.sahten-analytics-status').textContent)
         .toBe('Tu navegador pidió no medir, así que no medimos tus visitas.');
       window.sahtenAnalytics.beginCheckout();
@@ -261,10 +264,140 @@ describe('GA4 de sahten.online: aviso de cookies (mide por defecto, se puede rec
   });
 });
 
+// Simula que otra pestaña guardó una elección: mismo localStorage y evento storage.
+function otherTab(page, value) {
+  page.window.localStorage.setItem('sahten.analytics.consent', value);
+  page.window.dispatchEvent(new page.window.StorageEvent('storage', {
+    key: 'sahten.analytics.consent', newValue: value, storageArea: page.window.localStorage,
+  }));
+}
+// Simula volver con atrás/adelante desde la caché (bfcache) después de cambiar la elección en otra página.
+function backForward(page, value) {
+  page.window.localStorage.setItem('sahten.analytics.consent', value);
+  const event = new page.window.Event('pageshow');
+  Object.defineProperty(event, 'persisted', { value: true });
+  page.window.dispatchEvent(event);
+}
+function sendsAfterOtherTabOptOut(source, via = otherTab) {
+  const page = setup('sahten.online', undefined, { source, cookies: gaCookies });
+  try {
+    const before = page.events().length;
+    via(page, 'denied');
+    page.click('#fab');
+    page.window.sahtenAnalytics.beginCheckout();
+    return page.events().length - before;
+  } finally { page.close(); }
+}
+
+describe('la elección se sincroniza entre pestañas y al volver atrás', () => {
+  it('«Prefiero que no» en otra pestaña corta esta: ga-disable, consent denied, cookies borradas y aviso oculto', () => {
+    const page = setup('sahten.online', undefined, { cookies: gaCookies });
+    try {
+      expect(page.notice().hidden).toBe(false);
+      const before = page.events().length;
+      otherTab(page, 'denied');
+      expect(page.window['ga-disable-' + id]).toBe(true);
+      expect(page.consents().at(-1)).toEqual(['consent', 'update', {
+        ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied',
+      }]);
+      expect(page.document.cookie).toBe('otra=1');
+      expect(page.notice().hidden).toBe(true);
+      page.click('#fab');
+      page.window.sahtenAnalytics.beginCheckout();
+      page.window.sahtenAnalytics.orderReceived();
+      expect(page.events()).toHaveLength(before);
+      page.click('.sahten-analytics-preferences');
+      expect(page.pressed()).toEqual([['¡Dale!', 'false'], ['Prefiero que no', 'true']]);
+    } finally { page.close(); }
+  });
+
+  it('elegir medir en otra pestaña reanuda una pestaña que no medía (GPC)', () => {
+    const page = setup('sahten.online', undefined, { gpc: true });
+    try {
+      expect(page.activity()).toBe(0);
+      otherTab(page, 'granted');
+      expect(page.googleScripts()).toBe(1);
+      page.window.sahtenAnalytics.beginCheckout();
+      expect(page.events()).toEqual([
+        ['event', 'page_view', { send_to: id }],
+        ['event', 'begin_checkout', { send_to: id }],
+      ]);
+      expect(adSignalViolations(page.window.dataLayer)).toEqual([]);
+    } finally { page.close(); }
+  });
+
+  it('ignora cambios de otras claves', () => {
+    const page = setup();
+    try {
+      page.window.localStorage.setItem('sahten.analytics.consent', 'denied');
+      page.window.dispatchEvent(new page.window.StorageEvent('storage', { key: 'otra', newValue: 'x' }));
+      expect(page.window['ga-disable-' + id]).toBe(false);
+    } finally { page.close(); }
+  });
+
+  it('al volver desde la caché de atrás/adelante (pageshow persisted) relee la elección y corta', () => {
+    expect(sendsAfterOtherTabOptOut(script, backForward)).toBe(0);
+    const page = setup('sahten.online', undefined, { cookies: gaCookies });
+    try {
+      backForward(page, 'denied');
+      expect(page.window['ga-disable-' + id]).toBe(true);
+      expect(page.document.cookie).toBe('otra=1');
+    } finally { page.close(); }
+  });
+});
+
+describe('sin almacenamiento disponible no se mide por defecto', () => {
+  it.each([
+    ['lectura falla', { noStorage: true, notice: null }],
+    ['escritura falla', { noWrite: true, notice: null }],
+  ])('%s: no mide, muestra el aviso y no envía eventos del aviso', (_, options) => {
+    const page = setup('sahten.online', undefined, options);
+    try {
+      expect(page.activity()).toBe(0);
+      expect(page.notice().hidden).toBe(false);
+      expect(page.pressed()).toEqual([[expect.any(String), null], ['Prefiero que no', null]]);
+      expect(page.notice().querySelector('.sahten-analytics-status').textContent).toBe('No medimos tus visitas.');
+      page.window.sahtenAnalytics.beginCheckout();
+      expect(page.activity()).toBe(0);
+      // El botón principal mide solo durante esta carga, sin eventos del aviso.
+      page.click('[data-choice="granted"]');
+      expect(page.googleScripts()).toBe(1);
+      page.window.sahtenAnalytics.beginCheckout();
+      expect(page.events()).toEqual([
+        ['event', 'page_view', { send_to: id }],
+        ['event', 'begin_checkout', { send_to: id }],
+      ]);
+    } finally { page.close(); }
+  });
+});
+
+describe('orden de arranque de GA4', () => {
+  it('consent default → js → config → page_view → inserción del script de gtag', () => {
+    const steps = [];
+    const page = setup('sahten.online', undefined, {
+      beforeRun: window => {
+        const append = window.HTMLHeadElement.prototype.append;
+        window.HTMLHeadElement.prototype.append = function (...nodes) {
+          for (const node of nodes) if (/googletagmanager/.test(node.src || '')) steps.push('script');
+          return append.apply(this, nodes);
+        };
+        const array = window.dataLayer = [];
+        array.push = function (entry) {
+          steps.push(entry[0] === 'event' ? entry[1] : entry[0] + (entry[0] === 'consent' ? ' ' + entry[1] : ''));
+          return Array.prototype.push.call(this, entry);
+        };
+      },
+    });
+    try {
+      expect(steps.slice(0, 5)).toEqual(['consent default', 'js', 'config', 'page_view', 'script']);
+    } finally { page.close(); }
+  });
+});
+
 const variantTexts = {
-  a: ['Usamos cookies para ver qué te gusta más y mejorar la web. Son solo estadísticas de visitas, sin publicidad.', '¡Dale!'],
-  b: ['Nos ayudás a mejorar si nos dejás ver qué platos y páginas se visitan más. Solo estadísticas, sin publicidad.', '¡Claro!'],
-  c: ['Un par de cookies (de las del navegador) nos cuentan qué páginas se visitan más. Solo estadísticas, sin publicidad.', '¡Dale!'],
+  a: ['Usamos cookies para ver qué te gusta más y mejorar la web. Son solo estadísticas de visitas, sin publicidad. Usamos Google Analytics.', '¡Dale!'],
+  b: ['Nos ayudás a mejorar: vemos qué platos y páginas se visitan más. Solo estadísticas, sin publicidad. Usamos Google Analytics.', '¡Claro!'],
+  c: ['Un par de cookies (de las del navegador) nos cuentan qué páginas se visitan más. Solo estadísticas, sin publicidad. Usamos Google Analytics.', '¡Dale!'],
 };
 const noticeEvents = page => page.events().filter(entry => /^cookie_notice_/.test(entry[1]));
 
@@ -277,6 +410,7 @@ describe('aviso de cookies: tres variantes de texto', () => {
       expect(page.pressed()).toEqual([[ok, null], ['Prefiero que no', null]]);
       expect(page.notice().textContent).not.toMatch(/anónim|no guardamos/i);
       expect(text).toMatch(/sin publicidad/);
+      expect(text.match(/Google Analytics/g)).toHaveLength(1);
     } finally { page.close(); }
   });
 
@@ -310,7 +444,6 @@ describe('aviso de cookies: tres variantes de texto', () => {
     const page = setup('sahten.online', undefined, { notice: null, noStorage: true, random: 0.99 });
     try {
       expect(page.notice().dataset.variant).toBe('c');
-      expect(noticeEvents(page)).toEqual([['event', 'cookie_notice_view', { send_to: id, notice_variant: 'c' }]]);
     } finally { page.close(); }
   });
 
@@ -364,12 +497,26 @@ describe('controles positivos: los chequeos detectan una versión rota', () => {
   });
 
   it('detecta un evento del aviso enviado con Global Privacy Control', () => {
-    const leaky = mutate('const noticeEvents = choice === null && !privacySignal;', 'const noticeEvents = true;');
+    const leaky = mutate('const noticeEvents = choice === null && measureByDefault;', 'const noticeEvents = true;');
     const page = setup('sahten.online', undefined, { gpc: true, source: leaky });
     try {
       page.click('[data-choice="granted"]');
       expect(noticeEvents(page).length).toBeGreaterThan(0);
     } finally { page.close(); }
+  });
+
+  it('detecta envíos después de «Prefiero que no» en otra pestaña o al volver atrás si falta el listener', () => {
+    expect(sendsAfterOtherTabOptOut(script)).toBe(0);
+    expect(sendsAfterOtherTabOptOut(mutate("window.addEventListener('storage'", "window.addEventListener('storage-sin-escuchar'"))).toBeGreaterThan(0);
+    expect(sendsAfterOtherTabOptOut(mutate("window.addEventListener('pageshow'", "window.addEventListener('pageshow-sin-escuchar'"), backForward)).toBeGreaterThan(0);
+  });
+
+  it('detecta medición por defecto sin almacenamiento', () => {
+    const leaky = mutate('const measureByDefault = storageOk && !privacySignal;', 'const measureByDefault = !privacySignal;');
+    for (const options of [{ noStorage: true }, { noWrite: true }]) {
+      const page = setup('sahten.online', undefined, { notice: null, source: leaky, ...options });
+      try { expect(page.activity()).toBeGreaterThan(0); } finally { page.close(); }
+    }
   });
 
   it('detecta ad_storage en granted', () => {
@@ -426,6 +573,14 @@ describe('aviso de analítica: barra inferior táctil', () => {
     expect(denied.visibility).toBeUndefined();
     const current = rule('.sahten-analytics-notice button[aria-pressed="true"]');
     expect(current['box-shadow']).toMatch(/#235328/);
+  });
+
+  it('por debajo de 360 px el mensaje baja a 13 px y los botones siguen en 44 px', () => {
+    const narrow = css.match(/@media \(max-width: 359\.98px\) \{([\s\S]*?\})\s*\}/);
+    expect(narrow).not.toBeNull();
+    expect(narrow[1]).toMatch(/\.sahten-analytics-notice p \{ font-size: \.8125rem; \}/);
+    expect(narrow[1]).not.toMatch(/button/);
+    expect(narrow[1]).not.toMatch(/min-height/);
   });
 
   it('sube el carrito y WhatsApp mientras el aviso está abierto', () => {
