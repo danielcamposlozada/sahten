@@ -63,6 +63,9 @@ body[data-editorial-shell="home"] .hero .eyebrow{font-size:clamp(11px,1.1vw,13px
 body[data-editorial-shell="home"] #live-public-promos{width:min(1240px,calc(100% - 40px));margin-inline:auto;min-width:0}
 body[data-editorial-shell="home"] .extra-reel{min-width:0}
 body[data-editorial-shell="home"] .extra-reel>summary{display:none}
+/* Las tarjetas 2 y 3 quedan envueltas en <details>: ahí toda .reel es :nth-child(2) y heredaba el verde de la segunda. La superficie declarada manda. */
+body[data-editorial-shell="home"] .extra-reel .reel[data-surface="orange"]{background:var(--orange);color:var(--surface-ink)}
+body[data-editorial-shell="home"] .extra-reel .reel[data-surface="orange"] :is(.reel-index,small){color:var(--surface-ink)}
 @media(max-width:900px){
  body[data-editorial-shell="home"] .section-heading{display:grid;min-width:0}
  body[data-editorial-shell="home"] #menu .categories{max-width:100%;min-width:0;overflow-x:auto;margin-right:0;padding-right:0;scrollbar-width:thin}
