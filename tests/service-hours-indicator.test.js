@@ -20,7 +20,7 @@ describe('indicador del estado del local',()=>{
  it('abierto: muestra hasta qué hora y el delivery si todavía no empezó',()=>{
   expect(serviceHoursIndicator(split(),wed('13:00'))).toEqual({
    opening:{state:'open',text:'Abierto ahora · hasta las 15:30'},
-   delivery:{state:'closed',text:'Delivery desde las 18:00'}});
+   delivery:{state:'closed',text:'Delivery cerrado · abre hoy a las 18:00'}});
  });
  it('turno partido: a las 16:00 abre hoy a las 18:00 y no repite el delivery que abre igual',()=>{
   expect(serviceHoursIndicator(split(),wed('16:00'))).toEqual({opening:{state:'closed',text:'Cerrado · abrimos hoy a las 18:00'},delivery:null});
@@ -60,10 +60,24 @@ describe('indicador del estado del local',()=>{
  });
  it('delivery distinto del local: cerrado por hoy, abierto con el local cerrado y apertura distinta con ambos cerrados',()=>{
   expect(serviceHoursIndicator(continuous(),wed('22:30'))).toEqual({opening:{state:'open',text:'Abierto ahora · hasta las 23:00'},delivery:{state:'closed',text:'Delivery cerrado por hoy'}});
-  expect(serviceHoursIndicator(continuous(),wed('15:00')).delivery).toBeNull();
+  expect(serviceHoursIndicator(continuous(),wed('15:00')).delivery).toEqual({state:'open',text:'Delivery hasta las 22:00'});
   const m={store:{openingHours:hours(week(['12:00','15:00']))},delivery:{hours:hours(week(['12:00','22:00']))}};
   expect(serviceHoursIndicator(m,wed('19:00'))).toEqual({opening:{state:'closed',text:'Cerrado · abrimos mañana a las 12:00'},delivery:{state:'open',text:'Delivery abierto · hasta las 22:00'}});
-  expect(serviceHoursIndicator(split(),wed('23:30')).delivery).toEqual({state:'closed',text:'Delivery: abre mañana a las 18:00'});
+  expect(serviceHoursIndicator(split(),wed('23:30')).delivery).toEqual({state:'closed',text:'Delivery cerrado · abre mañana a las 18:00'});
+ });
+ it('ambos abiertos: avisa solo si el delivery termina antes que el local',()=>{
+  // Viernes: local hasta 22:30, delivery hasta 22:00.
+  const fri={store:{openingHours:hours(week(['12:00','22:30']))},delivery:{hours:hours(week(['12:00','22:00']))}};
+  expect(serviceHoursIndicator(fri,at('2026-12-04','21:50'))).toEqual({opening:{state:'open',text:'Abierto ahora · hasta las 22:30'},delivery:{state:'open',text:'Delivery hasta las 22:00'}});
+  const same={store:{openingHours:hours(week(['12:00','22:00']))},delivery:{hours:hours(week(['12:00','22:00']))}};
+  expect(serviceHoursIndicator(same,wed('21:00')).delivery).toBeNull();
+  const later={store:{openingHours:hours(week(['12:00','22:00']))},delivery:{hours:hours(week(['12:00','22:45']))}};
+  expect(serviceHoursIndicator(later,wed('21:00')).delivery).toBeNull();
+ });
+ it('pasada la medianoche con el local abierto, el delivery que vuelve hoy se lee claro',()=>{
+  const m={store:{openingHours:hours(week(['20:00','02:00']))},delivery:{hours:hours(week(['18:00','22:00']))}};
+  expect(serviceHoursIndicator(m,wed('00:30')).delivery).toEqual({state:'closed',text:'Delivery cerrado · abre hoy a las 18:00'});
+  expect(serviceHoursIndicator(m,wed('23:00')).delivery).toEqual({state:'closed',text:'Delivery cerrado por hoy'});
  });
  it('solo calendario de delivery: la línea del delivery se explica sola',()=>{
   expect(serviceHoursIndicator({store:{},delivery:{hours:sahtenDeliveryHours()}},wed('13:00'))).toEqual({opening:null,delivery:{state:'closed',text:'Delivery cerrado · abre hoy a las 18:00'}});
@@ -76,17 +90,27 @@ describe('indicador del estado del local',()=>{
 });
 
 describe('aviso del checkout fuera de horario',()=>{
+ it('reaperturas distintas: nombra cada servicio, la más próxima primero',()=>{
+  const m={store:{openingHours:hours(week(['12:00','15:30']))},delivery:{hours:hours(week(['18:00','22:00']))}};
+  for(const source of ['delivery','pickup'])expect(serviceHoursClosedMessage(m,source,wed('16:00'))).toBe('El retiro en local y el delivery están fuera de horario. Delivery: hoy a las 18:00. Retiro: mañana a las 12:00.');
+ });
+ it('un calendario inválido no se llama «fuera de horario» y no se pierde la vuelta del otro servicio',()=>{
+  const m={store:{openingHours:{...sahtenOpeningHours(),timeZone:'No/Existe'}},delivery:{hours:sahtenDeliveryHours()}};
+  expect(serviceHoursClosedMessage(m,'delivery',wed('16:00'))).toBe('El retiro en local no está disponible: el local debe revisar su horario. El delivery está fuera de horario. Vuelve hoy a las 18:00.');
+  const d={store:{openingHours:sahtenOpeningHours()},delivery:{hours:{...sahtenDeliveryHours(),weekly:[]}}};
+  expect(serviceHoursClosedMessage(d,'pickup',wed('16:00'))).toBe('El retiro en local está fuera de horario. Vuelve hoy a las 18:00. El delivery no está disponible: el local debe revisar su horario.');
+ });
  it('con retiro y delivery cerrados nombra a los dos y cuándo abre el local',()=>{
   expect(serviceHoursClosedMessage(split(),'delivery',wed('16:00'))).toBe('El retiro en local y el delivery están fuera de horario. Abrimos hoy a las 18:00.');
-  expect(serviceHoursClosedMessage(split(),'pickup',wed('23:30'))).toBe('El retiro en local y el delivery están fuera de horario. Abrimos mañana a las 12:00.');
+  expect(serviceHoursClosedMessage(split(),'pickup',wed('23:30'))).toBe('El retiro en local y el delivery están fuera de horario. Retiro: mañana a las 12:00. Delivery: mañana a las 18:00.');
  });
  it('si solo uno está cerrado conserva el mensaje anterior; abierto no hay mensaje',()=>{
-  expect(serviceHoursClosedMessage(split(),'delivery',wed('13:00'))).toBe('El delivery está fuera de horario. Volvemos el miércoles 2-12, 18:00.');
+  expect(serviceHoursClosedMessage(split(),'delivery',wed('13:00'))).toBe('El delivery está fuera de horario. Vuelve hoy a las 18:00.');
   expect(serviceHoursClosedMessage(split(),'delivery',wed('19:00'))).toBe('');
  });
  it('retiro cerrado con delivery pausado lo dice así',()=>{
   const m=continuous();m.delivery.enabled=false;
-  expect(serviceHoursClosedMessage(m,'pickup',wed('23:30'))).toBe('El retiro en local está fuera de horario y el delivery está pausado por el local. Abrimos mañana a las 12:00.');
+  expect(serviceHoursClosedMessage(m,'pickup',wed('23:30'))).toBe('El retiro en local está fuera de horario. Vuelve mañana a las 12:00. El delivery está pausado por el local.');
  });
 });
 
@@ -130,9 +154,9 @@ describe('encabezado de las páginas editoriales',()=>{
  });
 });
 
-function store(menu,{now,editorial=false}){
- let html=buildIndexHtml(menu,{storefront:true});
- if(editorial)html=applyEditorialShell(html,{page:'pedir',homeFooter:'<footer><div class="footer-main"><nav></nav></div></footer>',version:'t',cartStorageKey:'k'});
+function store(menu,{now,editorial=false,hoursScript='',transform=h=>h}){
+ let html=transform(buildIndexHtml(menu,{storefront:true}));
+ if(editorial)html=applyEditorialShell(html,{page:'pedir',homeFooter:'<footer><div class="footer-main"><nav></nav></div></footer>',version:'t',cartStorageKey:'k',hoursScript});
  const dom=new JSDOM(html,{url:'https://store.test/pedir/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.scrollTo=()=>{};w.Date.now=()=>now;w.fetch=async url=>Response.json(String(url).includes('menu.json')?menu:[]);}});
  return dom;
 }
@@ -166,5 +190,35 @@ describe('carta y tienda',()=>{
    await vi.waitFor(()=>expect(p.getElementById('catalog-service-status').hidden).toBe(false));
    expect(p.getElementById('catalog-service-status').textContent).toBe('Abierto ahora · hasta las 23:00Delivery pausado por el local');
   }finally{paused.window.close();}
+ });
+ it('/pedir/ como en el deploy real (con el script de horarios): un solo estado en el encabezado, completado por la tienda',async()=>{
+  const menu=storeMenu({...continuous(),supabase});
+  const dom=store(menu,{now:wed('22:30'),editorial:true,hoursScript:serviceHoursPageScript(menu)}),d=dom.window.document;
+  try{
+   expect(d.querySelectorAll('script:not([src])').length).toBeGreaterThan(0);
+   expect([...d.querySelectorAll('script:not([src])')].some(s=>s.textContent.includes('function paintStatus('))).toBe(true);
+   await vi.waitFor(()=>expect(d.querySelector('[data-store-status]').hidden).toBe(false));
+   expect(d.querySelectorAll('.sahten-shell-status')).toHaveLength(1);expect(d.querySelector('[data-service-status]')).toBeNull();
+   expect(d.querySelector('[data-store-status]').textContent).toBe('Abierto ahora · hasta las 23:00');
+   expect(d.getElementById('catalog-service-status').textContent).toBe('Delivery cerrado por hoy');
+  }finally{await new Promise(r=>setTimeout(r,50));dom.window.close();}
+ });
+ it('si el indicador falla, la carta se arma igual y el estado queda oculto',async()=>{
+  const broken=h=>h.replace('function serviceHoursIndicator(','function serviceHoursIndicator(){throw new Error("falla de prueba")}\nfunction serviceHoursIndicatorOriginal(');
+  const dom=store(storeMenu(continuous()),{now:wed('15:00'),editorial:true,transform:broken}),d=dom.window.document;
+  try{
+   await vi.waitFor(()=>expect(d.querySelector('#grid').textContent).toContain('Plato'));
+   expect(d.querySelector('[data-store-status]').hidden).toBe(true);expect(d.getElementById('catalog-service-status').hidden).toBe(true);
+   expect(d.querySelector('button.add, [data-inc]')).toBeTruthy();
+  }finally{dom.window.close();}
+ });
+ it('el recuadro de delivery fuera de horario usa el mismo formato de fecha que el indicador',async()=>{
+  const dom=store(storeMenu({...split(),delivery:{...split().delivery,enabled:true}}),{now:wed('16:00')}),d=dom.window.document,w=dom.window;
+  try{
+   await vi.waitFor(()=>expect(d.querySelector('[data-inc]')).toBeTruthy());
+   d.querySelector('[data-inc]').click();w.openCart();d.querySelector('#cart-next').click();
+   const box=[...d.querySelectorAll('#sheet .note.err')].map(e=>e.textContent).join(' ');
+   expect(box).toContain('El delivery está fuera de horario. Vuelve hoy a las 18:00.');expect(box).not.toContain('Volvemos');
+  }finally{dom.window.close();}
  });
 });

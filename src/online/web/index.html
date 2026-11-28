@@ -512,10 +512,11 @@ function setSheetContent(body,footer){
 function serviceStatusLine(item){return item?'<span class="service-status-line" data-state="'+esc(item.state)+'">'+esc(item.text)+'</span>':'';}
 function renderServiceStatus(){
   if(!MENU)return;
-  var ind=MENU.config&&MENU.config.enabled===false?{opening:null,delivery:null}:serviceHoursIndicator(MENU,Date.now()+deliveryServerOffset);
-  var header=document.querySelector('[data-store-status]');
+  var header=document.querySelector('[data-store-status]'),host=$('catalog-service-status'),ind={opening:null,delivery:null};
+  // Un fallo del indicador nunca corta la carta: se oculta y la tienda sigue.
+  try{if(!(MENU.config&&MENU.config.enabled===false))ind=serviceHoursIndicator(MENU,Date.now()+deliveryServerOffset);}catch(e){ind={opening:null,delivery:null};}
   if(header){var text=ind.opening?ind.opening.text:'';if(header.textContent!==text)header.textContent=text;header.dataset.state=ind.opening?ind.opening.state:'';header.hidden=!text;}
-  var host=$('catalog-service-status');if(!host)return;
+  if(!host)return;
   var html=(header?'':serviceStatusLine(ind.opening))+serviceStatusLine(ind.delivery);
   if(host.innerHTML!==html)host.innerHTML=html;host.hidden=!html;
 }
@@ -534,7 +535,7 @@ function syncServiceChoice(reset){
   return type!==prior;
 }
 function serviceChoiceLabel(source){var h=serviceHoursStatus(MENU,source,Date.now()+deliveryServerOffset);return source==='delivery'&&MENU.delivery?.enabled===false?'Pausado por el local':h.open?(source==='pickup'?'Retiro disponible':'Dentro del horario'):'Fuera de horario';}
-function pickupNote(){var h=serviceHoursStatus(MENU,'pickup',Date.now()+deliveryServerOffset);return '<div class="note '+(h.open?'ok':'err')+'" id="pickup-hours" role="status">'+(h.open?'Retiro: '+esc(MENU.store.address||'en el local'):esc(serviceHoursMessage(h)))+'</div>';}
+function pickupNote(){var h=serviceHoursStatus(MENU,'pickup',Date.now()+deliveryServerOffset);return '<div class="note '+(h.open?'ok':'err')+'" id="pickup-hours" role="status">'+(h.open?'Retiro: '+esc(MENU.store.address||'en el local'):esc(serviceHoursNotice(h)))+'</div>';}
 function refreshServiceNotice(){
   if(syncServiceChoice(false)){sheetKeepFocus();return;}
   document.querySelectorAll('[data-type]').forEach(function(button){
@@ -791,7 +792,7 @@ function total(){return Math.round((subtotal()-cartBenefit().amount+(type==='del
 function amountForMethod(k){var quote=type==='delivery'?shippingForMethod(k):null;return fmt(subtotal()-cartBenefit(k).amount+(quote&&quote.ok?quote.cost:0));}
 function shipNote(){
   if(type!=='delivery')return '';
-  var status=selectedServiceStatus();if(!status.open)return '<div class="note err" role="status"><b>Delivery fuera de horario</b><br>'+esc(serviceHoursMessage(status))+'</div>';
+  var status=selectedServiceStatus();if(!status.open)return '<div class="note err" role="status"><b>Delivery fuera de horario</b><br>'+esc(serviceHoursNotice(status))+'</div>';
   if(MENU.delivery?.enabled===false)return deliveryIncentiveHtml({status:'service_paused'},{format:fmt});
   if(modernDelivery())return deliveryCard();
   if(!geo)return '<div class="note">Escribí tu dirección y elegí una de las sugerencias para calcular el envío.</div>';

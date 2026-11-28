@@ -11,8 +11,16 @@
 .catalog-heading .catalog-service-status{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:6px;color:var(--benefit-ink);font-size:14px;font-weight:700;line-height:1.45}
 .catalog-heading .catalog-service-status[hidden]{display:none}
 .service-status-line{display:inline-flex;align-items:center;gap:7px}
-.service-status-line::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:#2f7a3a}
+.service-status-line::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:#235328}
 .service-status-line:is([data-state=closed],[data-state=paused])::before{background:#EF8E23}
+/* En celular el estado reemplaza al subtítulo para no bajar la carta. */
+@media(max-width:760px){
+ .catalog-heading div:has(> .catalog-service-status:not([hidden])) > p:not(.catalog-service-status),
+ body:has([data-store-status]:not([hidden])) .catalog-heading > div > p:not(.catalog-service-status){display:none}
+ .catalog-heading .catalog-service-status{margin-top:0;line-height:1.3}
+ .catalog-heading:has(.catalog-service-status:not([hidden])){margin-bottom:12px}
+ .catalog-heading:has(.catalog-service-status:not([hidden])) h1{margin-bottom:4px}
+}
 .catalog-search{width:min(100%,340px);flex:none;position:relative}
 .catalog-search label{margin:0 0 6px;color:var(--ink);font-size:14px}
 .catalog-search-box{display:flex;align-items:center;gap:10px;border:1.5px solid #a2aea1;border-radius:12px;background:var(--card);padding:0 12px;min-height:48px}
