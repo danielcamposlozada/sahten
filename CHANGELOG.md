@@ -9,6 +9,8 @@
 
 ## Sin publicar
 
+- Web de Sahten: el encabezado muestra si el local está abierto («Abierto ahora · hasta las 23:00», «Cerrado · abrimos hoy a las 18:00», «Cerrado · abrimos el lunes a las 12:00») en la portada, la tienda y las páginas informativas, y se actualiza solo. Al comienzo de la carta se agrega una línea para el delivery cuando su estado es distinto («Delivery desde las 18:00», «Delivery cerrado por hoy», «Delivery pausado por el local»). Sin un horario publicado y válido no se muestra nada. En el checkout, si el retiro y el delivery están fuera de horario, el aviso nombra a los dos.
+
 - Web de Sahten: medición opcional de visitas, clics de WhatsApp, inicio de checkout y pedidos recibidos con GA4. La elección se muestra en una franja integrada a la página.
 
 - Web de Sahten: la bolsa muestra el mismo contador en la portada y en la tienda al agregar o quitar productos. «Ver menú completo» abre el menú de pedidos desde la portada.

@@ -10,6 +10,8 @@ Si falta conexión, queda pendiente y se reintenta. Si otro equipo guardó antes
 
 Los clientes con la página abierta reciben los cambios en hasta 10 segundos o al volver a la pestaña; el servidor valida al confirmar. Un pago de Mercado Pago ya iniciado puede completarse después del cierre. No se cancelan ni reembolsan pedidos existentes.
 
+**Estado visible en la web (sin publicar todavía):** el encabezado de la web de Sahten muestra el estado del local según el calendario de Apertura y retiro («Abierto ahora · hasta las HH:MM», «Cerrado · abrimos hoy/mañana/el lunes a las HH:MM»). Al comienzo de la carta de `/pedir/` se agrega una línea para el delivery solo cuando su estado es distinto, o si está pausado. Si el calendario de apertura no existe, está deshabilitado o es inválido, no se muestra ningún estado. El cálculo es `serviceHoursIndicator` en `src/core/service-hours.js`; la tienda usa la hora del servidor cuando ya la recibió y las páginas informativas usan la hora del dispositivo.
+
 ## Horario confirmado de Sahten
 
 - Lunes a jueves: apertura/retiro 12:00–15:30 y 18:00–22:00; delivery 18:00–22:00.

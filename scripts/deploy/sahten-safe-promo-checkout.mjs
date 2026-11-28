@@ -81,7 +81,7 @@ async function run(){
   if(!indexableMenu)throw Error('Missing indexable menu');
   for(const page of ['menu','delivery-y-retiro','catering','nuestra-historia']){
    const raw=page==='menu'?indexableMenu:assets.get('/'+page+'/index.html').toString('utf8');
-   infoPages.set(page+'/index.html',applyEditorialShell(raw,{...shell,page}));
+   infoPages.set(page+'/index.html',applyEditorialShell(raw,{...shell,page,hoursScript}));
   }
   descriptions=menu.products.filter(p=>seo.publicProductDescription(menu,p)).length;
   if(descriptions!==menu.products.length)throw Error('A published product has no description');
