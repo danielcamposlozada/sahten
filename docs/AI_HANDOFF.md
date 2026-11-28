@@ -29,6 +29,24 @@
 
 ---
 
+## 2026-11-28 — Auditoría de UX, fase 0: acciones 1, 2 y 3 en una sola publicación — Claude (Claude Code, director con subagentes)
+
+- **Fecha y agente:** 28/11/2026, Claude (sesión principal de Claude Code como director; programación y revisión por subagentes `programador` y `revisor`).
+- **Objetivo solicitado:** aplicar las acciones 1 (estado del local en encabezado y carta), 2 (aviso de Analytics como barra inferior) y 3 (cupón plegado y motivo del envío bloqueado) de la auditoría de UX. El dueño autorizó el 28/11/2026 integrar y publicar los PR #141, #142 y #143.
+- **Estado inicial observado:** `main` en `4cb503f`; PR #141, #142 y #143 en borrador con CI en verde; #143 apilado sobre #142.
+- **Archivos modificados / creados:** `media/sahten-editorial/analytics.{css,js}`, `media/sahten-editorial/editorial-shell.css`, `scripts/deploy/editorial-shell.mjs`, `scripts/deploy/sahten-safe-promo-checkout.mjs` (un argumento), `src/core/service-hours.js`, `src/online/serviceHoursPage.js`, `src/online/web/index.html`, `src/online/web/carta.css`, `docs/HORARIOS-Y-DELIVERY.md`, `CHANGELOG.md`, y tests nuevos `tests/service-hours-indicator.test.js`, `tests/storefront-coupon-disclosure.test.js` más ampliación de `tests/sahten-analytics.test.js`.
+- **Implementación (detalle técnico):** ver las descripciones de los PR #141, #142 y #143. Esta rama (`ux/publicar-fase0-a`) los une en un solo merge porque `sahten-promo-checkout.yml` solo permite UN deploy por cada `sourceDeploymentId` fijado: integrar los tres PR por separado haría fallar el segundo y el tercer deploy («se requiere reconciliar»).
+- **Decisiones del dueño (28/11/2026):** checkout por etapas (pantalla sí, lógica no); delivery de lunes a jueves 18:00–22:00 (igual todos los días); delivery de viernes y sábado: el dueño lo cambia en la app a 22:45 (la web mostraba 22:00 ese día); el envío gratis depende de la zona; página de delivery SIN cifras (acción 4, en curso en `ux/04-delivery-sin-cifras`); medios de pago online: solo efectivo, transferencia y Mercado Pago; Analytics pasa a medir desde el ingreso con aviso de cookies de tres variantes (en curso en `ux/02b-aviso-cookies`).
+- **Cambios en base de datos o APIs:** ninguno. La consulta REST del script de horarios no cambió.
+- **Pruebas realizadas y resultados:** cada acción pasó por revisión independiente (acción 1: rechazada una vez por el encabezado entre 901 y 1180 px, aprobada en la segunda; acciones 2 y 3: aprobadas con observaciones, corregidas). En esta rama combinada: 9 archivos del área, 127/127 tests; `check:versions` 0.4.55. La suite completa y el armado del paquete corren en el CI del PR (en el entorno del agente `npm ci` falla por `xlsx`).
+- **Problemas encontrados:** (previos, sin tocar) el refresco de horarios falla en silencio en webs publicadas desde la app por nombres minificados de los helpers de SEO; `src/delivery/incentive.js:5` conserva «Volvemos el …» con formato viejo; al editar el teléfono y tocar enseguida el cupón se pierde lo tecleado; `applyCoupon()` y `couponMethodAllowed()` mantienen listas separadas de medios que admiten cupón.
+- **Funcionalidades pendientes:** verificar en producción que cada página informativa tenga un solo script de horarios; reconciliar el deploy de origen (nuevo `PINNED_URL` / `sourceDeploymentId`) antes de cualquier publicación posterior; acción 4, aviso de cookies y fase 1.
+- **Estado de publicación o despliegue:** ver el PR de `ux/publicar-fase0-a`. Integrarlo a `main` dispara el deploy automático a Cloudflare Pages.
+- **Resumen:** Implementado: acciones 1, 2 y 3 · Probado: tests del área, revisión independiente, medición local a varios anchos con backend simulado · Publicado: según el estado del PR · Pendiente: verificación en producción, reconciliar el deploy fijado, dispositivos reales.
+- **Instrucciones para continuar:** después de publicar, abrir un PR de reconciliación del deploy de origen (como #139) antes de integrar otra rama que toque las rutas de `sahten-promo-checkout.yml`. Las ramas `ux/04-delivery-sin-cifras` y `ux/02b-aviso-cookies` deben rebasarse o fusionarse con `main` después de esa reconciliación.
+
+---
+
 ## 2026-11-28 — Equipo de agentes para la auditoría de UX y decisiones del dueño — Claude (subagente de una sesión de Claude Code)
 
 - **Fecha y agente:** 28/11/2026, Claude (subagente de una sesión de Claude Code sobre claude.ai, sesión remota sin acceso a la computadora del dueño). Trabajo delegado por el director (sesión principal).

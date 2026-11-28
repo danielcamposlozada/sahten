@@ -161,7 +161,7 @@ input,select,textarea{font-size:16px;min-height:44px}
 <div id="s-top"></div>
 <div id="menuwrap">
 <div class="oback" id="oback"><a href="#">← Volver al inicio</a></div>
-<div class="catalog-heading"><div><h1 id="catalog-title" tabindex="-1">Nuestra carta</h1><p>Elegí tus productos y armá tu pedido.</p></div><div class="catalog-search"><label for="catalog-search">Buscar en la carta</label><div class="catalog-search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="catalog-search" type="search" placeholder="Buscá un producto…" autocomplete="off" aria-controls="grid"></div></div></div>
+<div class="catalog-heading"><div><h1 id="catalog-title" tabindex="-1">Nuestra carta</h1><p>Elegí tus productos y armá tu pedido.</p><p class="catalog-service-status" id="catalog-service-status" hidden></p></div><div class="catalog-search"><label for="catalog-search">Buscar en la carta</label><div class="catalog-search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="catalog-search" type="search" placeholder="Buscá un producto…" autocomplete="off" aria-controls="grid"></div></div></div>
 <div id="catalog-benefit"></div>
 <div class="catalog-layout"><div class="catalog-main"><nav class="cats" id="cats" aria-label="Categorías de productos"></nav>
 <main id="menu"><div id="msg"></div><p class="catalog-results" id="catalog-results" role="status" aria-live="polite"></p><div class="grid" id="grid"></div></main></div><aside id="order-summary" class="order-summary" aria-label="Tu pedido editable"></aside></div>
@@ -342,7 +342,7 @@ function render(){
   $('h-title').textContent=c.title||MENU.store.name||'Menú';if((BRAND||(MENU.site&&MENU.site.logo))&&!$('h-mark')){var hm=document.createElement('div');hm.id='h-mark';hm.innerHTML=brandMark(MENU.store.name||'Menú');$('h-title').parentNode.insertBefore(hm,$('h-title'));}$('h-sub').textContent=c.subtitle||'';
   $('foot').textContent=[MENU.store.name,MENU.store.address].filter(Boolean).join(' · ');
   refreshCatalogOffers();
-  renderPublicBenefits();refreshPublicPrograms();
+  renderPublicBenefits();refreshPublicPrograms();renderServiceStatus();
   if(c.enabled===false){$('grid').innerHTML='';$('cats').innerHTML='';$('catalog-results').textContent='';$('order-summary').innerHTML='';$('msg').innerHTML='<div class="empty"><b>Menú no disponible por ahora</b><br>Volvé a intentar más tarde.</div>';return;}
   $('msg').innerHTML=MENU.delivery?.enabled===false?'<div class="note" role="status"><strong>Delivery pausado por el local</strong><br>Podés pedir para retirar en el local.</div>':'';
   var cats=catList();
@@ -508,6 +508,18 @@ function setSheetContent(body,footer){
   s.querySelector('.sheet-body').scrollTop=scroll;
   if(s.contains(active)||active===s||$('ov').classList.contains('on')){var next=id&&$(id);(next||s).focus({preventScroll:true});}
 }
+// Indicador de horario visible sin abrir nada: estado del local y, si difiere, del delivery. Sin calendario válido no se muestra.
+function serviceStatusLine(item){return item?'<span class="service-status-line" data-state="'+esc(item.state)+'">'+esc(item.text)+'</span>':'';}
+function renderServiceStatus(){
+  if(!MENU)return;
+  var header=document.querySelector('[data-store-status]'),host=$('catalog-service-status'),ind={opening:null,delivery:null};
+  // Un fallo del indicador nunca corta la carta: se oculta y la tienda sigue.
+  try{if(!(MENU.config&&MENU.config.enabled===false))ind=serviceHoursIndicator(MENU,Date.now()+deliveryServerOffset);}catch(e){ind={opening:null,delivery:null};}
+  if(header){var text=ind.opening?ind.opening.text:'';if(header.textContent!==text)header.textContent=text;header.dataset.state=ind.opening?ind.opening.state:'';header.hidden=!text;}
+  if(!host)return;
+  var html=(header?'':serviceStatusLine(ind.opening))+serviceStatusLine(ind.delivery);
+  if(host.innerHTML!==html)host.innerHTML=html;host.hidden=!html;
+}
 function selectedServiceStatus(){return serviceHoursStatus(MENU,type,Date.now()+deliveryServerOffset);}
 function serviceAvailable(source){
   return !!MENU&&(source!=='delivery'||MENU.delivery?.enabled!==false)&&serviceHoursStatus(MENU,source,Date.now()+deliveryServerOffset).open;
@@ -523,7 +535,7 @@ function syncServiceChoice(reset){
   return type!==prior;
 }
 function serviceChoiceLabel(source){var h=serviceHoursStatus(MENU,source,Date.now()+deliveryServerOffset);return source==='delivery'&&MENU.delivery?.enabled===false?'Pausado por el local':h.open?(source==='pickup'?'Retiro disponible':'Dentro del horario'):'Fuera de horario';}
-function pickupNote(){var h=serviceHoursStatus(MENU,'pickup',Date.now()+deliveryServerOffset);return '<div class="note '+(h.open?'ok':'err')+'" id="pickup-hours" role="status">'+(h.open?'Retiro: '+esc(MENU.store.address||'en el local'):esc(serviceHoursMessage(h)))+'</div>';}
+function pickupNote(){var h=serviceHoursStatus(MENU,'pickup',Date.now()+deliveryServerOffset);return '<div class="note '+(h.open?'ok':'err')+'" id="pickup-hours" role="status">'+(h.open?'Retiro: '+esc(MENU.store.address||'en el local'):esc(serviceHoursNotice(h)))+'</div>';}
 function refreshServiceNotice(){
   if(syncServiceChoice(false)){sheetKeepFocus();return;}
   document.querySelectorAll('[data-type]').forEach(function(button){
@@ -541,7 +553,10 @@ function refreshServiceNotice(){
 function sendStatus(){
   if(unavailableItems())return 'Hay productos no disponibles en tu pedido. Volvé al pedido y quitalos para continuar.';
   if(type==='delivery'&&MENU.delivery?.enabled===false)return 'El delivery está pausado por el local. Podés elegir retiro.';
-  if(!selectedServiceStatus().open)return serviceHoursMessage(selectedServiceStatus());
+  if(!selectedServiceStatus().open)return serviceHoursClosedMessage(MENU,type,Date.now()+deliveryServerOffset);
+  if(couponBusy)return 'Esperá: estamos verificando tu cupón.';
+  if(couponCode.trim()&&!couponMethodAllowed(pay))return 'Este medio de pago no admite cupones. Elegí otro medio de pago para usarlo o borrarlo.';
+  if(couponCode.trim()&&!activeCoupon(pay))return 'Aplicá el cupón o borralo para enviar el pedido.';
   if(!promotionIsReady())return serverCartQuoteMessage||'Esperá la verificación del descuento antes de enviar.';
   if(sending)return pay==='mercadopago'?'Preparando el pago…':'Enviando pedido…';
   if(!payMethods().length)return 'La tienda todavía no habilitó un medio de pago.';
@@ -549,7 +564,7 @@ function sendStatus(){
   if(!form.phone.trim())return 'Completá tu teléfono para enviar el pedido.';
   if(!cashChangeQuote(total(),form.cashTendered,pay).valid)return 'Revisá con cuánto vas a pagar: debe alcanzar el total final.';
   if(type==='delivery'&&MENU.delivery?.enabled===false)return 'El delivery está pausado por el local. Podés elegir retiro.';
-  if(type==='delivery'&&ship&&ship.status==='closed')return 'El delivery está fuera de horario. Podés seguir viendo el menú o elegir retiro.';
+  if(type==='delivery'&&ship&&ship.status==='closed')return serviceAvailable('pickup')?'El delivery está fuera de horario. Podés seguir viendo el menú o elegir retiro.':'El retiro en local y el delivery están fuera de horario. Podés seguir viendo el menú.';
   if(type==='delivery'&&deliveryLoading)return 'Esperá la validación del recorrido.';
   if(type==='delivery'&&!(geo&&ship&&ship.ok&&!deliveryLoading))return 'Elegí una dirección dentro de la zona de entrega o seleccioná retiro.';
   return 'Revisá el total y enviá tu pedido.';
@@ -688,8 +703,11 @@ function refreshCatalogOffers(){
 }
 function couponSection(){
   if(!sb()||MENU.promotions?.enabled!==true)return '';
-  var allowed=['efectivo','transferencia','mercadopago'].includes(pay),active=activeCoupon(pay);
-  return '<div class="promo-coupon-entry"><label for="coupon-code">¿Tenés un cupón de Sahten?</label>'
+  var allowed=couponMethodAllowed(pay),active=activeCoupon(pay);
+  // Plegado por defecto; abierto si el cliente lo abrió o si hay algo del cupón que no se puede esconder.
+  return '<details class="promo-coupon-entry" data-disclosure="coupon"'+(couponMustShow()||disclosures.coupon?' open':'')+'>'
+    +'<summary id="coupon-toggle">¿Tenés un cupón de Sahten?</summary>'
+    +'<label for="coupon-code">Código del cupón</label>'
     +'<div class="promo-coupon-controls"><input type="text" id="coupon-code" autocomplete="off" maxlength="40"'
     +' placeholder="SHT-XXXXXXXX" value="'+esc(couponCode)+'"'
     +(allowed?'':' disabled')+'>'
@@ -698,8 +716,12 @@ function couponSection(){
     +(active?'<p class="note ok">Cupón validado · descuento incluido en el total</p>':'')
     +(couponMessage?'<p role="status">'+esc(couponMessage)+'</p>':'')
     +(!allowed?'<p class="cart-help">Este medio de pago no admite cupones.</p>':'')
-    +'</div>';
+    +'</details>';
 }
+// Medios de pago que admiten cupón en la tienda (solo lectura; applyCoupon conserva su propia validación).
+function couponMethodAllowed(method){return ['efectivo','transferencia','mercadopago'].includes(method);}
+// Solo lectura del estado del cupón: texto escrito, cupón aplicado, mensaje o verificación en curso.
+function couponMustShow(){return !!(couponCode.trim()||activeCoupon(pay)||couponMessage||couponBusy);}
 function applyCoupon(){
   if(couponBusy||!['efectivo','transferencia','mercadopago'].includes(pay)||!sb())return;
   var code=couponCode.trim().toUpperCase(),key=couponFingerprint(pay);
@@ -780,7 +802,7 @@ function total(){return Math.round((subtotal()-cartBenefit().amount+(type==='del
 function amountForMethod(k){var quote=type==='delivery'?shippingForMethod(k):null;return fmt(subtotal()-cartBenefit(k).amount+(quote&&quote.ok?quote.cost:0));}
 function shipNote(){
   if(type!=='delivery')return '';
-  var status=selectedServiceStatus();if(!status.open)return '<div class="note err" role="status"><b>Delivery fuera de horario</b><br>'+esc(serviceHoursMessage(status))+'</div>';
+  var status=selectedServiceStatus();if(!status.open)return '<div class="note err" role="status"><b>Delivery fuera de horario</b><br>'+esc(serviceHoursNotice(status))+'</div>';
   if(MENU.delivery?.enabled===false)return deliveryIncentiveHtml({status:'service_paused'},{format:fmt});
   if(modernDelivery())return deliveryCard();
   if(!geo)return '<div class="note">Escribí tu dirección y elegí una de las sugerencias para calcular el envío.</div>';
@@ -803,7 +825,8 @@ function sheet(){
   var s=$('sheet'),ls=lines();
   s.querySelectorAll('[data-disclosure]').forEach(function(el){disclosures[el.dataset.disclosure]=el.open});
   if(step==='mp'){mpSheet();return;}
-  if(step==='done'){setSheetContent(done());return;}
+  // Pedido terminado: el cupón del próximo pedido de la visita vuelve a arrancar plegado (solo interfaz).
+  if(step==='done'){delete disclosures.coupon;setSheetContent(done());return;}
   if(!ls.length){setSheetContent('<div class="empty">Tu pedido está vacío. Agregá productos para continuar.</div>','<button class="checkout-back" data-close>Ver el menú</button>');return;}
   if(payMethods().indexOf(pay)<0)pay=payMethods()[0]||'';
   recalcDelivery();
@@ -841,7 +864,8 @@ function sheet(){
     if(couponCode.trim().toUpperCase()!==autoWelcomeCode){autoWelcomeCode='';autoWelcomePhone='';autoWelcomeAttempt='';}
     refreshTotals();refreshSend();
   });
-  s.querySelector('[data-coupon-apply]')?.addEventListener('click',applyCoupon);bind('f-apartment','addressApartment');bind('f-reference','deliveryReference');
+  s.querySelector('[data-coupon-apply]')?.addEventListener('click',applyCoupon);
+  s.querySelector('details[data-disclosure="coupon"]')?.addEventListener('toggle',function(){if(!this.open&&couponMustShow())this.open=true;disclosures.coupon=this.open;});bind('f-apartment','addressApartment');bind('f-reference','deliveryReference');
   if($('f-cash'))$('f-cash').addEventListener('input',function(){form.cashTendered=this.value;refreshCashStatus();refreshSend();});refreshCashStatus();
   s.querySelectorAll('[data-payment-choice]').forEach(function(b){b.addEventListener('click',function(){pay=this.dataset.paymentChoice;manualComparisonKey='';manualComparisonError='';if(autoWelcomeCode&&couponCode.trim().toUpperCase()===autoWelcomeCode){couponCode='';autoWelcomeCode='';autoWelcomePhone='';autoWelcomeAttempt='';}couponQuote=null;couponMessage=couponCode.trim()?'Volvé a aplicar el cupón para verificar sus condiciones con este medio de pago.':'';sheet();var next=s.querySelector('[data-payment-choice="'+pay+'"]');if(next)next.focus({preventScroll:true});});});
   if($('f-addr'))$('f-addr').addEventListener('input',function(){form.address=this.value;geo=null;ship=null;deliveryRoute=null;deliveryAuthorization=null;deliveryQuoteId=null;deliveryGeneration++;addressGeneration++;deliveryLoading=false;deliveryError='';recalcDelivery();var card=$('delivery-card');if(card)card.innerHTML=shipNote();document.querySelectorAll('[data-shipping-total]').forEach(function(el){el.remove()});refreshTotals();suggest(this.value,true);refreshSend();});
@@ -994,7 +1018,7 @@ function refreshSalesAvailability(){
  }).catch(function(){/* conserva el catálogo al perder conexión; el servidor valida al confirmar */}).finally(function(){availabilityRefreshing=false;});
 }
 setInterval(refreshSalesAvailability,10000);window.addEventListener('focus',refreshSalesAvailability);document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='hidden')refreshSalesAvailability();});
-setInterval(function(){if(!MENU||document.visibilityState==='hidden')return;var f=MENU.products.map(function(p){return p.id+':'+salesPaused(p)}).join('|');if(availabilityFingerprint&&f!==availabilityFingerprint){recalcDelivery();render();if($('ov').classList.contains('on'))sheet();}availabilityFingerprint=f;},15000);
+setInterval(function(){if(!MENU||document.visibilityState==='hidden')return;renderServiceStatus();var f=MENU.products.map(function(p){return p.id+':'+salesPaused(p)}).join('|');if(availabilityFingerprint&&f!==availabilityFingerprint){recalcDelivery();render();if($('ov').classList.contains('on'))sheet();}availabilityFingerprint=f;},15000);
 window.openCart=openCart;window.__menu=function(){return MENU;};
 load().then(function(){applyTheme();render();route();if(EDITORIAL&&q.get('carrito')==='1'&&!q.has('mp_checkout')){var url=new URL(location.href);url.searchParams.delete('carrito');history.replaceState(history.state,'',url);openCart();}mpConfig().then(function(){mpReturn();});}).catch(function(e){$('msg').innerHTML='<div class="empty"><b>No pudimos cargar el menú.</b><br>'+esc(e.message)+'<br><small>Si abriste el archivo directo desde tu computadora, probá desde el sitio publicado.</small></div>';});
 })();
