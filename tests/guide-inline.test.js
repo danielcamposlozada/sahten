@@ -143,3 +143,81 @@ describe('recorrido guiado a pedido', () => {
     a.window.close();
   }, 60000);
 });
+
+// Correcciones de la revisión de la acción 10: sin salto de contenido, persistencia al redibujar y foco del recorrido.
+describe('franja: en su lugar desde el primer dibujado y estable', () => {
+  // Temporizadores falsos de la ventana de la app: se encolan y no corren mientras se mide.
+  function freezeTimers(w) {
+    const real = w.setTimeout, queued = [];
+    w.setTimeout = (fn, ms) => { queued.push({ fn, ms }); return queued.length; };
+    return { queued, restore() { w.setTimeout = real; } };
+  }
+
+  it('la franja ya está en el panel al terminar showPanel, sin avanzar los 250 ms', async () => {
+    const a = await demo(); a.window.sahtenTour.close();
+    a.ev("showPanel('stock')"); await wait(50); a.ev("sahtenGuideOk('stock')");
+    for (const p of ['dashboard', 'productos', 'ingredientes']) {
+      const t = freezeTimers(a.window);
+      try {
+        a.ev(`showPanel('${p}')`);
+        const tip = a.d.getElementById('sg-tip');
+        expect(tip, p).toBeTruthy();
+        expect(tip.parentElement.id).toBe('panel-' + p);
+        expect(t.queued.some(q => /sahtenGuide/.test(String(q.fn)))).toBe(false);
+      } finally { t.restore(); }
+    }
+    a.window.close();
+  }, 60000);
+
+  it('Ajustes: al cambiar de subpestaña la barra queda arriba y la franja debajo, sin reordenarse después', async () => {
+    const a = await demo(); a.window.sahtenTour.close();
+    a.ev("_ajNavTab('impresion')"); await wait(50);
+    const order = () => { const pn = a.d.getElementById('panel-ajustes'); return [pn.children[0].className, pn.children[1].id]; };
+    const t = freezeTimers(a.window);
+    try { a.ev("_ajNavTab('tiers')"); expect(order()).toEqual(['aj-injected-tabs', 'sg-tip']); } finally { t.restore(); }
+    await wait(320);
+    expect(order()).toEqual(['aj-injected-tabs', 'sg-tip']);
+    expect(a.d.querySelectorAll('#sg-tip').length).toBe(1);
+    a.window.close();
+  }, 60000);
+
+  it('si la sección redibuja su panel (innerHTML) la franja sigue, una sola; cerrada, no vuelve', async () => {
+    const a = await demo(); a.window.sahtenTour.close();
+    const tip = await show(a, 'reportes');
+    expect(tip).toBeTruthy();
+    const panel = a.d.getElementById('panel-reportes');
+    panel.innerHTML = '<div id="rep-x">redibujado</div>'; await wait(0);
+    expect(a.d.querySelectorAll('#sg-tip').length).toBe(1);
+    expect(panel.firstElementChild.id).toBe('sg-tip');
+    a.ev("renderReportes()"); await wait(0);                         // el render real de Reportes
+    expect(a.d.querySelectorAll('#sg-tip').length).toBe(1);
+    expect(panel.firstElementChild.id).toBe('sg-tip');
+    a.d.querySelector('#sg-tip [data-sg-close]').click();
+    panel.innerHTML = '<div>otra vez</div>'; await wait(0);
+    expect(a.d.getElementById('sg-tip')).toBeNull();
+    a.window.close();
+  }, 60000);
+
+  it('al salir de la sección deja de reponerla en el panel anterior', async () => {
+    const a = await demo({ 'sahten-guide': JSON.stringify({ stock: 1 }) }); a.window.sahtenTour.close();
+    expect(await show(a, 'reportes')).toBeTruthy();
+    a.ev("showPanel('stock')");                                        // Stock ya vista: no tiene franja propia
+    a.d.getElementById('panel-reportes').innerHTML = '<div>x</div>'; await wait(0);
+    expect(a.d.getElementById('sg-tip')).toBeNull();
+    a.window.close();
+  }, 60000);
+
+  it('«Ver el recorrido» no deja el foco en #main-content ni en la franja tapada', async () => {
+    const a = await demo();
+    a.ev("showPanel('stock')"); await wait(50);
+    const tip = await show(a, 'dashboard');
+    const btn = tip.querySelector('[data-sg-tour]');
+    btn.focus(); btn.click(); await wait(320);
+    expect(a.window.sahtenTour.isOpen()).toBe(true);
+    const f = a.d.activeElement;
+    expect(f.id).not.toBe('main-content');
+    expect(a.d.getElementById('sg-tip')?.contains(f) || false).toBe(false);
+    expect(f.closest('[role=dialog]')).toBeTruthy();
+    a.window.close();
+  }, 60000);
+});

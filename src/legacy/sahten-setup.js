@@ -227,28 +227,50 @@ const seen=()=>{ try{ return JSON.parse(localStorage.getItem(TKEY)||'{}'); }catc
 const markSeen=(o)=>{ try{ localStorage.setItem(TKEY,JSON.stringify(o)); }catch(e){} };
 // En Mostrador no se muestra: la prioridad es ver el primer producto, y su grilla ocupa toda la altura útil.
 const NO_STRIP={mostrador:1};
-function removeTip(){ const el=document.getElementById('sg-tip'); if(!el) return;
+// Si la sección redibuja su panel entero (Tienda online, Reportes reescriben innerHTML), la franja se repone en el
+// mismo instante (antes del dibujado): sigue visible hasta que se cierre. Se desconecta al cerrarla o al cambiar de sección.
+let tipObs=null;
+// Arriba del panel, pero debajo de la barra de pestañas de Ajustes si está (así el orden no cambia al reponerla).
+function place(panel,el){ const bar=panel.querySelector(':scope > .aj-injected-tabs'); panel.insertBefore(el,bar?bar.nextSibling:panel.firstChild); }
+function unwatch(){ if(tipObs){ tipObs.disconnect(); tipObs=null; } }
+function watch(panel,el,name){ unwatch(); if(typeof MutationObserver!=='function') return;
+  tipObs=new MutationObserver(()=>{
+    if(window.currentPanel!==name||document.getElementById('st-tour')){ unwatch(); return; }
+    if(el.parentElement!==panel){ const s=seen(); if(s._off||s[name]){ unwatch(); return; } place(panel,el); }
+  });
+  tipObs.observe(panel,{childList:true}); }
+function removeTip(keepFocus){ unwatch(); const el=document.getElementById('sg-tip'); if(!el) return;
   const had=el.contains(document.activeElement); el.remove();
-  if(had){ const m=document.getElementById('main-content'); m&&m.focus({preventScroll:true}); } }
+  if(had&&!keepFocus){ const m=document.getElementById('main-content'); m&&m.focus({preventScroll:true}); } }
 window.sahtenGuide=function(name,force){
   // Va dentro del panel visible: si entretanto se pasó a otro (p. ej. Ajustes abre «Marca y apariencia»), no se toca nada.
   if(window.currentPanel&&name!==window.currentPanel) return;
-  const g=GUIDE[name]; const s=seen(); removeTip();
+  const g=GUIDE[name]; const s=seen(); const panel=document.getElementById('panel-'+name);
+  // Misma sección y ya en su lugar (p. ej. cambio de pestaña de Ajustes o recalcAll): no se toca, así nada se mueve.
+  const cur=document.getElementById('sg-tip');
+  if(!force&&cur&&panel&&cur.parentElement===panel&&cur.dataset.sg===name&&!(s._off||s[name])){ if(!tipObs) watch(panel,cur,name); return; }
+  removeTip(!!document.getElementById('st-tour'));
   if(!g||NO_STRIP[name]||(!force&&(s._off||s[name]))) return;
   if(document.getElementById('sw-ov')||document.getElementById('st-tour')) return;
-  const panel=document.getElementById('panel-'+name); if(!panel) return;
+  if(!panel) return;
   // «Ver el recorrido»: solo en Inicio y mientras el recorrido no se terminó. Nunca lo abre sola.
-  const tour=name==='dashboard'&&window.sahtenTour&&!window.sahtenTour.seen()?'<button type="button" class="sw-btn" data-sg-tour onclick="sahtenTour.start()">Ver el recorrido</button>':'';
-  const el=document.createElement('div'); el.id='sg-tip'; el.className='sg-tip'; el.setAttribute('role','note'); el.setAttribute('aria-labelledby','sg-tip-title');
+  const tour=name==='dashboard'&&window.sahtenTour&&!window.sahtenTour.seen()?'<button type="button" class="sw-btn" data-sg-tour onclick="sahtenGuideTour()">Ver el recorrido</button>':'';
+  const el=document.createElement('div'); el.id='sg-tip'; el.className='sg-tip'; el.dataset.sg=name; el.setAttribute('role','note'); el.setAttribute('aria-labelledby','sg-tip-title');
   el.innerHTML=`<h5 id="sg-tip-title">${g[0]}</h5><p>${g[1]}</p><small>${g[2]}</small><button type="button" class="sg-x" data-sg-close aria-label="Cerrar" title="Cerrar" onclick="sahtenGuideOk('${name}')">×</button><div class="sg-act"><button class="sw-btn pri" style="padding:7px 16px;font-size:13px" onclick="sahtenGuideOk('${name}')">Entendido</button>${tour}<button class="sw-link" onclick="sahtenGuideOff()">No mostrar más guías</button></div>`;
-  panel.insertBefore(el,panel.firstChild);
+  place(panel,el); watch(panel,el,name);
 };
+// El recorrido no maneja el foco: se lleva a su botón «Siguiente» para que no quede en la franja, tapada por el recorrido.
+window.sahtenGuideTour=()=>{ if(!window.sahtenTour) return; window.sahtenTour.start();
+  const nx=document.querySelector('[role=dialog][aria-label="Tour guiado"] [data-t=next]');
+  if(nx) nx.focus({preventScroll:true}); else if(document.activeElement&&document.getElementById('sg-tip')?.contains(document.activeElement)) document.activeElement.blur(); };
 window.sahtenGuideOk=n=>{ const s=seen(); s[n]=1; markSeen(s); removeTip(); };
 window.sahtenGuideOff=()=>{ const s=seen(); s._off=1; markSeen(s); removeTip(); };
 window.sahtenGuideReset=()=>{ markSeen({}); if(typeof currentPanel!=='undefined') sahtenGuide(currentPanel,true); };
 
 // ── Enganches ────────────────────────────────────────────
-SAHTEN.events.onPanelShow('*',n=>setTimeout(()=>sahtenGuide(n),250));
+// Sin espera: los ganchos propios de cada panel ya corrieron (events.js corre '*' al final), así la franja está en su lugar
+// desde el primer dibujado. Antes esperaba 250 ms porque era un aviso flotante con animación propia.
+SAHTEN.events.onPanelShow('*',n=>sahtenGuide(n));
 SAHTEN.events.afterRender('renderDashboard',()=>sahtenRenderChecklist());
 window.addEventListener('load',()=>{ setTimeout(()=>{ try{ sahtenRenderChecklist(); }catch(e){} },900); });
 })();
