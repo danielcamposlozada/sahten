@@ -16,16 +16,20 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const COVERAGE_CHECK='Validá tu dirección en la tienda para consultar la cobertura disponible.';
 const MINIMUM_BY_ADDRESS='El mínimo y el costo de envío dependen de tu dirección y del recorrido. La tienda calcula ambos antes de confirmar el pedido.';
 export const deliveryCoverageText=COVERAGE_CHECK+' '+MINIMUM_BY_ADDRESS;
-export const deliveryStoreLinkText='Ir a la tienda y validar mi dirección';
-// Oraciones que hablan de importes, mínimos, envío gratis o tarifas: no se publican como dato general.
-const COMMERCIAL_FIGURE=/\$\s?\d|m[ií]nimo|gratis|env[ií]o|costo|tarifa|recargo/i;
+// Solo se descartan oraciones con un importe o que anuncian una condición general de envío (decisión del dueño, 28/11/2026).
+// «Hacemos envíos a todo Vicente López.» o «Retiro gratis» se conservan.
+const COMMERCIAL_FIGURE=/\$\s?\d|pedido\s+m[ií]nimo|m[ií]nimo\s+de\s+compra|env[ií]os?\s+gratis|env[ií]os?\s+sin\s+cargo|costo\s+del?\s+env[ií]o/i;
 export const publishedAmount=/\$\s?\d|env[ií]o gratis desde|pedido m[ií]nimo/i;
-/** Conserva del texto libre de zona solo las oraciones sin cifras comerciales (por ejemplo, la lista de barrios). */
+// Corta en saltos de línea (<br>), después de «.» o «)» seguidos de espacio o de mayúscula pegada, y en « - » / « · ».
+const sentences=text=>String(text||'').split(/\n+|(?<=[.)])\s+|(?<=[.)])(?=[A-ZÁÉÍÓÚÑ¿¡])|\s+[-–—·|]\s+/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+const paragraphsOf=text=>String(text||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+/** Conserva del texto libre de zona solo las oraciones del dueño sin cifras comerciales (por ejemplo, la lista de barrios), párrafo por párrafo. */
 export function deliveryZoneWithoutAmounts(text){
- return String(text||'').replace(/\s+/g,' ').trim().split(/(?<=\.)\s+/).filter(s=>s&&!COMMERCIAL_FIGURE.test(s)&&!deliveryCoverageText.includes(s)).join(' ');
+ return paragraphsOf(text).map(par=>sentences(par).filter(x=>!COMMERCIAL_FIGURE.test(x)&&!deliveryCoverageText.includes(x)).join(' ')).filter(Boolean).join('\n\n');
 }
 // Párrafo de texto libre (pages.js solo emite texto y <br>): los botones o enlaces que siguen no son parte de la zona.
 const plainParagraph=el=>el.tagName==='P'&&[...el.children].every(c=>c.tagName==='BR');
+const textWithBreaks=p=>{const c=p.cloneNode(true);c.querySelectorAll('br').forEach(br=>br.replaceWith('\n'));return c.textContent;};
 export function accurateEditorialMenu(source){
  const menu=structuredClone(source);
  menu.site.productDescriptions=descriptionRegistry;
@@ -35,7 +39,7 @@ export function accurateEditorialMenu(source){
   if(/mínimo.*delivery/i.test(item.q))item.a=MINIMUM_BY_ADDRESS;
   if(/envío.*costo/i.test(item.q))item.a='La tienda muestra el importe y los beneficios de envío disponibles al validar tu dirección. El envío no participa del descuento por medio de pago.';
  }
- if(menu.site?.delivery)menu.site.delivery.extra=[deliveryZoneWithoutAmounts(menu.site.delivery.extra),deliveryCoverageText].filter(Boolean).join(' ');
+ if(menu.site?.delivery)menu.site.delivery.extra=[deliveryZoneWithoutAmounts(menu.site.delivery.extra),deliveryCoverageText].filter(Boolean).join('\n\n');
  if(Array.isArray(menu.site?.hero?.highlights))menu.site.hero.highlights=menu.site.hero.highlights.filter(h=>!COMMERCIAL_FIGURE.test((h?.title||'')+' '+(h?.text||'')));
  return menu;
 }
@@ -47,14 +51,14 @@ export function deliveryPageDescription(menu){
 /**
  * Corrige la página conservada /delivery-y-retiro/ en el deploy, sin regenerarla:
  * horarios desde los calendarios vigentes, zona sin cifras, descripción sin cifras.
- * Si no encuentra un nodo, lo deja como estaba y lo informa en `report`.
+ * `leftovers` lista lo que impide publicar (el deploy falla); `warnings`, lo que solo se informa.
  */
 export function accurateDeliveryPage(html,{opening='',delivery='',schema=null,description='',storeHref='../pedir/'}={}){
- const report={hours:0,hiddenHours:[],zone:'missing',barrios:false,description:0,schema:false,leftovers:[]};
+ const report={hours:0,hiddenHours:[],zone:'missing',barrios:false,storeLink:false,metadataUpdated:{description:false,schemaHours:false},leftovers:[],warnings:[]};
  const dom=new JSDOM(html),d=dom.window.document;
  try{
   const main=d.querySelector('main');
-  if(!main){report.leftovers.push('sin <main>');return {html,report};}
+  if(!main){report.leftovers.push('la página no tiene <main>');return {html,report};}
   for(const el of main.querySelectorAll('[data-service-hours]')){
    const kind=el.dataset.serviceHours,text=kind==='opening'?opening:kind==='delivery'?delivery:null;
    if(text===null)continue;
@@ -67,33 +71,43 @@ export function accurateDeliveryPage(html,{opening='',delivery='',schema=null,de
   if(heading){
    const old=[];
    for(let el=heading.nextElementSibling;el&&(plainParagraph(el)||el.matches('p[data-delivery-zone],p[data-delivery-coverage]'));el=el.nextElementSibling)old.push(el);
-   const zone=deliveryZoneWithoutAmounts(old.filter(p=>!p.hasAttribute('data-delivery-coverage')).map(p=>p.textContent).join(' '));
+   const owner=old.filter(p=>!p.hasAttribute('data-delivery-coverage')).map(textWithBreaks);
+   const zone=owner.map(deliveryZoneWithoutAmounts).filter(Boolean);
+   old.forEach(p=>p.remove());
    const add=(attr,build)=>{const p=d.createElement('p');p.setAttribute(attr,'');build(p);return p;};
-   const fresh=[];
-   if(zone)fresh.push(add('data-delivery-zone',p=>{p.textContent=zone;}));
+   const fresh=zone.map(text=>add('data-delivery-zone',p=>{p.textContent=text.replace(/\s*\n\s*/g,' ');}));
    fresh.push(add('data-delivery-coverage',p=>{p.textContent=deliveryCoverageText;}));
-   fresh.push(add('data-delivery-coverage',p=>{
-    const a=d.createElement('a');a.className='sahten-delivery-store';a.href=storeHref;a.textContent=deliveryStoreLinkText+' ';
-    const arrow=d.createElement('span');arrow.setAttribute('aria-hidden','true');arrow.textContent='↗';a.append(arrow);p.append(a);
-   }));
-   old.forEach(p=>p.remove());heading.after(...fresh);
-   report.zone='updated';report.barrios=!!zone;
-  }
+   // La página trae el botón «Pedir online» debajo; si no estuviera, se deja un enlace simple a la tienda.
+   if(![...main.querySelectorAll('a')].some(a=>/pedir\/?$/.test(a.getAttribute('href')||'')&&/pedir online/i.test(a.textContent))){
+    fresh.push(add('data-delivery-coverage',p=>{const a=d.createElement('a');a.href=storeHref;a.textContent='Pedir online ↗';p.append(a);}));
+    report.storeLink=true;
+   }
+   heading.after(...fresh);
+   report.zone='updated';report.barrios=zone.length>0;
+   if(owner.some(t=>t.trim())&&!zone.length)report.leftovers.push('había texto de zona del dueño y no quedó ninguna oración (se perdió la oración de barrios)');
+  }else report.warnings.push('no se encontró «Zona de reparto y envío»');
   if(description){
    for(const sel of ['meta[name="description"]','meta[property="og:description"]','meta[name="twitter:description"]']){
-    const el=d.head.querySelector(sel);if(el){el.setAttribute('content',description);report.description++;}
+    const el=d.head.querySelector(sel);if(el){el.setAttribute('content',description);report.metadataUpdated.description=true;}
    }
   }
   const tag=d.getElementById('restaurant-schema');
   if(tag&&schema?.openingHours){
-   try{const data=JSON.parse(tag.textContent);delete data.openingHours;delete data.specialOpeningHoursSpecification;Object.assign(data,schema);tag.textContent=JSON.stringify(data).replace(/</g,'\\u003c');report.schema=true;}
-   catch{report.leftovers.push('restaurant-schema ilegible');}
+   try{const data=JSON.parse(tag.textContent);delete data.openingHours;delete data.specialOpeningHoursSpecification;Object.assign(data,schema);tag.textContent=JSON.stringify(data).replace(/</g,'\\u003c');report.metadataUpdated.schemaHours=true;}
+   catch{report.warnings.push('restaurant-schema ilegible: horarios del schema sin actualizar');}
   }
-  if(publishedAmount.test(main.textContent))report.leftovers.push('importe o mínimo en el cuerpo');
-  for(const el of d.head.querySelectorAll('meta[content]'))if(/description/i.test(el.getAttribute('name')||el.getAttribute('property')||'')&&publishedAmount.test(el.getAttribute('content')))report.leftovers.push('importe en '+(el.getAttribute('name')||el.getAttribute('property')));
-  if(report.zone==='missing')report.leftovers.push('no se encontró «Zona de reparto y envío»');
+  const body=main.textContent;
+  if(/\$\s?\d/.test(body))report.leftovers.push('quedó un importe ($ y dígitos) en el cuerpo');
+  if(/pedido m[ií]nimo/i.test(body))report.leftovers.push('quedó «Pedido mínimo» en el cuerpo');
+  if(/env[ií]o gratis desde/i.test(body))report.leftovers.push('quedó «Envío gratis desde» en el cuerpo');
+  for(const el of d.head.querySelectorAll('meta[content]'))if(/description/i.test(el.getAttribute('name')||el.getAttribute('property')||'')&&publishedAmount.test(el.getAttribute('content')))report.leftovers.push('quedó un importe o mínimo en '+(el.getAttribute('name')||el.getAttribute('property')));
   return {html:dom.serialize(),report};
  }finally{dom.window.close();}
+}
+/** El deploy no publica una página de delivery con cifras generales ni sin la oración de barrios del dueño. */
+export function assertDeliveryPageClean(report){
+ if(!report)throw new Error('No se corrigió /delivery-y-retiro/: el paquete no se publica.');
+ if(report.leftovers.length)throw new Error('La página /delivery-y-retiro/ no se puede publicar: '+report.leftovers.join('; ')+'. Revisá el texto «Zona de reparto y envío» de la página conservada.');
 }
 export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours='',videoDates={},now=new Date()}={}){
  const prototype=await fs.readFile('media/sahten-editorial/home-approved.html','utf8');
@@ -187,9 +201,9 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
 /** Páginas conservadas del deploy fijado: solo /delivery-y-retiro/ se corrige; catering y nuestra-historia pasan sin cambios. */
 export function correctedPreservedPage(page,html,options){
  if(page!=='delivery-y-retiro')return {html,report:null};
- // Una página con marcado inesperado no frena el paquete: queda como estaba y el reporte lo muestra.
+ // Un error al corregir deja la página como estaba y lo anota; el deploy lo rechaza con assertDeliveryPageClean.
  try{return accurateDeliveryPage(html,options);}
- catch(err){return {html,report:{hours:0,hiddenHours:[],zone:'missing',barrios:false,description:0,schema:false,leftovers:['error al corregir: '+(err?.message||err)]}};}
+ catch(err){return {html,report:{hours:0,hiddenHours:[],zone:'missing',barrios:false,storeLink:false,metadataUpdated:{description:false,schemaHours:false},leftovers:['error al corregir: '+(err?.message||err)],warnings:[]}};}
 }
 
 /** Solo las páginas reconstruidas o corregidas en el deploy cambian su fecha; las demás conservan su historial. */

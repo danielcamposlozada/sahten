@@ -7,7 +7,7 @@ import {createServer} from 'vite';
 import {JSDOM} from 'jsdom';
 import {INDEXNOW_KEY} from './indexnow.mjs';
 import {assertCatalogPreserved,catalogFingerprint} from './catalog-integrity.mjs';
-import {buildEditorialHome,accurateEditorialMenu,correctedPreservedPage,deliveryPageDescription,editorialAssetVersion,editorialSitemap} from './editorial-home.mjs';
+import {buildEditorialHome,accurateEditorialMenu,correctedPreservedPage,assertDeliveryPageClean,deliveryPageDescription,editorialAssetVersion,editorialSitemap} from './editorial-home.mjs';
 import {applyEditorialShell} from './editorial-shell.mjs';
 import {localDateParts,scheduleMatches,activeCampaigns} from '../../src/core/promotions.js';
 import {salesPaused} from '../../src/core/sales-availability.js';
@@ -86,7 +86,12 @@ async function run(){
    if(page!=='menu'){
     const fixed=correctedPreservedPage(page,raw,deliveryOptions);
     raw=fixed.html;
-    if(fixed.report){deliveryPage=fixed.report;if(deliveryPage.leftovers.length)console.warn('Revisar /delivery-y-retiro/: '+deliveryPage.leftovers.join('; '));}
+    if(fixed.report){
+     deliveryPage=fixed.report;
+     if(deliveryPage.warnings.length)console.warn('Revisar /delivery-y-retiro/: '+deliveryPage.warnings.join('; '));
+     // La página sale de un deploy fijado: si quedan cifras o se perdió la zona del dueño, el paquete no se arma y producción no cambia.
+     assertDeliveryPageClean(deliveryPage);
+    }
    }
    infoPages.set(page+'/index.html',applyEditorialShell(raw,{...shell,page,hoursScript}));
   }
@@ -141,7 +146,8 @@ async function run(){
   defaultCashBenefit:menu.payments.benefit.percent,
   homepageLayoutPreserved:false,approvedEditorialDesign:true,
   homepageCatalogGuarded:true,editorialAssets:'editorial/',videos:4,
-  deliveryPage:{...deliveryPage,status:deliveryPage.leftovers.length?'revisar':'ok'}
+  // seoPreserved describe la cabecera común; en /delivery-y-retiro/ la descripción y los horarios del schema se actualizan a propósito (metadataUpdated).
+  deliveryPage:{...deliveryPage,status:deliveryPage.warnings.length?'revisar':'ok'}
  };
  await fs.writeFile(path.join(output,'_deployment-report.json'),JSON.stringify(report,null,2));
  console.log(JSON.stringify(report,null,2));
