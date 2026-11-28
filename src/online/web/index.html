@@ -555,6 +555,7 @@ function sendStatus(){
   if(type==='delivery'&&MENU.delivery?.enabled===false)return 'El delivery está pausado por el local. Podés elegir retiro.';
   if(!selectedServiceStatus().open)return serviceHoursClosedMessage(MENU,type,Date.now()+deliveryServerOffset);
   if(couponBusy)return 'Esperá: estamos verificando tu cupón.';
+  if(couponCode.trim()&&!couponMethodAllowed(pay))return 'Este medio de pago no admite cupones. Elegí otro medio de pago para usarlo o borrarlo.';
   if(couponCode.trim()&&!activeCoupon(pay))return 'Aplicá el cupón o borralo para enviar el pedido.';
   if(!promotionIsReady())return serverCartQuoteMessage||'Esperá la verificación del descuento antes de enviar.';
   if(sending)return pay==='mercadopago'?'Preparando el pago…':'Enviando pedido…';
@@ -702,7 +703,7 @@ function refreshCatalogOffers(){
 }
 function couponSection(){
   if(!sb()||MENU.promotions?.enabled!==true)return '';
-  var allowed=['efectivo','transferencia','mercadopago'].includes(pay),active=activeCoupon(pay);
+  var allowed=couponMethodAllowed(pay),active=activeCoupon(pay);
   // Plegado por defecto; abierto si el cliente lo abrió o si hay algo del cupón que no se puede esconder.
   return '<details class="promo-coupon-entry" data-disclosure="coupon"'+(couponMustShow()||disclosures.coupon?' open':'')+'>'
     +'<summary id="coupon-toggle">¿Tenés un cupón de Sahten?</summary>'
@@ -717,6 +718,8 @@ function couponSection(){
     +(!allowed?'<p class="cart-help">Este medio de pago no admite cupones.</p>':'')
     +'</details>';
 }
+// Medios de pago que admiten cupón en la tienda (solo lectura; applyCoupon conserva su propia validación).
+function couponMethodAllowed(method){return ['efectivo','transferencia','mercadopago'].includes(method);}
 // Solo lectura del estado del cupón: texto escrito, cupón aplicado, mensaje o verificación en curso.
 function couponMustShow(){return !!(couponCode.trim()||activeCoupon(pay)||couponMessage||couponBusy);}
 function applyCoupon(){
@@ -822,7 +825,8 @@ function sheet(){
   var s=$('sheet'),ls=lines();
   s.querySelectorAll('[data-disclosure]').forEach(function(el){disclosures[el.dataset.disclosure]=el.open});
   if(step==='mp'){mpSheet();return;}
-  if(step==='done'){setSheetContent(done());return;}
+  // Pedido terminado: el cupón del próximo pedido de la visita vuelve a arrancar plegado (solo interfaz).
+  if(step==='done'){delete disclosures.coupon;setSheetContent(done());return;}
   if(!ls.length){setSheetContent('<div class="empty">Tu pedido está vacío. Agregá productos para continuar.</div>','<button class="checkout-back" data-close>Ver el menú</button>');return;}
   if(payMethods().indexOf(pay)<0)pay=payMethods()[0]||'';
   recalcDelivery();
