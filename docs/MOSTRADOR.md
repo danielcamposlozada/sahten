@@ -4,9 +4,9 @@ Estado: Sahten 0.4.16 publicada el 23/10/2026 para Windows y Mac, con autorizaci
 
 ## Espacio de trabajo
 
-En escritorio, el pedido ocupa toda la altura disponible debajo de la barra de la aplicación. Comienza a la misma altura que el aviso de prueba. Las pestañas se limitan al ancho del catálogo en Nuevo pedido; catálogo y pedido tienen desplazamiento independiente y el botón de cobro queda fijo abajo.
+En escritorio, el pedido ocupa toda la altura disponible debajo de la barra de la aplicación. Comienza a la misma altura que las pestañas. Las pestañas se limitan al ancho del catálogo en Nuevo pedido; catálogo y pedido tienen desplazamiento independiente y el botón de cobro queda fijo abajo.
 
-El aviso se oculta con la X durante la visita. Vuelve al salir y regresar a Mostrador o al abrir la aplicación. Los niveles de precio ya no se muestran como filtros; se conservan los tiers y las categorías reales de productos.
+El aviso «ALPHA / Mostrador está en modo de prueba» se quitó por decisión del dueño del 28/11/2026: Mostrador ya no se presenta como versión de prueba (tampoco la insignia «Alpha» del menú lateral). En el celular, las cuatro pestañas (Nuevo pedido, Pedidos, Historial, Clientes) miden lo que su texto y no se recortan: entran en una fila desde 360 px (sin íconos por debajo de 480 px y con texto de 12 px por debajo de 380 px); si no entran, la fila se desliza, la pestaña activa se lleva a la vista y una sombra en el borde avisa que hay más. La barra inferior del celular tiene un acceso «Pedidos» que abre esta pestaña (ver `docs/SISTEMA-DISENO.md`). Los niveles de precio ya no se muestran como filtros; se conservan los tiers y las categorías reales de productos.
 
 ## Cola operativa
 

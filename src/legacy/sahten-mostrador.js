@@ -105,13 +105,6 @@ let mostradorView = 'grid';
 try { mostradorView = localStorage.getItem('sahten-pos-view') === 'list' ? 'list' : 'grid'; } catch (e) {}
 let mostradorCategory = 'all';
 let mostradorTab = 'pedido'; // 'pedido' | 'historial'
-let _mostBannerDismissed = false;
-function mostradorDismissBanner() {
-  _mostBannerDismissed = true;
-  const banner = document.querySelector('#panel-mostrador .most-alpha-banner');
-  if (banner) banner.hidden = true;
-  document.querySelector('#panel-mostrador .most-tab.active')?.focus({preventScroll:true});
-}
 
 // Discounts
 function _loadDiscounts(){ try{ const r=localStorage.getItem('sahten_mostrador_discounts'); if(r) return JSON.parse(r); }catch(e){} return [{id:'d1',name:'10% off',type:'pct',value:10},{id:'d2',name:'Empleado',type:'pct',value:15},{id:'d3',name:'$500 off',type:'amount',value:500}]; }
@@ -171,11 +164,6 @@ function renderMostrador() {
   // Always rebuild to ensure tab content is fresh
   panel.innerHTML = `
     <div class="most-heading">
-    <div class="most-alpha-banner" ${_mostBannerDismissed?'hidden':''}>
-      <div class="most-alpha-icon">ALPHA</div>
-      <div class="most-alpha-text"><strong>Mostrador está en modo de prueba.</strong> Sirve para armar pedidos, calcular totales, y llevar historial. Puede tener fallas. Tu feedback ayuda a mejorarlo.</div>
-      <button type="button" class="most-alpha-close" aria-label="Ocultar aviso de prueba" onclick="mostradorDismissBanner()">×</button>
-    </div>
     <div class="most-tabs">
       <button class="most-tab ${mostradorTab==='pedido'?'active':''}" onclick="mostSetTab('pedido')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
@@ -195,6 +183,16 @@ function renderMostrador() {
   if (mostradorTab === 'pedido') _renderPedidoTab();
   else if (mostradorTab === 'historial') _renderHistorialTab();
   else if (mostradorTab === 'clientes') _renderClientesTab();
+  setTimeout(_mostRevealActiveTab, 0);   // después de que se inyecte la pestaña Pedidos (sahten-menuonline.js)
+}
+// Si la fila de pestañas se desliza (celular angosto), la pestaña activa queda siempre a la vista.
+function _mostRevealActiveTab() {
+  const bar = document.querySelector('#panel-mostrador .most-tabs');
+  const t = bar && bar.querySelector('.most-tab.active');
+  if (!t || bar.scrollWidth <= bar.clientWidth + 1) return;
+  const br = bar.getBoundingClientRect(), tr = t.getBoundingClientRect(), pad = 28;
+  if (tr.left < br.left + pad) bar.scrollLeft -= br.left + pad - tr.left;
+  else if (tr.right > br.right - pad) bar.scrollLeft += tr.right - (br.right - pad);
 }
 function mostSetTab(t) { mostradorTab = t; _saveTabState('mostrador', t); renderMostrador(); }
 // Barra inferior del celular: «Pedidos» deja activa la pestaña Pedidos ('delivery', aunque su botón
@@ -1015,7 +1013,7 @@ function _posToast(msg){const t=document.createElement('div');t.style.cssText='p
 (function(){
   function patch(){
     if(window._mostradorShowPanelPatched) return;
-    SAHTEN.events.onPanelShow('mostrador',()=>{ _mostBannerDismissed=false; setTimeout(renderMostrador,30); });
+    SAHTEN.events.onPanelShow('mostrador',()=>{ setTimeout(renderMostrador,30); });
     window._mostradorShowPanelPatched=true;
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',patch); else patch();
@@ -1090,7 +1088,7 @@ function mostQuickAddClientSave() {
 
 // Expose everything
 Object.assign(window, {
-  renderMostrador, mostSetTab, mostradorNavTo, mostradorDismissBanner, mostradorOnSearch, mostradorSetCategory,
+  renderMostrador, mostSetTab, mostradorNavTo, mostradorOnSearch, mostradorSetCategory,
   mostradorAddToCart, mostradorRemoveItem, mostradorChangeQty, mostradorClearCart, mostradorToggleCart,
   mostradorSetDiscount, mostradorSetPayment, mostradorSetShipping, mostradorCheckout,
   openDiscountManager, discAddNew, discEdit, discDelete,

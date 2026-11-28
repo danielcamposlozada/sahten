@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { buildTestBundle, openApp, loadRawDemo } from './app-harness.js';
 beforeAll(() => buildTestBundle(), 120000);
 
@@ -92,21 +92,53 @@ describe('catálogo del Mostrador', () => {
     w.close();
   });
 
-  it('oculta el aviso solo durante la visita y no muestra niveles de precio como categorías', async () => {
+  it('ya no se presenta como versión de prueba y no muestra niveles de precio como categorías', async () => {
+    // Decisión del dueño (28/11/2026): Mostrador deja de mostrarse como «ALPHA» / modo de prueba.
     const {window:w} = await openApp(); loadRawDemo(w); w.showPanel('mostrador');
     const d=w.document;
     expect(d.querySelectorAll('.most-cat-tier')).toHaveLength(0);
     const categories=w._getProductCategories();
     for (const category of categories) expect(d.getElementById('most-cats').textContent).toContain(category);
     const tiersBefore=w.eval('JSON.stringify(TIERS)');
-    d.querySelector('.most-alpha-close').click();
-    expect(d.querySelector('.most-alpha-banner').hidden).toBe(true);
-    w.mostSetTab('clientes'); w.mostSetTab('pedido');
-    expect(d.querySelector('.most-alpha-banner').hidden).toBe(true);
+    const sinPrueba=()=>{
+      expect(d.querySelector('.most-alpha-banner, .most-alpha-close, .nav-badge')).toBeNull();
+      expect(d.getElementById('panel-mostrador').textContent).not.toMatch(/alpha|modo de prueba/i);
+      for (const sel of ['.sidebar','.app-drawer','#bottom-nav']) expect(d.querySelector(sel).textContent).not.toMatch(/alpha/i);
+      expect(d.getElementById('page-title').textContent).toBe('Mostrador');
+    };
+    sinPrueba();
+    expect(w.mostradorDismissBanner).toBeUndefined();
+    w.mostSetTab('clientes'); sinPrueba();
     w.showPanel('dashboard'); w.showPanel('mostrador');
     await new Promise(r=>setTimeout(r,50));
-    expect(d.querySelector('.most-alpha-banner').hidden).toBe(false);
+    sinPrueba();
+    // las cuatro pestañas siguen con su texto; la primera de la cabecera es la fila de pestañas
+    w.mostSetTab('pedido');
+    const tabs=[...d.querySelectorAll('#panel-mostrador .most-tabs .most-tab')].map(t=>t.textContent.replace(/\s+/g,' ').trim());
+    expect(tabs).toHaveLength(4);
+    expect(tabs[0]).toBe('Nuevo pedido');
+    expect(tabs[1]).toMatch(/^Pedidos \d+$/);
+    expect(tabs[2]).toMatch(/^Historial \d+$/);
+    expect(tabs[3]).toMatch(/^Clientes \d+$/);
+    expect(d.querySelector('#panel-mostrador .most-heading').firstElementChild.classList.contains('most-tabs')).toBe(true);
     expect(w.eval('JSON.stringify(TIERS)')).toBe(tiersBefore);
+    w.close();
+  });
+  it('en el celular las pestañas no se recortan: miden su texto y, si no entran, la fila se desliza hasta la activa', async () => {
+    const css = readFileSync(new URL('../src/styles/sahten-mostrador.css', import.meta.url), 'utf8');
+    const mobile = css.slice(css.indexOf('@media (max-width: 768px) {\n  .cust-form'));
+    expect(mobile).toMatch(/\.most-tabs \{[^}]*overflow-x: auto/);
+    expect(mobile).toMatch(/\.most-tab \{[^}]*min-width: max-content[^}]*font-size: 13px !important/);
+    const {window:w} = await openApp(); loadRawDemo(w); w.showPanel('mostrador');
+    const d=w.document; w.mostSetTab('clientes'); await new Promise(r=>setTimeout(r,10));
+    const bar=d.querySelector('#panel-mostrador .most-tabs'), act=bar.querySelector('.most-tab.active');
+    // fila de 294 px con 329 px de pestañas y Clientes asomando 28 px por la derecha (medido a 320 px)
+    Object.defineProperty(bar,'scrollWidth',{configurable:true,value:329}); Object.defineProperty(bar,'clientWidth',{configurable:true,value:294});
+    bar.getBoundingClientRect=()=>({left:13,right:307}); act.getBoundingClientRect=()=>({left:263,right:335});
+    bar.scrollLeft=0; w._mostRevealActiveTab();
+    expect(bar.scrollLeft).toBe(56);                    // 335 − (307 − 28)
+    Object.defineProperty(bar,'scrollWidth',{configurable:true,value:294}); bar.scrollLeft=0; w._mostRevealActiveTab();
+    expect(bar.scrollLeft).toBe(0);                     // si entran todas, no se mueve
     w.close();
   });
   it('un pedido de mostrador entra en Pedidos y completa su retiro sin desaparecer antes de entregarse', async () => {

@@ -26,21 +26,6 @@
   border-color: var(--dark-border, rgba(80,140,85,0.18));
 }
 
-/* ── NAV ITEM with ALPHA pill ─────────────────────────────── */
-.nav-item .nav-badge {
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--accent);
-  color: white;
-  text-transform: uppercase;
-  line-height: 1.4;
-}
-.nav-item.active .nav-badge { background: var(--accent); }
-
 /* ── PRODUCT IMAGE (Menu recipe modal) ────────────────────── */
 .prod-img-row {
   display: flex;
@@ -118,41 +103,6 @@
   grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
   gap: 18px;
   align-items: start;
-}
-
-/* ── ALPHA banner ─────────────────────────────────────────── */
-.most-alpha-banner {
-  background: linear-gradient(135deg, rgba(242,140,0,0.1), rgba(242,140,0,0.04));
-  border: 1px solid rgba(242,140,0,0.25);
-  border-radius: 14px;
-  padding: 14px 18px;
-  margin-bottom: 18px;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.most-alpha-icon {
-  width: 36px; height: 36px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: white;
-  display: flex; align-items: center; justify-content: center;
-  flex-shrink: 0;
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.5px;
-}
-.most-alpha-text {
-  font-size: 13px;
-  color: var(--ink);
-  line-height: 1.55;
-  flex: 1;
-}
-.most-alpha-text strong { color: var(--accent); }
-[data-theme="dark"] .most-alpha-text { color: var(--dark-text-soft, #d0dbd2); }
-[data-theme="dark"] .most-alpha-banner {
-  background: linear-gradient(135deg, rgba(242,140,0,0.1), rgba(242,140,0,0.03));
-  border-color: rgba(242,140,0,0.2);
 }
 
 /* ── Toolbar: search + category chips ─────────────────────── */
@@ -936,10 +886,35 @@
 @media (max-width: 768px) {
   .cust-form { grid-template-columns: 1fr 1fr; }
   .cust-form .disc-form-add { grid-column: span 2; }
-  .most-tabs { flex-wrap: nowrap; overflow-x: auto; }
-  .most-tab { white-space: nowrap; min-width: 0; font-size: 12px; padding: 8px 10px; }
+  /* Pestañas en una fila: cada una mide lo que su texto (nada se recorta). Si no entran, la fila se
+     desliza; las sombras de los bordes (fondo «local» sobre fondo fijo) avisan que hay más pestañas. */
+  .most-tabs {
+    --most-tabs-bg: var(--sand);
+    flex-wrap: nowrap; overflow-x: auto; gap: 2px; padding: 3px;
+    scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding-inline: 28px;
+    background:
+      linear-gradient(to right, var(--most-tabs-bg) 40%, transparent) left / 28px 100% no-repeat local,
+      linear-gradient(to left, var(--most-tabs-bg) 40%, transparent) right / 28px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.22), transparent) left / 12px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.22), transparent) right / 12px 100% no-repeat scroll,
+      var(--most-tabs-bg);
+  }
+  [data-theme="dark"] .most-tabs { --most-tabs-bg: var(--dark-surface, #162019); }
+  .most-tabs::-webkit-scrollbar { display: none; }
+  .most-tab { flex: 1 0 auto; min-width: max-content; white-space: nowrap; font-size: 13px !important; padding: 6px 8px; gap: 4px; }
+  .most-tab svg { width: 14px; height: 14px; flex: none; }
+  .most-tab-badge { font-size: 11px; padding: 1px 5px; min-width: 16px; line-height: 1.3; }
   .hist-list { gap: 8px; }
   .hist-card { padding: 12px 14px; }
+}
+/* Celular angosto: sin íconos y texto de 12 px, así entran las cuatro pestañas desde 360 px.
+   A 320 px la fila se desliza y la pestaña activa se lleva a la vista (_mostRevealActiveTab). */
+@media (max-width: 480px) {
+  .most-tab svg { display: none; }
+  .most-tab { padding: 6px; }
+}
+@media (max-width: 380px) {
+  .most-tab { font-size: 12px !important; padding: 6px 4px; }
 }
 
 /* ═══════════════════════════════════════════════════════════
