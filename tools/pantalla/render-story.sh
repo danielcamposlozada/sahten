@@ -16,7 +16,7 @@ for v in 01-10-off 02-lunes-a-miercoles 03-tablas-fin-de-semana 04-pedi-online 0
   i=$((i+1))
   d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $v.mp4)
   python3 ../../musica.py "$d" musica/$v.wav $i
-  ffmpeg -y -loglevel error -i $v.mp4 -i musica/$v.wav -map 0:v -map 1:a -c:v copy -af "loudnorm=I=-14:TP=-1.5:LRA=11" -c:a aac -b:a 192k -ar 44100 -shortest -movflags +faststart final/$v-story.mp4
+  ffmpeg -y -loglevel error -i $v.mp4 -i musica/$v.wav -map 0:v -map 1:a -c:v copy -af "volume=-1.2dB,loudnorm=I=-14.5:TP=-2:LRA=11,alimiter=limit=0.8:attack=2:release=60:level=false,aresample=44100" -c:a aac -b:a 192k -shortest -movflags +faststart final/$v-story.mp4
   echo "✓ $v $d s" >> "../../../../$LOG"
 done
 cp tutorial-story-1080x1920.mp4 final/08-como-comprar-story.mp4
