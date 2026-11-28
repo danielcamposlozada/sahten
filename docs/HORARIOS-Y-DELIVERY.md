@@ -16,7 +16,10 @@ Los clientes con la página abierta reciben los cambios en hasta 10 segundos o a
 
 - Lunes a jueves: apertura/retiro 12:00–15:30 y 18:00–22:00; delivery 18:00–22:00.
 - Viernes y sábado: apertura/retiro 12:00–15:30 y 18:00–22:30 (configuración vigente del dueño comprobada 31/10/2026); delivery 18:00–22:00.
+- **Actualización confirmada por el dueño el 28/11/2026:** de lunes a jueves el horario es el mismo todos los días (apertura 12:00–15:30 y 18:00–22:00; delivery 18:00–22:00). Delivery de viernes y sábado: el dueño dijo «hasta las 22:45»; la configuración publicada al 28/11/2026 mostraba 18:00–22:00. El cambio en vivo lo hace el dueño desde la app (Ajustes → Negocio → Horarios y delivery); esta documentación no cambia calendarios ni presets.
 - Domingo: cerrado. Zona horaria de Argentina.
+
+**Web pública sin cifras generales de envío (decisión del dueño, 28/11/2026):** el envío gratis y el mínimo dependen de la zona; la web no publica un mínimo ni un umbral de envío gratis generales. En el deploy de Sahten (`scripts/deploy/editorial-home.mjs`: `accurateEditorialMenu` y `accurateDeliveryPage`) la página `/delivery-y-retiro/` conserva la oración de barrios, quita «Pedido mínimo $…» y «Envío gratis desde $…», invita a validar la dirección en la tienda (`/pedir/`) y toma los horarios de los calendarios al armar el paquete. El texto libre «Zona de reparto y envío» del editor (Menú Online › Sitio web) puede seguir teniendo cifras: el deploy de Sahten las filtra igual.
 
 El dueño corrigió expresamente a las 12:00 la apertura de las 11:00 que aparecía en Google Maps. No se editó la ficha de Google.
 

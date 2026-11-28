@@ -12,16 +12,88 @@ const videoMeta=JSON.parse(await fs.readFile('media/sahten-editorial/videos.json
 const videoVersion=async id=>createHash('sha256').update(await fs.readFile('media/sahten-editorial/'+id+'.mp4')).update(await fs.readFile('media/sahten-editorial/'+id+'.jpg')).digest('hex').slice(0,12);
 const clock=s=>{const n=Math.round(Number(s)||0);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Cobertura, mínimo y costo de envío dependen de la dirección (decisión del dueño, 28/11/2026): la web no publica cifras generales.
+const COVERAGE_CHECK='Validá tu dirección en la tienda para consultar la cobertura disponible.';
+const MINIMUM_BY_ADDRESS='El mínimo y el costo de envío dependen de tu dirección y del recorrido. La tienda calcula ambos antes de confirmar el pedido.';
+export const deliveryCoverageText=COVERAGE_CHECK+' '+MINIMUM_BY_ADDRESS;
+export const deliveryStoreLinkText='Ir a la tienda y validar mi dirección';
+// Oraciones que hablan de importes, mínimos, envío gratis o tarifas: no se publican como dato general.
+const COMMERCIAL_FIGURE=/\$\s?\d|m[ií]nimo|gratis|env[ií]o|costo|tarifa|recargo/i;
+export const publishedAmount=/\$\s?\d|env[ií]o gratis desde|pedido m[ií]nimo/i;
+/** Conserva del texto libre de zona solo las oraciones sin cifras comerciales (por ejemplo, la lista de barrios). */
+export function deliveryZoneWithoutAmounts(text){
+ return String(text||'').replace(/\s+/g,' ').trim().split(/(?<=\.)\s+/).filter(s=>s&&!COMMERCIAL_FIGURE.test(s)&&!deliveryCoverageText.includes(s)).join(' ');
+}
+// Párrafo de texto libre (pages.js solo emite texto y <br>): los botones o enlaces que siguen no son parte de la zona.
+const plainParagraph=el=>el.tagName==='P'&&[...el.children].every(c=>c.tagName==='BR');
 export function accurateEditorialMenu(source){
  const menu=structuredClone(source);
  menu.site.productDescriptions=descriptionRegistry;
  const faq=menu.site?.faq?.items||[];
  for(const item of faq){
-  if(/zonas.*delivery/i.test(item.q))item.a='Validá tu dirección en la tienda para consultar la cobertura disponible. La entrega depende del recorrido y del horario vigente.';
-  if(/mínimo.*delivery/i.test(item.q))item.a='El mínimo y el costo de envío dependen de tu dirección y del recorrido. La tienda calcula ambos antes de confirmar el pedido.';
+  if(/zonas.*delivery/i.test(item.q))item.a=COVERAGE_CHECK+' La entrega depende del recorrido y del horario vigente.';
+  if(/mínimo.*delivery/i.test(item.q))item.a=MINIMUM_BY_ADDRESS;
   if(/envío.*costo/i.test(item.q))item.a='La tienda muestra el importe y los beneficios de envío disponibles al validar tu dirección. El envío no participa del descuento por medio de pago.';
  }
+ if(menu.site?.delivery)menu.site.delivery.extra=[deliveryZoneWithoutAmounts(menu.site.delivery.extra),deliveryCoverageText].filter(Boolean).join(' ');
+ if(Array.isArray(menu.site?.hero?.highlights))menu.site.hero.highlights=menu.site.hero.highlights.filter(h=>!COMMERCIAL_FIGURE.test((h?.title||'')+' '+(h?.text||'')));
  return menu;
+}
+/** Descripción de /delivery-y-retiro/ sin importes ni horarios fijos (los horarios cambian; la página los muestra desde el calendario). */
+export function deliveryPageDescription(menu){
+ const name=menu.store?.name||'',where=menu.site?.seo?.locality?' en '+menu.site.seo.locality:'';
+ return ('Horarios de apertura, retiro y delivery'+(name?' de '+name:'')+where+'. Validá tu dirección en la tienda para consultar cobertura, costo de envío y mínimo.').replace(/\s+/g,' ').trim();
+}
+/**
+ * Corrige la página conservada /delivery-y-retiro/ en el deploy, sin regenerarla:
+ * horarios desde los calendarios vigentes, zona sin cifras, descripción sin cifras.
+ * Si no encuentra un nodo, lo deja como estaba y lo informa en `report`.
+ */
+export function accurateDeliveryPage(html,{opening='',delivery='',schema=null,description='',storeHref='../pedir/'}={}){
+ const report={hours:0,hiddenHours:[],zone:'missing',barrios:false,description:0,schema:false,leftovers:[]};
+ const dom=new JSDOM(html),d=dom.window.document;
+ try{
+  const main=d.querySelector('main');
+  if(!main){report.leftovers.push('sin <main>');return {html,report};}
+  for(const el of main.querySelectorAll('[data-service-hours]')){
+   const kind=el.dataset.serviceHours,text=kind==='opening'?opening:kind==='delivery'?delivery:null;
+   if(text===null)continue;
+   el.textContent=text;report.hours++;
+   const block=el.closest('[data-service-hours-block]');
+   if(block)block.hidden=!text;
+   if(!text)report.hiddenHours.push(kind);
+  }
+  const heading=[...main.querySelectorAll('h2')].find(h=>/zona de reparto/i.test(h.textContent));
+  if(heading){
+   const old=[];
+   for(let el=heading.nextElementSibling;el&&(plainParagraph(el)||el.matches('p[data-delivery-zone],p[data-delivery-coverage]'));el=el.nextElementSibling)old.push(el);
+   const zone=deliveryZoneWithoutAmounts(old.filter(p=>!p.hasAttribute('data-delivery-coverage')).map(p=>p.textContent).join(' '));
+   const add=(attr,build)=>{const p=d.createElement('p');p.setAttribute(attr,'');build(p);return p;};
+   const fresh=[];
+   if(zone)fresh.push(add('data-delivery-zone',p=>{p.textContent=zone;}));
+   fresh.push(add('data-delivery-coverage',p=>{p.textContent=deliveryCoverageText;}));
+   fresh.push(add('data-delivery-coverage',p=>{
+    const a=d.createElement('a');a.className='sahten-delivery-store';a.href=storeHref;a.textContent=deliveryStoreLinkText+' ';
+    const arrow=d.createElement('span');arrow.setAttribute('aria-hidden','true');arrow.textContent='↗';a.append(arrow);p.append(a);
+   }));
+   old.forEach(p=>p.remove());heading.after(...fresh);
+   report.zone='updated';report.barrios=!!zone;
+  }
+  if(description){
+   for(const sel of ['meta[name="description"]','meta[property="og:description"]','meta[name="twitter:description"]']){
+    const el=d.head.querySelector(sel);if(el){el.setAttribute('content',description);report.description++;}
+   }
+  }
+  const tag=d.getElementById('restaurant-schema');
+  if(tag&&schema?.openingHours){
+   try{const data=JSON.parse(tag.textContent);delete data.openingHours;delete data.specialOpeningHoursSpecification;Object.assign(data,schema);tag.textContent=JSON.stringify(data).replace(/</g,'\\u003c');report.schema=true;}
+   catch{report.leftovers.push('restaurant-schema ilegible');}
+  }
+  if(publishedAmount.test(main.textContent))report.leftovers.push('importe o mínimo en el cuerpo');
+  for(const el of d.head.querySelectorAll('meta[content]'))if(/description/i.test(el.getAttribute('name')||el.getAttribute('property')||'')&&publishedAmount.test(el.getAttribute('content')))report.leftovers.push('importe en '+(el.getAttribute('name')||el.getAttribute('property')));
+  if(report.zone==='missing')report.leftovers.push('no se encontró «Zona de reparto y envío»');
+  return {html:dom.serialize(),report};
+ }finally{dom.window.close();}
 }
 export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours='',videoDates={},now=new Date()}={}){
  const prototype=await fs.readFile('media/sahten-editorial/home-approved.html','utf8');
@@ -112,10 +184,18 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
  return result;
 }
 
-/** Solo las dos páginas reconstruidas cambian su fecha; las demás conservan su historial. */
+/** Páginas conservadas del deploy fijado: solo /delivery-y-retiro/ se corrige; catering y nuestra-historia pasan sin cambios. */
+export function correctedPreservedPage(page,html,options){
+ if(page!=='delivery-y-retiro')return {html,report:null};
+ // Una página con marcado inesperado no frena el paquete: queda como estaba y el reporte lo muestra.
+ try{return accurateDeliveryPage(html,options);}
+ catch(err){return {html,report:{hours:0,hiddenHours:[],zone:'missing',barrios:false,description:0,schema:false,leftovers:['error al corregir: '+(err?.message||err)]}};}
+}
+
+/** Solo las páginas reconstruidas o corregidas en el deploy cambian su fecha; las demás conservan su historial. */
 export function editorialSitemap(xml, canonical, changedAt = new Date()) {
  const base=canonical.endsWith('/')?canonical:canonical+'/';
- const changed=new Set([canonical,new URL('menu/',base).href]);
+ const changed=new Set([canonical,new URL('menu/',base).href,new URL('delivery-y-retiro/',base).href]);
  return xml.replace(/<url>[\s\S]*?<\/url>/g,block=>{
   const loc=/<loc>([^<]+)<\/loc>/.exec(block)?.[1];
   if(!changed.has(loc))return block;

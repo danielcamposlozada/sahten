@@ -58,7 +58,7 @@ No se inventa disponibilidad de la moto, tiempo de entrega ni repartidor asignad
 Se preparó el horario confirmado y publicado, en **America/Argentina/Buenos_Aires**:
 
 - Lunes a jueves: 18:00–22:00.
-- Viernes y sábado: 18:00–23:00.
+- Viernes y sábado: 18:00–23:00. *(Desactualizado: confirmado por el dueño el 28/11/2026: delivery viernes y sábado hasta las 22:45; la configuración publicada al 28/11/2026 mostraba 18:00–22:00; el cambio en vivo lo hace el dueño desde la app.)*
 - Domingo: cerrado.
 
 El inicio se incluye y el cierre se excluye: a las 22:00 de un jueves ya no se reciben nuevos deliveries. Web y app muestran el cierre y próxima apertura conocida; el servidor usa su propio reloj antes de aceptar efectivo, transferencia o reservar Mercado Pago. No confía en la hora suministrada por el comprador. La pantalla abierta se actualiza al cruzar el horario; retiro conserva su flujo.
@@ -167,12 +167,14 @@ Revisión vigente: `2d0d93c3-5e24-4aeb-85f2-dc197876513f`, efectiva `2026-10-25T
 
 | Zona | Radio geográfico | Tarifa base | Mínimo neto | Beneficios | Estado |
 |---|---|---:|---:|---|---|
-| 1 | 0–2 km | $1.500 | $17.000 | Gratis desde $25.000 | Activa; sin autorización desde 28/10/2026 |
-| 2 | >2–3,5 km | $3.000 | $25.000 | Gratis desde $35.000 | Activa |
+| 1 | 0–2 km | $1.500 | $15.000 ¹ | Gratis desde $25.000 | Activa; sin autorización desde 28/10/2026 |
+| 2 | >2–3,5 km | $3.000 | $15.000 ¹ | Gratis desde $35.000 | Activa |
 | 3 | >3,5–5 km | $4.000 | $35.000 | $2.000 desde $42.000; gratis desde $50.000 | Activa |
 | 4 | >5–6,5 km | $5.500 | $45.000 | $2.750 desde $62.000; gratis desde $80.000 | Activa |
 | 5 | >6,5–8 km | $6.990 | $40.000 | $3.500 desde $80.000 (sin aplicar mientras esté pausada) | Pausada |
 | Excepcional | >8–8,5 km | $9.000 | $15.000 | Sin beneficio | Pausada |
+
+¹ Mínimo de $15.000 en Zona 1 y Zona 2: confirmado por el dueño el 30/10/2026 (ver `docs/HORARIOS-Y-DELIVERY.md`) y de nuevo el 28/11/2026; la tabla de esta sección (25/10/2026) decía $17.000 y $25.000. El envío gratis y el mínimo dependen de la zona: la web pública no muestra cifras generales.
 
 No se restauró la tabla original. El recorrido real puede imponer las condiciones de una zona superior; estas cifras no prometen cobertura por barrio. El 10 % de pago se aplica antes de calcular los umbrales de envío, solo a productos, con la regla ya aprobada de no acumular descuentos de productos y aplicar el mayor.
 

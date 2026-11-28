@@ -7,7 +7,7 @@ import {createServer} from 'vite';
 import {JSDOM} from 'jsdom';
 import {INDEXNOW_KEY} from './indexnow.mjs';
 import {assertCatalogPreserved,catalogFingerprint} from './catalog-integrity.mjs';
-import {buildEditorialHome,accurateEditorialMenu,editorialAssetVersion,editorialSitemap} from './editorial-home.mjs';
+import {buildEditorialHome,accurateEditorialMenu,correctedPreservedPage,deliveryPageDescription,editorialAssetVersion,editorialSitemap} from './editorial-home.mjs';
 import {applyEditorialShell} from './editorial-shell.mjs';
 import {localDateParts,scheduleMatches,activeCampaigns} from '../../src/core/promotions.js';
 import {salesPaused} from '../../src/core/sales-availability.js';
@@ -54,7 +54,7 @@ async function run(){
  const base=JSON.parse(assets.get('/menu.json').toString('utf8'));
  const live=await liveMenu(base);
  const vite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
- let storefront,menu,homepage,descriptions;
+ let storefront,menu,homepage,descriptions,deliveryPage;
  const infoPages=new Map();
  try{
   const [{buildIndexHtml},{publishedMenuWithLiveCatalog},seo,{serviceHoursPageScript},{buildSitePages}]=await Promise.all([
@@ -79,8 +79,15 @@ async function run(){
   storefront=applyEditorialShell(buildIndexHtml(menu,{storefront:true}).replace('</head>','<link rel="stylesheet" href="editorial/checkout.css?v='+encodeURIComponent(editorialAssetVersion)+'"></head>'),{...shell,page:'pedir',hoursScript});
   const indexableMenu=buildSitePages(menu).find(p=>p.path==='menu/index.html')?.data;
   if(!indexableMenu)throw Error('Missing indexable menu');
+  const deliveryOptions={opening:seo.seoServiceHoursText(menu,'opening'),delivery:seo.seoServiceHoursText(menu,'delivery'),schema:seo.seoServiceSchema(menu),description:deliveryPageDescription(menu)};
   for(const page of ['menu','delivery-y-retiro','catering','nuestra-historia']){
-   const raw=page==='menu'?indexableMenu:assets.get('/'+page+'/index.html').toString('utf8');
+   let raw=page==='menu'?indexableMenu:assets.get('/'+page+'/index.html').toString('utf8');
+   // Delivery: horarios del calendario vigente y zona sin cifras (cobertura, costo y mínimo dependen de la dirección).
+   if(page!=='menu'){
+    const fixed=correctedPreservedPage(page,raw,deliveryOptions);
+    raw=fixed.html;
+    if(fixed.report){deliveryPage=fixed.report;if(deliveryPage.leftovers.length)console.warn('Revisar /delivery-y-retiro/: '+deliveryPage.leftovers.join('; '));}
+   }
    infoPages.set(page+'/index.html',applyEditorialShell(raw,{...shell,page,hoursScript}));
   }
   descriptions=menu.products.filter(p=>seo.publicProductDescription(menu,p)).length;
@@ -133,7 +140,8 @@ async function run(){
   fullPriceRecommendations:menu.cartRecommendations?.enabled===true,
   defaultCashBenefit:menu.payments.benefit.percent,
   homepageLayoutPreserved:false,approvedEditorialDesign:true,
-  homepageCatalogGuarded:true,editorialAssets:'editorial/',videos:4
+  homepageCatalogGuarded:true,editorialAssets:'editorial/',videos:4,
+  deliveryPage:{...deliveryPage,status:deliveryPage.leftovers.length?'revisar':'ok'}
  };
  await fs.writeFile(path.join(output,'_deployment-report.json'),JSON.stringify(report,null,2));
  console.log(JSON.stringify(report,null,2));
