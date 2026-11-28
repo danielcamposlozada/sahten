@@ -24,7 +24,7 @@ Regla: nada de colores sueltos (`#hex`) en componentes nuevos; usar variables. N
 - **Diálogo** `sahtenDialog / sahtenConfirm / sahtenAlert` (`src/ui/dialog.js`): foco atrapado, Esc, `aria-modal`, devuelve el foco. **No usar `confirm()` ni `prompt()`**; `alert()` ya muestra este aviso.
 - **Aviso breve** `sahtenToast(msg)`: se anuncia a lectores de pantalla.
 - **Usuario / tienda** `.um-*` (`src/online/userMenu.js`).
-- **Navegación**: cada acceso declara `data-panel="seccion"`; un solo listener (`src/ui/nav.js`) y URL `#/seccion`. Menú lateral, barra inferior y cajón del celular salen de las mismas 15 secciones.
+- **Navegación**: cada acceso declara `data-panel="seccion"`; un solo listener (`src/ui/nav.js`) y URL `#/seccion`. Menú lateral y cajón del celular («Más») tienen las mismas secciones. La barra inferior del celular (hasta 768 px) muestra cinco accesos: Mostrador, Pedidos, Stock, Reportes y Más (decisión del dueño, 28/11/2026). «Pedidos» no es una sección ni una ruta: es la pestaña Pedidos de Mostrador (`data-panel="mostrador"` + `data-most-nav="pedidos"`, que llama a `mostradorNavTo`); `syncBottomNav` marca «Pedidos» con esa pestaña activa y «Mostrador» con las demás. Inicio queda en «Más». Los roles ocultan los accesos con `src/online/roleView.js`, igual que en el lateral.
 
 ## Espacio adaptable (0.4.9)
 - `src/ui/workspace.js` y `src/styles/sahten-workspace.css` gestionan el lateral amplio (260 px), compacto (72 px) y cajón móvil (hasta 768 px). El botón permite plegarlo; la preferencia `sahten-navigation` pertenece al equipo y no se sincroniza como dato del negocio. Cada ícono conserva su nombre accesible y ayuda emergente.

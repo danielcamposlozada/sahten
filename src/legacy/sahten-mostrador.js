@@ -167,6 +167,7 @@ function renderMostrador() {
   const panel = document.getElementById('panel-mostrador');
   if (!panel) return;
   panel.dataset.mostTab = mostradorTab;
+  if (typeof syncBottomNav === 'function') syncBottomNav();
   // Always rebuild to ensure tab content is fresh
   panel.innerHTML = `
     <div class="most-heading">
@@ -196,6 +197,12 @@ function renderMostrador() {
   else if (mostradorTab === 'clientes') _renderClientesTab();
 }
 function mostSetTab(t) { mostradorTab = t; _saveTabState('mostrador', t); renderMostrador(); }
+// Barra inferior del celular: «Pedidos» deja activa la pestaña Pedidos ('delivery', aunque su botón
+// todavía no se haya inyectado); «Mostrador» sale de Pedidos hacia Nuevo pedido y respeta las demás.
+function mostradorNavTo(target) {
+  if (target === 'pedidos') { if (mostradorTab !== 'delivery') mostSetTab('delivery'); }
+  else if (mostradorTab === 'delivery') mostSetTab('pedido');
+}
 
 // ═══════════════════════════════════════════════════════════
 // TAB: NUEVO PEDIDO
@@ -1083,7 +1090,7 @@ function mostQuickAddClientSave() {
 
 // Expose everything
 Object.assign(window, {
-  renderMostrador, mostSetTab, mostradorDismissBanner, mostradorOnSearch, mostradorSetCategory,
+  renderMostrador, mostSetTab, mostradorNavTo, mostradorDismissBanner, mostradorOnSearch, mostradorSetCategory,
   mostradorAddToCart, mostradorRemoveItem, mostradorChangeQty, mostradorClearCart, mostradorToggleCart,
   mostradorSetDiscount, mostradorSetPayment, mostradorSetShipping, mostradorCheckout,
   openDiscountManager, discAddNew, discEdit, discDelete,

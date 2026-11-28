@@ -292,7 +292,18 @@ function mkChart(id,cfg) { destroyChart(id); const el=document.getElementById(id
 const PANELS=['dashboard','mostrador','menuonline','nube','costreceta','productos','stock','ingredientes','mercaderia','envases','gastos','ajustes','ventas','proyeccion','reportes','wiki'];
 const PANEL_NAMES={dashboard:'Dashboard',productos:'Productos',proyeccion:'Proyección',ventas:'Ventas + GF',stock:'Control de Stock',ingredientes:'Ingredientes',mercaderia:'Mercadería',envases:'Envases y Papelería',menuonline:'Tienda online',nube:'Nube y usuarios',ajustes:'Ajustes de Ganancia',canales:'Canales de Venta',gastos:'Gastos Fijos',costreceta:'Recetas',mostrador:'Mostrador',reportes:'Reportes',personalizacion:'Personalización',wiki:'Guía de uso'};
 // ── APP DRAWER + BOTTOM NAV ──────────────────────────────────
-const BOTTOM_NAV_PANELS = ['dashboard','productos','ingredientes','proyeccion'];
+// Mostrador, Pedidos, Stock, Reportes (+ «Más»). «Pedidos» no es un panel: es la pestaña Pedidos de
+// Mostrador (data-most-nav). Con esa pestaña activa se marca «Pedidos»; con cualquier otra, «Mostrador».
+function syncBottomNav(name) {
+  name = name || window.currentPanel;
+  const tab = name === 'mostrador' ? document.getElementById('panel-mostrador')?.dataset.mostTab : null;
+  document.querySelectorAll('#bottom-nav .bottom-nav-item').forEach(btn => {
+    const nav = btn.dataset.mostNav;
+    const on = btn.dataset.panel === name && (!nav || (nav === 'pedidos') === (tab === 'delivery'));
+    btn.classList.toggle('active', on);
+    if (on) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
+  });
+}
 
 function toggleTopbarMenu(id, btn) {
   const menu = document.getElementById(id || 'topbar-menu'); if (!menu) return;
@@ -460,10 +471,7 @@ function showPanel(name) {
   document.getElementById('page-title').textContent=PANEL_NAMES[name]||name;
 
   // Sync bottom nav active state
-  BOTTOM_NAV_PANELS.forEach(id => {
-    const btn = document.getElementById('bn-' + id);
-    if (btn) { btn.classList.toggle('active', id === name); if (id === name) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current'); }
-  });
+  syncBottomNav(name);
   // Sync app drawer active state
   document.querySelectorAll('.app-drawer-item').forEach(el => { el.classList.remove('active'); el.removeAttribute('aria-current'); });
   const ad = document.getElementById('ad-' + name);
