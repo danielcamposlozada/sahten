@@ -128,7 +128,7 @@ describe('catálogo del Mostrador', () => {
     const css = readFileSync(new URL('../src/styles/sahten-mostrador.css', import.meta.url), 'utf8');
     const mobile = css.slice(css.indexOf('@media (max-width: 768px) {\n  .cust-form'));
     expect(mobile).toMatch(/\.most-tabs \{[^}]*overflow-x: auto/);
-    expect(mobile).toMatch(/\.most-tab \{[^}]*min-width: max-content[^}]*font-size: 13px !important/);
+    expect(mobile).toMatch(/\.most-tab \{[^}]*min-width: max-content[^}]*font-size: 14px !important/);
     const {window:w} = await openApp(); loadRawDemo(w); w.showPanel('mostrador');
     const d=w.document; w.mostSetTab('clientes'); await new Promise(r=>setTimeout(r,10));
     const bar=d.querySelector('#panel-mostrador .most-tabs'), act=bar.querySelector('.most-tab.active');
@@ -140,6 +140,41 @@ describe('catálogo del Mostrador', () => {
     Object.defineProperty(bar,'scrollWidth',{configurable:true,value:294}); bar.scrollLeft=0; w._mostRevealActiveTab();
     expect(bar.scrollLeft).toBe(0);                     // si entran todas, no se mueve
     w.close();
+  });
+  it('en el celular Historial y Clientes no muestran contador, el de Pedidos sigue y el texto es de 14 px', async () => {
+    const css = readFileSync(new URL('../src/styles/sahten-mostrador.css', import.meta.url), 'utf8');
+    const start = css.indexOf('@media (max-width: 768px) {\n  .cust-form');
+    const mobile = css.slice(start, css.indexOf('\n}\n', start));
+    const after = css.slice(css.indexOf('\n}\n', start));
+    // la regla vive solo en el bloque ≤768 px y deja afuera la pestaña Pedidos
+    expect(mobile).toMatch(/\.most-tab:not\(\.most-tab-delivery\) \.most-tab-badge \{ display: none; \}/);
+    expect(css.slice(0, start)).not.toMatch(/most-tab-badge \{[^}]*display: none/);
+    // 14 px también por debajo de 380 px: ninguna regla angosta vuelve a achicar la letra
+    const narrow = after.slice(0, after.indexOf('MOBILE'));
+    expect(narrow).toMatch(/@media \(max-width: 380px\)/);
+    expect(narrow).not.toMatch(/font-size/);
+    // aplicada al DOM real: Historial y Clientes conservan su contador en el HTML (la computadora lo muestra)
+    const {window:w} = await openApp(); loadRawDemo(w); w.showPanel('mostrador');
+    const d=w.document; await new Promise(r=>setTimeout(r,10));
+    const rule = mobile.match(/\n\s*([^{}\n]*most-tab-badge) \{ display: none; \}/)[1].trim();
+    const hidden=[...d.querySelectorAll('#panel-mostrador '+rule)].map(b=>b.closest('.most-tab').textContent.replace(/\s+/g,' ').trim().split(' ')[0]);
+    expect(hidden).toEqual(['Historial','Clientes']);
+    expect(d.querySelector('.most-tab-delivery .most-tab-badge')).not.toBeNull();
+    w.close();
+  });
+  it('en modo oscuro la fila de pestañas del celular conserva las sombras de borde', () => {
+    const css = readFileSync(new URL('../src/styles/sahten-mostrador.css', import.meta.url), 'utf8');
+    const start = css.indexOf('@media (max-width: 768px) {\n  .cust-form');
+    const mobile = css.slice(start, css.indexOf('\n}\n', start)).replace(/\/\*[\s\S]*?\*\//g, '');
+    // la regla oscura general (fuera del bloque) define `background` con especificidad 0,2,0…
+    expect(css.slice(0, start)).toMatch(/\[data-theme="dark"\] \.most-tabs \{ background:/);
+    // …así que el fondo con sombras del celular tiene que declararse también para el selector oscuro
+    const rules=[...mobile.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m=>({sel:m[1].split(',').map(x=>x.trim()),body:m[2]}));
+    const withShadow=rules.filter(r=>/radial-gradient/.test(r.body));
+    expect(withShadow.some(r=>r.sel.includes('[data-theme="dark"] .most-tabs'))).toBe(true);
+    const darkVars=rules.find(r=>r.sel.length===1&&r.sel[0]==='[data-theme="dark"] .most-tabs');
+    expect(darkVars.body).toMatch(/--most-tabs-shadow:/);
+    expect(darkVars.body).not.toMatch(/background:/);   // si pisara el fondo, se perderían las sombras
   });
   it('un pedido de mostrador entra en Pedidos y completa su retiro sin desaparecer antes de entregarse', async () => {
     const {window:w} = await openApp(); loadRawDemo(w); w.showPanel('mostrador');
