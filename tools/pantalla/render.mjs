@@ -21,6 +21,8 @@ const KEY = 'sb_publishable_LxMRld0m1DZKH2uOiBGZAQ_zsGiBQmR'; // pública: la mi
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const stills = args.includes('--stills');
+const story = args.includes('--story'); // versión para story de Instagram (zonas seguras)
+const OUTV = story ? path.join(OUT, 'story') : OUT;
 const FPS = Number(args.includes('--fps') ? args[args.indexOf('--fps') + 1] : 30);
 
 async function rest(p, body) {
@@ -84,7 +86,7 @@ function ffmpeg(file) {
   return { write: buf => new Promise(r => (p.stdin.write(buf) ? r() : p.stdin.once('drain', r))), end: () => (p.stdin.end(), done) };
 }
 
-fs.mkdirSync(OUT, { recursive: true });
+fs.mkdirSync(OUTV, { recursive: true });
 const A = assets();
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
@@ -93,7 +95,7 @@ for (const v of VIDEOS.filter(v => !only || v.id === only)) {
   checkRequires(v);
   const catalog = await catalogFor(v);
   await page.goto(pathToFileURL(path.join(DIR, 'stage.html')).href);
-  await page.evaluate(a => { window.ASSETS = a; }, A);
+  await page.evaluate(([a, st]) => { window.ASSETS = a; window.STORY = st; }, [A, story]);
   const total = await page.evaluate(([video, cat]) => window.build(video, cat).total, [v, catalog]);
   await page.evaluate(() => window.ready());
   const frames = Math.round(total * FPS * PACE);
@@ -105,11 +107,11 @@ for (const v of VIDEOS.filter(v => !only || v.id === only)) {
   }
   if (stills) {
     let t = .9; const marks = v.scenes.map(s => { const m = t + Math.min(s.dur - .2, 1.8); t += s.dur; return m; });
-    for (const [i, m] of marks.entries()) { await page.evaluate(x => window.seek(x), m); await stage.screenshot({ path: path.join(OUT, `${v.id}-s${i + 1}.jpg`), type: 'jpeg', quality: 80 }); }
+    for (const [i, m] of marks.entries()) { await page.evaluate(x => window.seek(x), m); await stage.screenshot({ path: path.join(OUTV, `${v.id}-s${i + 1}.jpg`), type: 'jpeg', quality: 80 }); }
     report.push({ id: v.id, seconds: +total.toFixed(2), stills: marks.length });
     continue;
   }
-  const file = path.join(OUT, v.id + '.mp4'), enc = ffmpeg(file);
+  const file = path.join(OUTV, v.id + '.mp4'), enc = ffmpeg(file);
   const t0 = Date.now();
   for (let f = 0; f < frames; f++) { // [0, total): el último cuadro no repite el primero → loop sin salto
     await page.evaluate(x => window.seek(x), f / (FPS * PACE));
@@ -120,7 +122,7 @@ for (const v of VIDEOS.filter(v => !only || v.id === only)) {
   console.log('✓', v.id, (total * PACE).toFixed(1) + ' s');
 }
 await browser.close();
-if (!stills && !only) {
+if (!stills && !only && !story) {
   const list = path.join(OUT, 'lista.txt');
   fs.writeFileSync(list, VIDEOS.map(v => `file '${v.id}.mp4'`).join('\n'));
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', path.join(OUT, '00-loop-completo.mp4')]);

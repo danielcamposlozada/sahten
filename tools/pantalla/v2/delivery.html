@@ -111,10 +111,11 @@ function maskLine(parent,txt,cls,color){const m=el('span','mask',null,parent),s=
 function build(assets,data){
   ROUTE=data.route.coordinates;CUM=[0];for(let i=1;i<ROUTE.length;i++)CUM.push(CUM[i-1]+dist(ROUTE[i-1],ROUTE[i]));TOTAL_M=CUM[CUM.length-1];
   const ov=document.getElementById('ov');
+  const ST=!!window.STORY; // story de Instagram: textos dentro de la zona segura (270 px arriba, 380 px abajo)
   // velo para legibilidad del texto sobre el mapa
   OV.veil=el('div','abs');css(OV.veil,{inset:0,background:'linear-gradient(180deg,rgba(17,45,27,.92) 0%,rgba(17,45,27,.55) 34%,rgba(17,45,27,0) 55%,rgba(17,45,27,0) 70%,rgba(17,45,27,.85) 100%)'});
   // gancho
-  OV.hook=el('div','abs');css(OV.hook,{left:'90px',right:'90px',top:'230px',color:C.cream});
+  OV.hook=el('div','abs');css(OV.hook,{left:'90px',right:'90px',top:ST?'330px':'230px',color:C.cream});
   OV.k1=el('div','kicker','De nuestra cocina a tu mesa',OV.hook);css(OV.k1,{color:C.orange,marginBottom:'30px'});
   OV.h1=maskLine(OV.hook,'Tenemos','heavy');OV.h2=maskLine(OV.hook,'delivery','ital',C.orange);
   // pin del local
@@ -129,20 +130,27 @@ function build(assets,data){
   // barrios
   OV.barrios=data.barrios.map(b=>{const n=el('div','abs chip',b.name);return {...b,n};});
   // tarjeta de información
-  OV.info=el('div','abs');css(OV.info,{left:'90px',right:'90px',top:'1330px'});
+  OV.info=el('div','abs');css(OV.info,{left:'90px',right:'90px',top:ST?'1120px':'1330px'});
   OV.infoCard=el('div','card',`<div style="font:900 96px/1 DM;letter-spacing:-.05em">Envío gratis<span style="color:${C.orange}">*</span></div><div style="font:700 50px/1.2 DM;margin-top:20px">Lunes a sábado · 18 a 22 h</div>`,OV.info);
-  OV.foot=el('div','abs',`*Según zona y monto del pedido. Validá tu dirección en sahten.online.`);css(OV.foot,{left:'90px',right:'90px',top:'1720px',font:'500 40px/1.3 DM',color:C.cream});
-  OV.infoTitle=el('div','abs');css(OV.infoTitle,{left:'90px',right:'90px',top:'200px',color:C.cream});
+  OV.foot=el('div','abs',`*Según zona y monto del pedido. Validá tu dirección en sahten.online.`);css(OV.foot,{left:'90px',right:'90px',top:ST?'1395px':'1720px',font:ST?'500 34px/1.3 DM':'500 40px/1.3 DM',color:C.cream});
+  OV.infoTitle=el('div','abs');css(OV.infoTitle,{left:'90px',right:'90px',top:ST?'310px':'200px',color:C.cream});
   el('div','kicker','Llegamos a',OV.infoTitle).style.color=C.orange;
   // atribución del mapa (requerida)
-  OV.attr=el('div','abs','© OpenStreetMap · OpenMapTiles · OpenFreeMap');css(OV.attr,{left:'90px',bottom:'60px',font:'500 24px DM',color:C.cream,opacity:.7});
+  OV.attr=el('div','abs','© OpenStreetMap · OpenMapTiles · OpenFreeMap');css(OV.attr,ST?{left:'90px',top:'1500px',font:'500 22px DM',color:C.cream,opacity:.7}:{left:'90px',bottom:'60px',font:'500 24px DM',color:C.cream,opacity:.7});
   // cierre con QR
   OV.cta=el('div','abs',`<div style="position:absolute;inset:0;background:${C.green}"></div>
     <div style="position:absolute;left:90px;right:90px;top:230px;color:${C.cream}"><div class="kicker" style="color:${C.orange};margin-bottom:26px">Delivery</div>
       <div class="heavy" style="font-size:170px">Pedí</div><div class="ital" style="font-size:140px;color:${C.orange}">en sahten.online</div></div>
     <div style="position:absolute;left:220px;top:820px;width:640px;height:640px;background:${C.cream};padding:40px;box-sizing:content-box;clip-path:polygon(0 0,100% 0,100% calc(100% - 80px),calc(100% - 80px) 100%,0 100%)">${assets.qr}</div>
     <div style="position:absolute;left:0;right:0;top:1600px;text-align:center;font:900 86px DM;letter-spacing:-.04em;color:${C.cream}">sahten.online</div>`);
-  css(OV.cta,{inset:0});const qs=OV.cta.querySelector('svg');qs.setAttribute('width','640');qs.setAttribute('height','640');
+  if(ST){
+    OV.cta.innerHTML=`<div style="position:absolute;inset:0;background:${C.green}"></div>
+    <div style="position:absolute;left:90px;right:90px;top:330px;color:${C.cream}"><div class="kicker" style="color:${C.orange};margin-bottom:26px">Delivery</div>
+      <div class="heavy" style="font-size:170px">Pedí</div><div class="ital" style="font-size:140px;color:${C.orange}">en sahten.online</div></div>
+    <div style="position:absolute;left:90px;right:90px;top:900px;background:${C.cream};color:${C.green};padding:64px 50px 70px;text-align:center;clip-path:polygon(0 0,100% 0,100% calc(100% - 70px),calc(100% - 70px) 100%,0 100%)"><div style="font:900 112px/1 DM;letter-spacing:-.05em">sahten.online</div><div style="font:700 44px/1.25 DM;margin-top:24px">Tocá el enlace y armá tu pedido</div></div>
+    <div style="position:absolute;left:480px;top:1260px"><svg width="120" height="150" viewBox="0 0 120 150"><path d="M60 10 V120 M18 82 L60 128 L102 82" fill="none" stroke="${C.orange}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+    css(OV.cta,{inset:0});
+  } else {css(OV.cta,{inset:0});const qs=OV.cta.querySelector('svg');qs.setAttribute('width','640');qs.setAttribute('height','640');}
   // bumper con el logo (cuadros inicial y final idénticos)
   OV.bump=el('div','abs','<img src="bumper.png" style="position:absolute;inset:0;width:1080px;height:1920px">');css(OV.bump,{inset:0});
   OV.vespa=window.__makeVespa?window.__makeVespa(OV.moto.querySelector('canvas.vespa')):null;
@@ -203,7 +211,7 @@ function setOverlay(t){
   // barrios
   const P=OV.barrios.map(b=>{const q=map.project(b.c);return {x:q.x,y:q.y,w:b.n.offsetWidth+16,h:b.n.offsetHeight+14};});
   const pin=map.project([-58.4818959,-34.5264314]);P.push({x:pin.x,y:pin.y,w:150,h:150,fixed:true});
-  const clampP=()=>P.forEach(q=>{if(!q.fixed){q.y=Math.max(360,Math.min(1270,q.y));q.x=Math.max(90+q.w/2,Math.min(990-q.w/2,q.x));}});
+  const clampP=()=>P.forEach(q=>{if(!q.fixed){q.y=window.STORY?Math.max(470,Math.min(1060,q.y)):Math.max(360,Math.min(1270,q.y));q.x=Math.max(90+q.w/2,Math.min(990-q.w/2,q.x));}});
   for(let it=0;it<80;it++){clampP();for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j],ox=(a.w+b.w)/2-Math.abs(a.x-b.x),oy=(a.h+b.h)/2-Math.abs(a.y-b.y);if(ox>0&&oy>0){const push=Math.min(ox,oy)/2+1,horiz=ox<oy,s=horiz?Math.sign(a.x-b.x||1):Math.sign(a.y-b.y||1);if(!a.fixed){if(horiz)a.x+=s*push;else a.y+=s*push;}if(!b.fixed){if(horiz)b.x-=s*push;else b.y-=s*push;}}}}
   clampP();
   OV.barrios.forEach((b,i)=>{const q=P[i],a=S.info[0]+.3+i*.12,v=E.back(seg(t,a,a+.5));css(b.n,{left:q.x+'px',top:q.y+'px',transform:`translate(-50%,-50%) scale(${v})`,opacity:t>a&&t<S.cta[0]?1:0});});
@@ -215,6 +223,7 @@ function setOverlay(t){
   // cierre QR: entra con barrido vertical
   const ct=E.inout(seg(t,S.cta[0]-.5,S.cta[0]));css(OV.cta,{transform:`translateY(${(1-ct)*1920}px)`});
   const qrIn=E.back(seg(t,S.cta[0]+.2,S.cta[0]+.8));OV.cta.children[2].style.transform=`scale(${.6+.4*qrIn})`;
+  if(window.STORY&&OV.cta.children[3]){const ab=t>S.cta[0]+.9?Math.abs(Math.sin((t-S.cta[0])*Math.PI*1.4))*18:0;css(OV.cta.children[3],{opacity:seg(t,S.cta[0]+.8,S.cta[0]+1.2),transform:`translateY(${ab}px)`});}
   // bumper
   const bOut=E.inout(seg(t,.35,.9)),bIn=E.inout(seg(t,T_TOTAL-.9,T_TOTAL-.35));
   css(OV.bump,{transform:`translateY(${t<T_TOTAL/2?-bOut*1920:(1-bIn)*1920}px)`});

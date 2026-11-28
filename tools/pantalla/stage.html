@@ -243,6 +243,7 @@ const SCENES = {
   },
 
   qr(scene, sc, a, b, p) {
+    if (window.STORY) return SCENES.link(scene, sc, a, b, p);
     background(scene, sc, a, b);
     const box = el('div', 'abs', null, scene); css(box, { left: '80px', right: '80px', top: '210px' });
     maskedLines(box, [p.heavy], 'heavy', a + .2).forEach(s => s.style.fontSize = '160px');
@@ -255,6 +256,23 @@ const SCENES = {
     K(ring, [[a, { r: 0, s: .85 }], [b, { r: 50, s: 1 }]], E.soft);
     const lab = el('div', 'abs', `<span style="font:900 86px DM;letter-spacing:-.04em">${p.label}</span>`, scene); css(lab, { left: '0', right: '0', top: '1520px', textAlign: 'center' }); K(lab, [[a + 1, { o: 0, y: 30 }], [a + 1.5, { o: 1, y: 0 }]]);
     const s = el('div', 'abs small', 'Apuntá la cámara del celular', scene); css(s, { left: '0', right: '0', top: '1640px', textAlign: 'center', fontWeight: 700 }); K(s, [[a + 1.2, { o: 0 }], [a + 1.7, { o: 1 }]]);
+  },
+
+  // Story: en el celular no se escanea un QR; tarjeta con la dirección y lugar para el sticker de enlace.
+  link(scene, sc, a, b) {
+    background(scene, sc, a, b);
+    const box = el('div', 'abs', null, scene); css(box, { left: '80px', right: '80px', top: '260px' });
+    maskedLines(box, ['Pedí'], 'heavy', a + .2).forEach(s => { s.style.fontSize = '230px'; Object.assign(s.parentElement.style, { paddingRight: '.12em', paddingTop: '.32em', marginTop: '-.32em' }); });
+    maskedLines(box, ['online'], 'ital', a + .3, .1, C.orange)[0].style.fontSize = '170px';
+    const ring = el('div', 'abs', rosette(C.orange, 980, 4), scene); css(ring, { left: '50px', top: '640px', opacity: .25 });
+    K(ring, [[a, { r: 0, s: .85 }], [b, { r: 50, s: 1 }]], E.soft);
+    const card = el('div', 'abs', `<div style="font:900 118px/1 DM;letter-spacing:-.05em">sahten.online</div><div style="font:700 46px/1.25 DM;margin-top:26px;opacity:.9">Tocá el enlace y armá tu pedido</div>`, scene);
+    css(card, { left: '80px', right: '80px', top: '960px', background: C.cream, color: C.green, padding: '70px 60px 76px', clipPath: cutCorner(), textAlign: 'center' });
+    K(card, [[a + .5, { s: .7, o: 0, r: -4 }], [a + 1.1, { s: 1, o: 1, r: 0 }], [b, { s: 1.03 }]], [E.back, E.lin]);
+    const arrow = el('div', 'abs', `<svg width="120" height="150" viewBox="0 0 120 150"><path d="M60 10 V120 M18 82 L60 128 L102 82" fill="none" stroke="${C.orange}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>`, scene);
+    css(arrow, { left: '480px', top: '1320px' });
+    const bob = [[a + 1.2, { o: 0, y: -30 }], [a + 1.6, { o: 1, y: 0 }]]; for (let t = a + 1.9; t <= b; t += .5) bob.push([t, { y: ((t - a) / .5) % 2 < 1 ? 18 : 0 }]);
+    K(arrow, bob, E.soft);
   },
 
   board(scene, sc, a, b, p, _, products) {
@@ -393,6 +411,17 @@ const SCENES = {
   },
 };
 
+// ───────────────────────────── Story de Instagram ─────────────────────────────
+// El fondo y el patrón siguen a pantalla completa; el contenido se lleva entero a la zona segura
+// (sin perfil arriba, 270 px, ni barra de respuesta abajo, 380 px): y 120…1880 → 300…1532.
+const STORY_S = .70;
+function storySafe(scene) {
+  const wrap = document.createElement('div');
+  css(wrap, { position: 'absolute', left: 0, top: 0, width: '1080px', height: '1920px', transformOrigin: '0 0', transform: `translate(${540 * (1 - STORY_S)}px,${300 - 120 * STORY_S}px) scale(${STORY_S})` });
+  [...scene.children].forEach(c => { if (!c.classList.contains('pattern')) wrap.appendChild(c); });
+  scene.appendChild(wrap);
+}
+
 // ───────────────────────────── Construcción ─────────────────────────────
 window.build = function (video, catalog) {
   const stage = document.getElementById('stage'); stage.innerHTML = ''; ANIMS.length = 0;
@@ -403,6 +432,7 @@ window.build = function (video, catalog) {
     const scene = el('div', 'scene', null, stage), sc = SCHEME[s.bg];
     const prod = s.product ? catalog[s.product] : null, prods = (s.items || s.photos || s.products || []).map(id => catalog[id]);
     SCENES[s.type](scene, sc, a, b, s, prod, prods);
+    if (window.STORY) storySafe(scene);
     window_(scene, i === 0 ? 0 : a, i === plan.length - 1 ? total : b, total);
     if (i > 0) wipe(stage, a, total, null, 1);
   });

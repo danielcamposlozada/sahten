@@ -13,7 +13,7 @@ const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../../..');
 const OUT = path.resolve(DIR, '../out');
 const PACE = 1.5; // reloj más lento para poder leer (decisión del dueño, 26/11)
-const FPS = 30, stills = process.argv.includes('--stills');
+const FPS = 30, stills = process.argv.includes('--stills'), story = process.argv.includes('--story');
 const BARRIOS = ['Vicente López', 'Olivos', 'Florida', 'La Lucila', 'Martínez', 'Núñez', 'Belgrano']; // confirmados por el dueño (26/11)
 
 const qr = execFileSync('python3', ['-I', '-c', `
@@ -28,6 +28,8 @@ fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const url = pathToFileURL(path.join(DIR, 'delivery.html')).href;
+if (story) await page.addInitScript(() => { window.STORY = true; });
+const OUTV = story ? path.join(OUT, 'story') : OUT; fs.mkdirSync(OUTV, { recursive: true });
 
 // 1) Ubicar los barrios con las etiquetas del propio mapa.
 await page.goto(url);
@@ -46,10 +48,10 @@ for (let t = 0; t < total; t += .5) await page.evaluate(t => window.frame(t), t)
 const stage = await page.$('#stage');
 
 if (stills) {
-  for (const t of [2.4, 5.6, 8, 10.5, 12.9, 16.2, 19.5]) { await page.evaluate(t => window.frame(t), t); await stage.screenshot({ path: path.join(OUT, `09-delivery-t${String(t).replace('.', '_')}.jpg`), type: 'jpeg', quality: 82 }); }
+  for (const t of [2.4, 5.6, 8, 10.5, 12.9, 16.2, 19.5]) { await page.evaluate(t => window.frame(t), t); await stage.screenshot({ path: path.join(OUTV, `09-delivery-t${String(t).replace('.', '_')}.jpg`), type: 'jpeg', quality: 82 }); }
   console.log(JSON.stringify({ total, barrios }));
 } else {
-  const file = path.join(OUT, '09-delivery.mp4');
+  const file = path.join(OUTV, '09-delivery.mp4');
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-movflags', '+faststart', file], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((res, rej) => ff.on('close', c => (c ? rej(new Error('ffmpeg ' + c)) : res())));
   const frames = Math.round(total * FPS * PACE), t0 = Date.now();
