@@ -123,6 +123,24 @@ describe('reglas de color de acento en las hojas tratadas', () => {
   });
 });
 
+describe('ámbar de semáforo (#d68910) que app.js escribe en línea', () => {
+  // No es el naranja de marca: son los márgenes medios (marginColor), la insignia de stock «Bajo» y la merma.
+  // Llegan por variable, así que las reglas estáticas no los ven. En oscuro los aclara un parche de CSS.
+  const patch = '[data-theme="dark"] [style*="color:#d68910"] { color: #f0a830 !important; }';
+  it('mientras app.js los genere, el parche de modo oscuro sigue en la hoja', () => {
+    const app = read('src/legacy/app.js');
+    expect(app).toMatch(/text:'#d68910'/);
+    expect(app).toMatch(/st = '#d68910'/);
+    expect(read('src/styles/sahten-enhancements.css')).toContain(patch);
+    // Control positivo: sin el parche, la comprobación falla.
+    expect(read('src/styles/sahten-enhancements.css').replace(patch, '')).not.toContain(patch);
+  });
+  it('el color del parche se lee sobre las superficies oscuras; el original queda pendiente en claro', () => {
+    for (const bg of ['#1c1c1e', '#2c2c2e']) expect(contrastRatio('#f0a830', bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#d68910', '#fef9e7')).toBeLessThan(4.5); // pendiente declarado, sin decidir
+  });
+});
+
 describe('la app aplica el texto de acento de cada paleta', () => {
   beforeAll(() => buildTestBundle(), 120000);
 

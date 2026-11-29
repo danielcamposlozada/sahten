@@ -1084,6 +1084,7 @@
 [data-theme="dark"] [style*="background:#fde8e6"] { background: rgba(192,57,43,0.12) !important; }
 [data-theme="dark"] [style*="background:#d6eed7"] { background: rgba(35,83,40,0.15) !important; }
 [data-theme="dark"] [style*="background:#d6eaf8"] { background: rgba(41,128,185,0.12) !important; }
+[data-theme="dark"] [style*="color:#d68910"] { color: #f0a830 !important; }
 [data-theme="dark"] [style*="color:#235328"] { color: var(--dark-success, #5cba62) !important; }
 
 /* Misc — catch-all overrides for inline-style backgrounds */
