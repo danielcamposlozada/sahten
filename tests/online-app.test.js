@@ -263,6 +263,34 @@ describe('Menú Online (admin): una sola pantalla con estado, lista por categor�
     expect(doc.activeElement && doc.activeElement.dataset.moSet).toBe('whatsappNumber');
     a.window.close();
   }, 60000);
+  it('cada texto va con su acción y su destacado, en cada estado; el clic llama a lo de siempre', async () => {
+    const a = await open(); const doc = a.window.document; const w = a.window;
+    const pairs = () => $$(a, '.mo-status button').map(b => [b.textContent.trim(), b.dataset.mo, b.classList.contains('btn-accent')]);
+    const SITE = ['Editar el sitio web', 'open-site', false];
+    // nunca publicado
+    expect(pairs()).toEqual([['Exportar archivos de la web', 'publish', true], SITE, ['Ver vista previa', 'preview', false]]);
+    // publicado y al día
+    a.on.publish.publish = async () => ({ files: 3, mode: 'zip' }); await w._moPublish();
+    expect(pairs()).toEqual([['Ver vista previa', 'preview', true], SITE, ['Exportar archivos de la web', 'publish', false]]);
+    // el clic en cada texto llama a su función de siempre
+    const calls = []; const pub = w._moPublish, prev = w._moPreview, tab = w._moTab;
+    w._moPublish = () => calls.push('publish'); w._moPreview = () => calls.push('preview'); w._moTab = t => calls.push('tab:' + t);
+    const byText = t => $$(a, '.mo-status button').find(b => b.textContent.trim() === t);
+    byText('Exportar archivos de la web').click(); byText('Ver vista previa').click(); byText('Editar el sitio web').click();
+    expect(calls).toEqual(['publish', 'preview', 'tab:site']);
+    w._moPublish = pub; w._moPreview = prev; w._moTab = tab;
+    // cambios desde la última carpeta
+    a.ev("_moToggleProduct(PRODUCTS[0].id, false)");
+    expect(pairs()).toEqual([['Exportar archivos de la web', 'publish', true], SITE, ['Ver vista previa', 'preview', false]]);
+    calls.length = 0; w._moPublish = () => calls.push('publish'); w._moPreview = () => calls.push('preview');
+    byText('Exportar archivos de la web').click(); byText('Ver vista previa').click();
+    expect(calls).toEqual(['publish', 'preview']);
+    w._moPublish = pub; w._moPreview = prev;
+    // falta el WhatsApp
+    a.ev("MENU_CONFIG.whatsappNumber=''; _moRefresh()");
+    expect(pairs()).toEqual([['Cargar número', 'open-settings', true], SITE, ['Ver vista previa', 'preview', false], ['Exportar archivos de la web', 'publish', false]]);
+    a.window.close();
+  }, 60000);
   it('falta completar algo sin botón propio: se destaca exportar; sin productos, ninguno', async () => {
     const a = await open(); const doc = a.window.document;
     const accents = () => $$(a, '.mo-status .btn-accent').map(b => b.dataset.mo);
