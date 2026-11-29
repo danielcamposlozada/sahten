@@ -53,16 +53,19 @@ describe('ventas, pedidos y ticket promedio (criterio de Reportes › Mostrador)
     expect(Number.isInteger(t.avgCents)).toBe(true);
   });
 
-  it('un pedido cancelado cuenta en ventas y pedidos, igual que en Reportes, pero no como pendiente', () => {
+  it('un pedido cancelado no cuenta en ventas, pedidos ni ticket (decisión del dueño), ni como pendiente', () => {
     const list = [
       order('a', '2026-11-29T12:00:00-03:00', 10000, 'retirado'),
       order('x', '2026-11-29T12:30:00-03:00', 5000, 'cancelado'),
     ];
     const t = todaySummary(list, { now: NOW });
-    expect(t.orders).toBe(2);
-    expect(t.salesCents).toBe(1500000);
-    expect(t.avgCents).toBe(750000);
+    expect(t.orders).toBe(1);
+    expect(t.salesCents).toBe(1000000);
+    expect(t.avgCents).toBe(1000000);
     expect(t.pending).toBe(0);
+    // Solo cancelados: como un día sin pedidos (ticket «—», no $0).
+    const solo = todaySummary([list[1]], { now: NOW });
+    expect(solo.orders).toBe(0); expect(solo.salesCents).toBe(0); expect(solo.avgCents).toBeNull();
   });
 
   it('un total ausente o no numérico vale 0 (como `o.total||0` en Reportes)', () => {
@@ -86,6 +89,6 @@ describe('pedidos pendientes (tablero de Pedidos: activeOnlineOrders)', () => {
     list.push(order('viejo', '2026-11-20T12:00:00-03:00', 1000, 'listo'));
     const t = todaySummary(list, { now: NOW });
     expect(t.pending).toBe(5);
-    expect(t.orders).toBe(8);
+    expect(t.orders).toBe(7);   // los 8 de hoy menos el cancelado
   });
 });

@@ -1,8 +1,9 @@
 // Resumen «Hoy» de Inicio (solo lectura): ventas, pedidos, pendientes y ticket promedio del día.
-// Mismo criterio que Reportes › Mostrador (src/legacy/sahten-reportes.js, _renderMostradorReport):
-// cada pedido cuenta con su `total`, cualquiera sea su estado, y el ticket promedio es ventas ÷ pedidos.
-// Diferencia deliberada: el día es el calendario de Buenos Aires, no la fecha UTC de `createdAt`,
-// y un pedido sin fecha no cuenta para hoy (Reportes lo deja pasar en cualquier rango).
+// Cada pedido del día cuenta con su `total`; el ticket promedio es ventas ÷ pedidos.
+// Los cancelados NO cuentan (decisión del dueño, 29/11/2026), igual que en Rentabilidad.
+// Diferencias con Reportes › Mostrador (src/legacy/sahten-reportes.js, _renderMostradorReport), que no se tocó:
+// Reportes suma los cancelados, corta el día por la fecha UTC de `createdAt` (acá es el calendario de
+// Buenos Aires) y deja pasar los pedidos sin fecha en cualquier rango (acá no cuentan para hoy).
 // Pendientes: los activos del tablero de Pedidos (activeOnlineOrders), de cualquier día.
 import { activeOnlineOrders } from '../online/order-workflow.js';
 
@@ -28,7 +29,7 @@ export function todaySummary(orders, { now = new Date() } = {}) {
   const day = localDayKey(now);
   let count = 0, salesCents = 0;
   for (const o of list) {
-    if (localDayKey(o.createdAt) !== day) continue;
+    if (o.status === 'cancelado' || localDayKey(o.createdAt) !== day) continue;
     count++;
     salesCents += toCents(o.total);
   }
