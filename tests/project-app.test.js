@@ -375,7 +375,9 @@ describe('demo de la pizzería y tour guiado', () => {
     const host = d.getElementById('sahten-toasts');
     expect(host && host.getAttribute('role')).toBe('status');
     expect(host.getAttribute('aria-live')).toBe('polite');
-    expect(host.textContent).toBe('Las guías vuelven a aparecer en cada sección');
+    // Exactamente un aviso con ese texto (_posToast también usa la pila: el recordatorio de gastos fijos puede estar).
+    const guias = [...host.querySelectorAll('.st-toast')].filter(n => n.textContent === 'Las guías vuelven a aparecer en cada sección');
+    expect(guias).toHaveLength(1);
     expect(pos).toEqual([]);
     // Decisión del dueño (28/11/2026, «Que no se corra»): la guía de Ajustes NO aparece en ese momento.
     expect(d.getElementById('sg-tip')).toBeNull();
@@ -395,8 +397,10 @@ describe('demo de la pizzería y tour guiado', () => {
     const nav = d.getElementById('bottom-nav'); nav.style.display = 'flex';
     nav.getBoundingClientRect = () => ({ top: a.window.innerHeight - 68, bottom: a.window.innerHeight, height: 68, left: 0, right: 390, width: 390 });
     a.window.SAHTEN.projectUi.resetGuides();
-    const t = d.querySelector('#sahten-toasts .st-toast');
-    expect(t.textContent).toBe('Las guías vuelven a aparecer en cada sección');
+    // Exactamente un aviso con ese texto (puede haber también un recordatorio de gastos fijos en la pila).
+    const guias = [...d.querySelectorAll('#sahten-toasts .st-toast')].filter(n => n.textContent === 'Las guías vuelven a aparecer en cada sección');
+    expect(guias).toHaveLength(1);
+    const t = guias[0];
     expect(t.getAttribute('style')).toBeNull();                           // misma posición que cualquier otro aviso
     expect(t.parentElement.getAttribute('style')).toBeNull();
     a.window.close();

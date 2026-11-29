@@ -48,15 +48,25 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .st-host { position: fixed; z-index: 31000; left: 50%; bottom: 20px; transform: translateX(-50%); display: grid; gap: 8px; width: min(440px, calc(100vw - 32px)); pointer-events: none; }
 .st-toast { pointer-events: auto; background: #1c1c1e; color: #fff; padding: 12px 16px; border-radius: var(--r-md); font-size: var(--fs-sm); line-height: 1.4; box-shadow: 0 8px 28px rgba(0,0,0,.3); animation: st-in .2s ease-out; }
 .st-toast.error { background: #8e2a20; } .st-toast.out { opacity: 0; transition: opacity .25s; }
+/* Confirmaciones de _posToast (src/legacy/sahten-mostrador.js): verde de la tienda con tilde, como antes. */
+.st-toast.pos { justify-self: center; background: var(--primary); color: var(--on-primary, #fff); padding: 12px 22px; border-radius: 12px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+.st-toast.pos svg { flex: none; }
 @keyframes st-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 /* En el celular los avisos van por encima de la barra inferior, nunca encima de ella (decisión del dueño, 29/11/2026).
    --bottom-nav-height (sahten-workspace.css) ya incluye env(safe-area-inset-bottom) y vale 0 en la computadora.
    En Mostrador, además, por encima de la barra fija «Ver pedido» (.most-cart-open: bottom = barra + 12px,
-   min-height 52px, en sahten-mostrador.css), para no tapar «Ver pedido» ni «Cobrar» con el carrito abierto. */
+   min-height 52px, en sahten-mostrador.css), para no tapar «Ver pedido» ni «Cobrar» con el carrito abierto.
+   Esa regla va fuera de la media query: el pedido va en panel siempre que .main mida hasta 900 px
+   (data-order-layout="overlay", src/ui/workspace.js), también entre 769 y 900 px, donde no hay barra
+   (--bottom-nav-height vale 0). Con el pedido en columna (data-order-layout="columns") no cambia nada. */
 @media (max-width: 768px) {
   .st-host { bottom: calc(var(--bottom-nav-height, 0px) + 20px); }
-  [data-order-layout="overlay"][data-current-panel="mostrador"] .st-host { bottom: calc(var(--bottom-nav-height, 0px) + 12px + 52px + 20px); }
 }
+[data-order-layout="overlay"][data-current-panel="mostrador"] .st-host { bottom: calc(var(--bottom-nav-height, 0px) + 12px + 52px + 20px); }
+/* «Ver pedido» solo existe en la pestaña «Nuevo pedido» (data-most-tab="pedido"). En las otras pestañas
+   (Pedidos, Historial, Clientes) el aviso vuelve a la altura general. Regla aparte a propósito: si el
+   navegador no entiende :has(), solo se ignora esta y el aviso queda más alto, nunca encima de «Ver pedido». */
+[data-order-layout="overlay"][data-current-panel="mostrador"]:has(#panel-mostrador:not([data-most-tab="pedido"])) .st-host { bottom: calc(var(--bottom-nav-height, 0px) + 20px); }
 
 /* Usuario en la barra superior */
 .user-slot { display: inline-flex; }
