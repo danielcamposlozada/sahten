@@ -37,13 +37,45 @@ describe('sahtenToast: pila acotada', () => {
     ['uno', 'dos', 'tres'].forEach(m => sahtenToast(m, { w }));
     expect(live(w)).toEqual(['uno', 'dos', 'tres']);
   });
-  it('con el pedido de Mostrador en panel (data-order-layout="overlay") también se acota, aunque la ventana pase de 900 px', () => {
-    const w = win(false); w.document.documentElement.dataset.orderLayout = 'overlay';
+  it('en Mostrador con el pedido en panel (data-order-layout="overlay") también se acota, aunque la ventana pase de 900 px', () => {
+    const w = win(false); const ds = w.document.documentElement.dataset;
+    ds.orderLayout = 'overlay'; ds.currentPanel = 'mostrador';
     ['uno', 'dos', 'tres'].forEach(m => sahtenToast(m, { w }));
     expect(live(w)).toEqual(['dos', 'tres']);
-    w.document.documentElement.dataset.orderLayout = 'columns';
+    ds.orderLayout = 'columns';
     ['cuatro', 'cinco'].forEach(m => sahtenToast(m, { w }));
     expect(live(w)).toEqual(['dos', 'tres', 'cuatro', 'cinco']);
+  });
+  it('a 901 px fuera de Mostrador (Inicio, Stock, Ajustes) se ven 3 aunque .main dé «overlay»; en Mostrador con panel, 2', () => {
+    const w = win(false); const ds = w.document.documentElement.dataset;
+    ds.orderLayout = 'overlay';                 // workspace.js lo pone por el ancho de .main en todas las secciones
+    for (const panel of ['dashboard', 'stock', 'config']) {
+      ds.currentPanel = panel; w.document.getElementById('sahten-toasts')?.remove();
+      ['uno', 'dos', 'tres'].forEach(m => sahtenToast(m, { w }));
+      expect(live(w)).toEqual(['uno', 'dos', 'tres']);
+    }
+    ds.currentPanel = 'mostrador'; w.document.getElementById('sahten-toasts')?.remove();
+    ['uno', 'dos', 'tres'].forEach(m => sahtenToast(m, { w }));
+    expect(live(w)).toEqual(['dos', 'tres']);
+  });
+  it('un aviso de error no se retira antes de tiempo: con 2 avisos después sigue visible sus 4,2 s; se retira el más viejo que no es error', () => {
+    vi.useFakeTimers(); const w = win(true);
+    const e = sahtenToast('No se pudo sincronizar', { kind: 'error', w });
+    vi.advanceTimersByTime(400); const p1 = sahtenToast('Guardado uno', { kind: 'pos', ms: 2800, w });
+    vi.advanceTimersByTime(400); sahtenToast('Guardado dos', { kind: 'pos', ms: 2800, w });
+    expect(live(w)).toEqual(['No se pudo sincronizar', 'Guardado dos']);
+    expect(p1.classList.contains('out')).toBe(true);
+    vi.advanceTimersByTime(4199 - 800); expect(e.classList.contains('out')).toBe(false);
+    vi.advanceTimersByTime(1); expect(e.classList.contains('out')).toBe(true);
+  });
+  it('tres errores seguidos se ven los tres; un aviso nuevo nunca se retira al llegar', () => {
+    vi.useFakeTimers(); const w = win(true);
+    ['e1', 'e2', 'e3'].forEach(m => sahtenToast(m, { kind: 'error', w }));
+    expect(live(w)).toEqual(['e1', 'e2', 'e3']);
+    sahtenToast('info', { w });
+    expect(live(w)).toEqual(['e1', 'e2', 'e3', 'info']);
+    sahtenToast('info dos', { w });              // el «info» anterior sí se retira: es el más viejo que no es error
+    expect(live(w)).toEqual(['e1', 'e2', 'e3', 'info dos']);
   });
   it('sin matchMedia (entornos viejos) no se acota ni falla', () => {
     const { window: w } = new JSDOM('<!doctype html><body></body>'); delete w.matchMedia;
@@ -59,14 +91,15 @@ describe('_posToast (Mostrador) usa la pila de sahtenToast', () => {
     loadRawDemo(w); w.showPanel('mostrador');
     const d = w.document;
     d.getElementById('sahten-toasts')?.remove();
-    const out = w._posToast('Cliente "Ana & Co" creado y asignado');
+    const out = w._posToast('Cliente "Ana <b>Co</b>" creado y asignado');
     expect(out).toBeUndefined();                                          // sin valor de retorno, como antes
     const host = d.getElementById('sahten-toasts');
     expect(host.getAttribute('role')).toBe('status');
     expect(host.getAttribute('aria-live')).toBe('polite');
     const t = host.querySelector('.st-toast');
     expect(t.classList.contains('pos')).toBe(true);
-    expect(t.textContent).toBe('Cliente "Ana & Co" creado y asignado');  // texto literal (no HTML)
+    expect(t.textContent).toBe('Cliente "Ana <b>Co</b>" creado y asignado');  // texto literal (no HTML)
+    expect(t.querySelector('b')).toBeNull();
     expect(t.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
     expect(t.getAttribute('style')).toBeNull();
     // Ningún aviso suelto fuera de la pila (el de antes iba fijo a 30 px del borde, encima de la barra).
@@ -75,6 +108,20 @@ describe('_posToast (Mostrador) usa la pila de sahtenToast', () => {
     expect(t.classList.contains('out')).toBe(false);
     await new Promise(r => setTimeout(r, 200));
     expect(t.classList.contains('out')).toBe(true);
+    w.close();
+  }, 60000);
+  it('sin sahtenToast, _posToast sigue mostrando su aviso de siempre (role="status")', async () => {
+    const { window: w } = await openApp();
+    loadRawDemo(w); w.showPanel('mostrador');
+    const d = w.document;
+    d.getElementById('sahten-toasts')?.remove();
+    const before = new Set(d.body.children);
+    delete w.sahtenToast;
+    w._posToast('Pedido guardado');
+    const added = [...d.body.children].filter(n => !before.has(n) && n.getAttribute('role') === 'status');
+    expect(added).toHaveLength(1);
+    expect(added[0].textContent.trim()).toBe('Pedido guardado');
+    expect(d.getElementById('sahten-toasts')).toBeNull();
     w.close();
   }, 60000);
   it('agregar un producto sigue marcando la tarjeta y anunciando el pedido (sin aviso nuevo)', async () => {
