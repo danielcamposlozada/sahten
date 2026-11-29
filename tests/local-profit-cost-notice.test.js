@@ -108,6 +108,55 @@ describe('aviso único de costos por revisar', () => {
     w.close();
   }, 60000);
 
+  it('abrir Rentabilidad › Productos no apaga el filtro de Productos: con recalcAll, «Ver todos» vuelve a la tabla completa de un toque', async () => {
+    const a = await demoApp(); const w = a.window, d = w.document;
+    verify(w, 2);
+    const all = root(w).querySelectorAll('tbody tr').length, n = unverifiedRows(w).length;
+    d.querySelector('.sidebar [data-panel="rentabilidad"]').click();
+    d.querySelector('#panel-rentabilidad [data-local-tab="productos"]').click();
+    expect(d.getElementById('rentabilidad-productos-table')).not.toBeNull();
+    d.querySelector('.sidebar [data-panel="productos"]').click();
+    root(w).querySelector('[data-cost-filter]').click();
+    w.recalcAll();
+    const shown = () => [...root(w).querySelectorAll('tbody tr')].filter(tr => !tr.hidden).length;
+    const label = () => root(w).querySelector('[data-cost-filter]').textContent;
+    // tras recalcAll (que también redibuja Rentabilidad) botón y filas siguen sincronizados
+    expect(label()).toBe('Ver todos');
+    expect(shown()).toBe(n);
+    root(w).querySelector('[data-cost-filter]').click();
+    expect(label()).toBe('Ver cuáles');
+    expect(shown()).toBe(all);
+    w.close();
+  }, 60000);
+
+  it('al salir de Productos y volver a entrar, el filtro se apaga', async () => {
+    const a = await demoApp(); const w = a.window, d = w.document;
+    verify(w, 2);
+    const all = root(w).querySelectorAll('tbody tr').length;
+    root(w).querySelector('[data-cost-filter]').click();
+    expect([...root(w).querySelectorAll('tbody tr')].filter(tr => !tr.hidden).length).toBeLessThan(all);
+    d.querySelector('.sidebar [data-panel="stock"]').click();
+    d.querySelector('.sidebar [data-panel="productos"]').click();
+    expect(root(w).querySelector('[data-cost-filter]').textContent).toBe('Ver cuáles');
+    expect([...root(w).querySelectorAll('tbody tr')].filter(tr => !tr.hidden).length).toBe(all);
+    w.close();
+  }, 60000);
+
+  it('con el filtro activo el encabezado dice «N de M productos» y vuelve a «M productos» al desactivarlo; el botón cambia de nombre sin aria-pressed', async () => {
+    const a = await demoApp(); const w = a.window;
+    verify(w, 2);
+    const all = root(w).querySelectorAll('tbody tr').length, n = unverifiedRows(w).length;
+    const count = () => root(w).querySelector('.local-products-count').textContent;
+    expect(count()).toBe(all + ' productos');
+    expect(root(w).querySelector('[data-cost-filter]').hasAttribute('aria-pressed')).toBe(false);
+    root(w).querySelector('[data-cost-filter]').click();
+    expect(count()).toBe(n + ' de ' + all + ' productos');
+    expect(root(w).querySelector('[data-cost-filter]').hasAttribute('aria-pressed')).toBe(false);
+    root(w).querySelector('[data-cost-filter]').click();
+    expect(count()).toBe(all + ' productos');
+    w.close();
+  }, 60000);
+
   it('si todas las filas de la tabla están sin verificar, hay aviso pero no «Ver cuáles» (no habría nada que ocultar)', async () => {
     const a = await demoApp(); const w = a.window;
     const all = root(w).querySelectorAll('tbody tr').length;

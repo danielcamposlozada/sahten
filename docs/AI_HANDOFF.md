@@ -29,6 +29,23 @@
 
 ---
 
+## 2026-11-29 — Auditoría de UX, acción 12: correcciones del revisor — Claude (Claude Code, subagente programador)
+
+- **Fecha y agente:** 29/11/2026, Claude (Claude Code), subagente `programador`; observaciones del revisor transmitidas por el director. Commit nuevo encima de `dfe9c90`, sin amend.
+- **Objetivo solicitado:** (1, media) que abrir Rentabilidad › Productos no apague el filtro de Productos (con `recalcAll`, «Ver todos» necesitaba dos toques); (2) prueba del apagado del filtro al volver a entrar a Productos; (3) contador «N de M productos» con el filtro activo; (4) una sola convención de accesibilidad para el botón.
+- **Estado inicial observado:** `ux/13-aviso-costos` en `dfe9c90`, limpio salvo `.sahten-cuenta-deploy/`.
+- **Archivos modificados / creados:** `src/ui/local-profit.js` (`renderProfitability`), `tests/local-profit-cost-notice.test.js` (+3 pruebas, 12 en total), `CHANGELOG.md` («Sin publicar», la misma entrada de la acción 12), esta entrada.
+- **Implementación (detalle técnico):** (1) `if(notice&&!canFilter)onlyUnverified=false;`. Antes, la tabla de Rentabilidad (`notice:false`) apagaba el estado compartido en cada `renderModule` sin redibujar Productos, y el botón y las filas quedaban desincronizados. Ahora esa tabla no lee ni escribe el estado, y en la de Productos el botón y las filas salen del mismo `filtered` en el mismo render. (3) `.local-products-count` muestra `warning+' de '+rows.length+' productos'` mientras `filtered`. (4) Convención elegida: botón de alternancia **con nombre que cambia** («Ver cuáles» / «Ver todos») y **sin `aria-pressed`**, porque combinar las dos cosas lo anunciaría al revés. Está documentado en un comentario del código y lo verifica una prueba.
+- **Textos nuevos a aprobar:** «N de M productos» (por ejemplo «2 de 6 productos») en el encabezado de la tabla mientras «Ver cuáles» está activo.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:** `tests/local-profit-cost-notice.test.js` 12/12. **Control positivo** contra `dfe9c90`: fallan 2 de 12. Falla el recorrido del revisor: verificar 2, abrir Rentabilidad › Productos, volver a Productos, «Ver cuáles», `recalcAll`, «Ver todos»; el botón queda en «Ver todos», como describió el revisor. Falla también el contador «N de M». **Mutación** (borrar `onPanelShow('productos')` sobre el código nuevo): falla 1 de 12, la prueba nueva de volver a entrar. Los números del área, de la suite, de los checks y de las compilaciones están en el informe al director de esta corrección; no se repiten acá.
+- **Funcionalidades pendientes:** OK del dueño al texto «N de M productos» y a los de la entrada anterior. Las capturas de `/tmp/ux-13/out/` son anteriores a esta corrección y no muestran el contador «N de M».
+- **Estado de publicación o despliegue:** commit local; sin push, sin PR, sin publicar, versión sin cambios (0.4.57).
+- **Resumen:** Implementado: el estado del filtro pertenece solo a Productos, contador «N de M», convención del botón · Probado: 12/12 con control positivo y mutación · Publicado: no · Pendiente: revisor, OK del dueño.
+- **Instrucciones para continuar:** `cd /home/claude/wt/ux-13 && npx vitest run tests/local-profit-cost-notice.test.js`.
+
+---
+
 ## 2026-11-29 — Auditoría de UX, acción 12: aviso único de costos por revisar — Claude (Claude Code, subagente programador)
 
 - **Fecha y agente:** 29/11/2026, Claude (Claude Code), subagente `programador`; brief del director.

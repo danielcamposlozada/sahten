@@ -82,6 +82,8 @@ export function installLocalProfitUi(w=window) {
     });
   }
   // «Ver cuáles» (aviso de costos por revisar): filtra la tabla de Productos; se deshace con «Ver todos».
+  // El estado pertenece solo a la tabla con aviso (Productos); la de Rentabilidad (notice:false) nunca lo lee ni lo escribe.
+  // Convención del botón: alternancia con nombre que cambia («Ver cuáles» / «Ver todos»), sin aria-pressed.
   let onlyUnverified=false;
   function renderProfitability({panelId='panel-productos',rootId='product-profitability',notice=true}={}) {
     if(!visible()){d.getElementById(rootId)?.remove();return;}
@@ -92,13 +94,13 @@ export function installLocalProfitUi(w=window) {
     const warning=rows.filter(x=>!x.costVerified).length;
     // Filtrar solo tiene sentido si hay filas verificadas que ocultar.
     const canFilter=notice&&warning>0&&warning<rows.length;
-    if(!canFilter)onlyUnverified=false;
+    if(notice&&!canFilter)onlyUnverified=false;
     const filtered=notice&&onlyUnverified;
     const monthly=localMonthlyProductProfits(financialState());
     const bodyId=rootId+'-rows';
     root.innerHTML='<div class="local-profit-head"><div><span class="local-eyebrow">ANÁLISIS COMERCIAL · MOSTRADOR</span><h2>Rentabilidad por producto</h2>'
       +'<p>Precios vigentes; ganancia por unidad después de costo variable, GF asignado y comisión local, antes de promociones.</p></div>'
-      +'<strong class="local-products-count">'+rows.length+' productos</strong></div>'
+      +'<strong class="local-products-count">'+(filtered?warning+' de ':'')+rows.length+' productos</strong></div>'
       +(notice&&warning?'<div class="local-cost-notice" data-cost-notice><p><strong>'+warning+(warning===1?' producto':' productos')+' con costos por revisar</strong>: sus márgenes son orientativos.</p>'
         +(canFilter?'<button type="button" data-cost-filter aria-controls="'+bodyId+'">'+(filtered?'Ver todos':'Ver cuáles')+'</button>':'')+'</div>':'')
       +'<div class="local-profit-table-wrap"><table><thead><tr><th>Producto</th><th>Precio</th><th>Costo variable</th><th>GF/unidad</th><th>Ganancia/unidad</th><th>Margen</th><th>Ganancia este mes</th></tr></thead><tbody id="'+bodyId+'">'
