@@ -80,4 +80,20 @@ describe('Avisos sobre la barra inferior', () => {
     expect(fuera.map(r => r.sel)).toEqual([MOST, MOST_OTRA]);
     expect(fuera.every(r => r.sel.startsWith('[data-order-layout="overlay"]'))).toBe(true);
   });
+  // Control de cascada (observación del revisor): leer el texto no alcanza si una regla posterior pisa a éstas.
+  it('no hay otra regla de .st-host con bottom (ni después, ni en otra hoja de estilos) que pise estas', () => {
+    const conBottom = rules(ui).filter(r => /\.st-host/.test(r.sel) && /(^|;)\s*(bottom|inset)\s*:/.test(r.body))
+      .map(r => [r.media, r.sel, decl(`}${r.sel}{${r.body}}`, r.sel, 'bottom')]);
+    expect(conBottom).toEqual([
+      [null, '.st-host', '20px'],
+      ['(max-width: 768px)', '.st-host', 'calc(var(--bottom-nav-height, 0px) + 20px)'],
+      [null, MOST, 'calc(var(--bottom-nav-height, 0px) + 12px + 52px + 20px)'],
+      [null, MOST_OTRA, 'calc(var(--bottom-nav-height, 0px) + 20px)'],
+    ]);
+    // Ni !important ni otra posición en las reglas del aviso.
+    expect(rules(ui).filter(r => /\.st-host/.test(r.sel)).some(r => /!important|position:(?!\s*fixed)/.test(r.body))).toBe(false);
+    for (const f of readdirSync(new URL('../src/styles/', import.meta.url)).filter(f => f.endsWith('.css') && f !== 'sahten-ui.css')) {
+      expect(read(f), f).not.toMatch(/st-host|sahten-toasts/);
+    }
+  });
 });
