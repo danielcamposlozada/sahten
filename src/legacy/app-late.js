@@ -47,7 +47,7 @@ function renderDashProjBanner() {
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
         ${[
-          {l:'Ingresos netos', v:fmt(snap.tI), c:'#F28C00'},
+          {l:'Ingresos netos', v:fmt(snap.tI), c:'var(--accent-text-on-primary)'},
           {l:'Costos variables', v:fmt(snap.tC), c:'rgba(255,255,255,0.7)'},
           {l:'Margen bruto', v:fmt(snap.tM)+' ('+mPct+'%)', c:'#6fcf6f'},
           {l:'Gastos fijos', v:fmt(snap.gf), c:'rgba(255,255,255,0.7)'},
@@ -64,7 +64,7 @@ function renderDashProjBanner() {
         <div style="display:flex;flex-wrap:wrap;gap:6px">
           ${snap.rows.map(r=>{
             const pct = r.ing > 0 ? (r.marg/r.ing*100).toFixed(0) : 0;
-            const col = pct >= 45 ? '#6fcf6f' : pct >= 30 ? '#F28C00' : '#f28080';
+            const col = pct >= 45 ? '#6fcf6f' : pct >= 30 ? 'var(--accent-text-on-primary)' : '#f28080';
             return `<div style="background:rgba(255,255,255,0.07);border-radius:7px;padding:7px 11px;min-width:120px">
               <div style="font-size:11px;font-weight:600;margin-bottom:3px">${r.name}</div>
               <div style="font-size:10px;opacity:0.55">${r.units} u · ${fmt(r.ing)}</div>
@@ -266,7 +266,7 @@ function buildPrintContent(data) {
     return `<tr style="background:${i%2===0?'#fafaf8':'white'}">
       <td style="padding:5px 7px;font-size:10px;font-weight:600;border-bottom:1px solid #f0ebe0">${r.name}</td>
       <td style="padding:5px 7px;font-size:10px;text-align:center;font-family:'DM Mono',monospace;color:#6b7c6c;border-bottom:1px solid #f0ebe0">${r.units}</td>
-      <td style="padding:5px 7px;font-size:10px;text-align:right;font-family:'DM Mono',monospace;font-weight:600;color:#F28C00;border-bottom:1px solid #f0ebe0">${fmt(r.ing)}</td>
+      <td style="padding:5px 7px;font-size:10px;text-align:right;font-family:'DM Mono',monospace;font-weight:600;color:var(--accent-text);border-bottom:1px solid #f0ebe0">${fmt(r.ing)}</td>
       <td style="padding:5px 7px;font-size:10px;text-align:right;font-family:'DM Mono',monospace;color:#6b7c6c;border-bottom:1px solid #f0ebe0">${fmt(r.cost)}</td>
       <td style="padding:5px 7px;font-size:10px;text-align:right;font-family:'DM Mono',monospace;font-weight:700;color:${rc2};border-bottom:1px solid #f0ebe0">${fmt(r.marg)}</td>
       <td style="padding:5px 7px;font-size:10px;text-align:center;border-bottom:1px solid #f0ebe0">

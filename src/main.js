@@ -12,6 +12,7 @@ import { installAdvancedProductTable } from './ui/product-advanced.js';
 import { installProductViews } from './ui/product-views.js';
 import { installPricing } from './ui/pricing-editor.js';
 import { installLocalProfitUi } from './ui/local-profit.js';
+import { installTodaySummary } from './ui/today-summary.js';
 import { installInterfaceScale } from './ui/interface-scale.js';
 import { installCustomerImport } from './ui/customer-import.js';
 import { installDelivery } from './delivery/app.js';
@@ -107,6 +108,7 @@ window.SAHTEN.receiptPaper = { profile: receiptProfile, width: receiptPaperWidth
 window.SAHTEN.projectUi = projectUi;
 window.SAHTEN.pricing = installPricing(window);
 window.SAHTEN.localProfit = installLocalProfitUi(window);
+window.SAHTEN.todaySummary = installTodaySummary(window);
 window.SAHTEN.productViews = installProductViews(window);
 window.SAHTEN.inventory = installInventoryCatalog(window);
 installAdvancedProductTable(window);
@@ -128,7 +130,7 @@ registerModules();
 registerPromotionsPanel();
 
 const RENDERS = ['showPanel', 'recalcAll', 'applyData', 'renderDashboard', 'renderProductos', 'renderProyeccion',
-  'renderIngredientes', 'renderEnvases', 'renderMostrador', 'renderRecipeBody', 'renderCostReceta', 'renderStock', 'mkChart', 'mostSetTab', 'orderSetStatus'];
+  'renderIngredientes', 'renderEnvases', 'renderMostrador', 'renderRecipeBody', 'renderCostReceta', 'renderStock', 'mkChart', 'mostSetTab', 'orderSetStatus', '_saveOrders'];
 
 function startLegacy() {
 // Cada archivo se ejecuta como script clásico; después de cada uno se envuelven (una sola vez)
