@@ -58,7 +58,7 @@ No se inventa disponibilidad de la moto, tiempo de entrega ni repartidor asignad
 Se preparó el horario confirmado y publicado, en **America/Argentina/Buenos_Aires**:
 
 - Lunes a jueves: 18:00–22:00.
-- Viernes y sábado: 18:00–23:00.
+- Viernes y sábado: 18:00–23:00. *(Desactualizado. Confirmado por el dueño el 28/11/2026: el delivery de lunes a jueves queda igual, 18:00–22:00; el de viernes y sábado lo cambia él desde la app a 22:45 (la web publicada ese día mostraba 22:00).)*
 - Domingo: cerrado.
 
 El inicio se incluye y el cierre se excluye: a las 22:00 de un jueves ya no se reciben nuevos deliveries. Web y app muestran el cierre y próxima apertura conocida; el servidor usa su propio reloj antes de aceptar efectivo, transferencia o reservar Mercado Pago. No confía en la hora suministrada por el comprador. La pantalla abierta se actualiza al cruzar el horario; retiro conserva su flujo.
@@ -167,12 +167,14 @@ Revisión vigente: `2d0d93c3-5e24-4aeb-85f2-dc197876513f`, efectiva `2026-10-25T
 
 | Zona | Radio geográfico | Tarifa base | Mínimo neto | Beneficios | Estado |
 |---|---|---:|---:|---|---|
-| 1 | 0–2 km | $1.500 | $17.000 | Gratis desde $25.000 | Activa; sin autorización desde 28/10/2026 |
-| 2 | >2–3,5 km | $3.000 | $25.000 | Gratis desde $35.000 | Activa |
+| 1 | 0–2 km | $1.500 | $17.000 ¹ | Gratis desde $25.000 | Activa; sin autorización desde 28/10/2026 |
+| 2 | >2–3,5 km | $3.000 | $25.000 ¹ | Gratis desde $35.000 | Activa |
 | 3 | >3,5–5 km | $4.000 | $35.000 | $2.000 desde $42.000; gratis desde $50.000 | Activa |
 | 4 | >5–6,5 km | $5.500 | $45.000 | $2.750 desde $62.000; gratis desde $80.000 | Activa |
 | 5 | >6,5–8 km | $6.990 | $40.000 | $3.500 desde $80.000 (sin aplicar mientras esté pausada) | Pausada |
 | Excepcional | >8–8,5 km | $9.000 | $15.000 | Sin beneficio | Pausada |
+
+¹ Esta tabla registra la revisión `2d0d93c3` del 25/10/2026 y no se corrige. **Vigente:** el dueño confirmó el 28/11/2026 un mínimo de **$15.000 en Zona 1 y en Zona 2** (ya lo había confirmado el 30/10/2026, ver `docs/HORARIOS-Y-DELIVERY.md`). El envío gratis y el mínimo dependen de la zona.
 
 No se restauró la tabla original. El recorrido real puede imponer las condiciones de una zona superior; estas cifras no prometen cobertura por barrio. El 10 % de pago se aplica antes de calcular los umbrales de envío, solo a productos, con la regla ya aprobada de no acumular descuentos de productos y aplicar el mayor.
 
@@ -180,7 +182,7 @@ App 0.4.24 publicada y carpeta web actualizada en Cloudflare `b06a9f7d-f120-4ffa
 
 Comprobación productiva del domingo: tienda muestra **Delivery fuera de horario · Volvemos el lunes 26-10, 18:00**; el endpoint quote devuelve 200 con quote.status=closed, la misma revisión y próxima apertura `2026-10-26T21:00:00Z`. No consultó una ruta ni creó una cotización persistida, pedido o pago. Retiro conserva su formulario y al quitar todo queda bloqueado continuar. La barra de incentivo en horario abierto está cubierta por las pruebas y la demo local; falta observar una operación operativa en horario real. No se alteró el reloj ni se desactivaron horarios para la comprobación productiva.
 
-**Textos pospuestos:** FAQ y «Delivery y retiro» todavía anuncian el régimen anterior ($15.000 / gratis $45.000). Se mostró al dueño una propuesta de reemplazo y eligió **«Dejar los textos para después»**; no se modificaron esos textos en la app ni en la web. Pendiente explícito, separado de las reglas que sí están activas.
+**Textos pospuestos (25/10/2026, resuelto el 28/11/2026):** en su momento la FAQ y «Delivery y retiro» siguieron anunciando el régimen anterior ($15.000 / gratis $45.000) porque el dueño eligió «Dejar los textos para después». El 28/11/2026 decidió publicarlos **sin cifras**: el deploy de Sahten (`scripts/deploy/editorial-home.mjs`) reemplaza las respuestas de la FAQ y corrige `/delivery-y-retiro/` (conserva los barrios, explica que cobertura, mínimo y costo dependen de la dirección y frena el paquete si queda un importe). El texto libre de la app (Menú Online › Sitio web) puede seguir teniendo cifras; el deploy de Sahten las filtra.
 
 Tutorial del dueño: [guía visual](TUTORIAL-TIENDA.html) y [pasos escritos](GUIA-ACTUALIZAR-TIENDA.md). Evidencia del chat en `entregables/publicacion-0.4.24/` y `entregables/activacion-delivery-2026-10-25/`.
 
