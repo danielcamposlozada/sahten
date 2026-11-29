@@ -221,3 +221,119 @@ describe('franja: en su lugar desde el primer dibujado y estable', () => {
     a.window.close();
   }, 60000);
 });
+
+// Decisiones del dueño del 28/11/2026: franja compacta en el celular («Más» despliega); asistente y recorrido sin
+// franja detrás; el mismo nodo (con su estado y su foco) tras recalcAll y redibujados.
+const mobileCss = a => { const c = guideCss(a); const i = c.indexOf('@media(max-width:768px){\n.sg-tip{'); const end = '.sg-x{top:4px}}'; return i < 0 ? '' : c.slice(i, c.indexOf(end, i) + end.length); };
+
+describe('franja compacta en el celular', () => {
+  it('una línea (título, «Más», ×) por debajo de 769 px; en la computadora «Más» no existe y se ve completa', async () => {
+    const a = await demo(); a.window.sahtenTour.close();
+    const tip = await show(a, 'productos');
+    const head = tip.querySelector('.sg-head');
+    expect(head.querySelector('h5').textContent).toBe('Productos');
+    const more = head.querySelector('button.sg-more');
+    expect(more.textContent).toBe('Más'); expect(more.getAttribute('type')).toBe('button');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    const ids = more.getAttribute('aria-controls').split(' ');
+    expect(ids.map(id => a.d.getElementById(id) && tip.contains(a.d.getElementById(id)))).toEqual([true, true]);
+    expect(tip.querySelector('#' + ids[0]).textContent).toMatch(/precio final por canal/);   // el texto de siempre
+    expect(tip.querySelector('#' + ids[1]).textContent).toMatch(/Entendido.*No mostrar más guías/);
+    const m = mobileCss(a), css = guideCss(a), desk = css.replace(m, '');
+    expect(m).toMatch(/\.sg-tip:not\(\.sg-open\) \.sg-txt,\.sg-tip:not\(\.sg-open\) \.sg-act\{display:none\}/);
+    expect(m).toMatch(/\.sg-head\{display:flex;[^}]*min-height:44px/);
+    expect(m).toMatch(/\.sg-tip h5\{[^}]*white-space:nowrap[^}]*text-overflow:ellipsis/);
+    expect(m).toMatch(/\.sg-more\{display:inline-flex;[^}]*min-width:44px;min-height:44px/);
+    expect(desk).toMatch(/\.sg-more\{display:none\}/);                  // computadora: sin «Más»…
+    expect(desk).not.toMatch(/sg-open|\.sg-txt|\.sg-head/);              // …y nada que pliegue el texto
+    a.window.close();
+  }, 60000);
+
+  it('«Más» despliega y «Menos» pliega; el foco queda en el mismo botón', async () => {
+    const a = await demo(); a.window.sahtenTour.close();
+    const tip = await show(a, 'stock'); const more = tip.querySelector('.sg-more');
+    more.focus(); more.click();
+    expect(tip.classList.contains('sg-open')).toBe(true);
+    expect(more.getAttribute('aria-expanded')).toBe('true'); expect(more.textContent).toBe('Menos');
+    expect(a.d.activeElement).toBe(more);
+    more.click();
+    expect(tip.classList.contains('sg-open')).toBe(false);
+    expect(more.getAttribute('aria-expanded')).toBe('false'); expect(more.textContent).toBe('Más');
+    a.window.close();
+  }, 60000);
+
+  for (const [sec, redraw] of [['reportes', "repSetTab('fudo_ventas')"], ['reportes', 'recalcAll()'], ['menuonline', 'recalcAll()'], ['stock', 'recalcAll()']]) {
+    it(`${sec}: ${redraw} repone el MISMO nodo, desplegado y con el foco donde estaba`, async () => {
+      const a = await demo(); a.window.sahtenTour.close();
+      const tip = await show(a, sec); const more = tip.querySelector('.sg-more');
+      more.click(); more.focus();
+      a.ev(redraw); await wait(0);
+      expect(a.d.querySelectorAll('#sg-tip').length).toBe(1);
+      expect(a.d.getElementById('sg-tip')).toBe(tip);
+      expect(tip.parentElement.id).toBe('panel-' + sec);
+      expect(tip.classList.contains('sg-open')).toBe(true);
+      expect(a.d.activeElement).toBe(more);
+      a.window.close();
+    }, 60000);
+  }
+
+  it('si el foco ya se había ido de la franja, un redibujado no lo trae de vuelta', async () => {
+    const a = await demo(); a.window.sahtenTour.close();
+    const tip = await show(a, 'reportes'); const x = tip.querySelector('[data-sg-close]');
+    x.focus(); x.blur(); await wait(10);
+    a.ev('recalcAll()'); await wait(0);
+    expect(a.d.getElementById('sg-tip')).toBe(tip);
+    expect(tip.contains(a.d.activeElement)).toBe(false);
+    a.window.close();
+  }, 60000);
+});
+
+describe('reposición: mutaciones que antes pasaban sin detectarse', () => {
+  it('Ajustes: si la franja sale del panel, vuelve DEBAJO de la barra de subpestañas (no arriba)', async () => {
+    const a = await demo(); a.window.sahtenTour.close();
+    a.ev("_ajNavTab('tiers')"); await wait(50);
+    const panel = a.d.getElementById('panel-ajustes'), tip = a.d.getElementById('sg-tip');
+    expect([panel.children[0].className, panel.children[1]]).toEqual(['aj-injected-tabs', tip]);
+    panel.removeChild(tip); await wait(0);                                 // el observador la repone
+    expect([panel.children[0].className, panel.children[1]]).toEqual(['aj-injected-tabs', tip]);
+    a.window.close();
+  }, 60000);
+
+  it('el redibujado repone el nodo original (no un clon) y volver a mostrar la sección tampoco lo recrea', async () => {
+    const a = await demo(); a.window.sahtenTour.close();
+    const tip = await show(a, 'menuonline');
+    a.d.getElementById('panel-menuonline').innerHTML = '<div>redibujado</div>'; await wait(0);
+    expect(a.d.getElementById('sg-tip')).toBe(tip);
+    a.ev("showPanel('menuonline')"); await wait(0);                      // «ya está en su lugar»: no se toca
+    expect(a.d.getElementById('sg-tip')).toBe(tip);
+    a.window.close();
+  }, 60000);
+});
+
+describe('asistente y recorrido: la franja no queda detrás', () => {
+  it('primer arranque: con el asistente abierto no hay franja; al cerrarlo aparece la de Inicio', async () => {
+    const a = await app(); a.p.adapter.queueSaveAs('Nueva.sahten');
+    await a.p.newProject('Nueva'); await wait(50);
+    expect(a.d.getElementById('sw-ov')).toBeTruthy();
+    expect(a.d.getElementById('sg-tip')).toBeNull();
+    a.ev("showPanel('dashboard')"); await wait(50);                      // aunque se redibuje Inicio detrás
+    expect(a.d.getElementById('sg-tip')).toBeNull();
+    a.ev('swSkipAll()'); await wait(0);
+    expect(a.d.getElementById('sw-ov')).toBeNull();
+    expect(a.d.getElementById('sg-tip')?.parentElement?.id).toBe('panel-' + a.ev('currentPanel'));
+    a.window.close();
+  }, 60000);
+
+  it('«Ver el tour» desde Ajustes: sin franja durante el recorrido; al salir, la de la sección donde quedó', async () => {
+    const a = await demo(); a.window.sahtenTour.close();
+    a.ev("_ajNavTab('ayuda')"); await a.window.SAHTEN.projectUi.renderBackupPanel(); await wait(50);
+    Array.from(a.d.querySelectorAll('#aj-tab-ayuda button')).find(b => b.textContent === 'Ver el tour').click(); await wait(0);
+    expect(a.window.sahtenTour.isOpen()).toBe(true);
+    expect(a.d.getElementById('sg-tip')).toBeNull();
+    a.d.querySelector('[data-t=next]').click(); await wait(0);
+    expect(a.d.getElementById('sg-tip')).toBeNull();
+    a.d.querySelector('[data-t=skip]').click(); await wait(0);
+    expect(a.d.getElementById('sg-tip')?.parentElement?.id).toBe('panel-' + a.ev('currentPanel'));
+    a.window.close();
+  }, 60000);
+});
