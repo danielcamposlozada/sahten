@@ -29,7 +29,17 @@ Regla: nada de colores sueltos (`#hex`) en componentes nuevos; usar variables. N
 - Los valores se definen en `src/styles/sahten-workspace.css` (`:root` y `[data-theme="dark"]`). La app solo fija en línea `--accent-text-light`, `--accent-text-dark` y `--accent-text-on-primary-light` (nunca `--accent-text`), para que el modo oscuro pueda cambiarlo.
 - Por paleta: `applyPaletteColors` (`src/legacy/sahten-enhancements.js`) llama a `accentTextColors(acento, primario, primarioOscuro)` de `src/ui/contrast.js` (expuesta como `window.sahtenAccentTextColors` en `src/bridge/legacy-globals.js`). La paleta de fábrica usa los valores decididos; las demás, y los colores propios, oscurecen (claro) o aclaran (oscuro y sobre el primario) el acento en pasos de 1 % hasta 4,5:1 contra todas las superficies de la paleta, con el menor cambio. `node scripts/check-contrast.mjs` lo verifica en las 8 paletas y en 288 acentos × 8 primarios; `tests/accent-text.test.js` además falla si reaparece `color: var(--accent)` como letra o letra blanca sobre el acento en las hojas tratadas (`tests/accent-color-rules.js`).
 - Quedan con color propio, sin decidir: los canales externos (Rappi `#FF6B00`, Fudo `#C44A00`) y los colores de los tiers (por ejemplo T2 `#d68910`).
-- También queda sin decidir el ámbar de semáforo `#d68910` que `src/legacy/app.js` escribe en línea por variable: márgenes del 30 al 45 % (`marginColor`), insignia de stock «Bajo» y movimientos de merma. En claro mide cerca de 2,6:1 sobre su fondo crema; en oscuro lo aclara a `#f0a830` el parche `[style*="color:#d68910"]` de `sahten-enhancements.css`, que no hay que borrar mientras esos literales existan.
+
+## Ámbar de semáforo como letra (decisión del dueño, 29/11/2026)
+| Variable | Para qué | Valor |
+|---|---|---|
+| `--warn-text` | Letra o ícono de «atención / medio / bajo» del semáforo: margen del 30 al 45 % (`marginColor` en `src/legacy/app.js`), motivo «merma» del historial de Stock, insignia de stock «Bajo». | `--warn-text-light` `#9C5300` en claro; `--warn-text-dark` `#f0a830` en `[data-theme="dark"]` |
+
+- Se define en `src/styles/sahten-workspace.css`. **No** es `--accent-text`: no depende de la paleta (con un acento azul sigue siendo ámbar) y `applyPaletteColors` no la toca.
+- Solo para letra. El `#d68910` de fondos, bordes, barras, gráficos, informes impresos y datos (tiers, `TIER_COLORS`, paletas `pc`/`cols`, colores de categorías y motivos guardados) no cambia.
+- Si el mismo literal se usa para letra y para barra o borde (stock «Bajo»: `st`; indicador del movimiento: `statusColor` con `${statusColor}22` de fondo), el JS no se toca y la letra se corrige con una regla acotada en `sahten-enhancements.css`: `.stock-alert[style*="color:#d68910"]` → `var(--warn-text)`; `#sm-stock-indicator [style*="color:#d68910"]` → `var(--warn-text-light)`, porque esa caja (`#f9f6ee`) queda crema también en oscuro.
+- Contraste medido: `#9C5300` 4,71–5,75:1 sobre `#fef9e7`, `#fff8e1`, blanco, `#f1f4f1`, `#f9f6ee` y la píldora `#d6891022` sobre `#f9f6ee` (antes `#d68910`: 2,31–2,82); `#f0a830` ≥ 5,11:1 sobre las superficies oscuras con los tintes del modo oscuro. Prueba: `tests/accent-text.test.js`.
+- El parche `[data-theme="dark"] [style*="color:#d68910"] { color: #f0a830 !important; }` sigue: lo usan las letras que conservan el literal (tier T2, informes, el `st` de la lista heredada de Stock).
 
 ## Componentes base
 - **Botón** `.btn` (+ `.btn-primary`, `.btn-accent`). Acción principal por pantalla: una sola.
