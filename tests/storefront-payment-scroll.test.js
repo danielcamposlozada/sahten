@@ -114,3 +114,36 @@ it('sin foco dentro de la hoja se conserva el desplazamiento como antes y no se 
   expect(body(d).style.paddingBottom).toBe('');
  }finally{await new Promise(r=>setTimeout(r,300));dom.window.close();}
 },15000);
+
+it('con el foco en «¿Con cuánto vas a pagar?», tocar otra opción sin mover el foco tampoco la corre',async()=>{
+ // Safari/iOS no enfoca botones al tocarlos: el foco sigue en #f-cash, que desaparece al rearmar. El ancla tiene que ser la opción tocada.
+ const dom=setup(menu());
+ try{const d=dom.window.document;await open(d);
+  await vi.waitFor(()=>expect(d.querySelectorAll('[role=radio]')).toHaveLength(3));
+  opt(d,'efectivo').click();
+  body(d).scrollTop=1e6;expect(body(d).scrollTop).toBe(520);
+  d.getElementById('f-cash').focus();expect(d.activeElement.id).toBe('f-cash');
+  const before=topOf(d,'transferencia');opt(d,'transferencia').click(); // click() de jsdom no mueve el foco
+  expect(d.getElementById('f-cash')).toBeNull();
+  expect(Math.abs(topOf(d,'transferencia')-before)).toBeLessThanOrEqual(2);
+  expect(opt(d,'transferencia').getAttribute('aria-checked')).toBe('true');
+ }finally{await new Promise(r=>setTimeout(r,300));dom.window.close();}
+},15000);
+
+it('veinte cambios seguidos al final de la hoja: el relleno inferior no crece',async()=>{
+ const dom=setup(menu());
+ try{const d=dom.window.document;await open(d);
+  await vi.waitFor(()=>expect(d.querySelectorAll('[role=radio]')).toHaveLength(3));
+  opt(d,'efectivo').click();opt(d,'efectivo').focus();
+  body(d).scrollTop=1e6;
+  const pads=[],shifts=[];
+  for(let i=0;i<20;i++){
+   const id=['transferencia','mercadopago','efectivo','mercadopago'][i%4],before=topOf(d,id);opt(d,id).click();
+   shifts.push(Math.abs(topOf(d,id)-before));pads.push(parseFloat(body(d).style.paddingBottom)||0);
+  }
+  expect(Math.max(...shifts)).toBeLessThanOrEqual(2);
+  // El primer ciclo (4 cambios) fija el relleno necesario; los 16 siguientes no lo pueden superar ni ir sumando.
+  const first=Math.max(...pads.slice(0,4));expect(first).toBeGreaterThan(0);
+  expect(Math.max(...pads.slice(4))).toBeLessThanOrEqual(first+1);
+ }finally{await new Promise(r=>setTimeout(r,300));dom.window.close();}
+},15000);

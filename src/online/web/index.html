@@ -531,11 +531,11 @@ function closeSheet(){
   if(back)back.focus({preventScroll:true});
 }
 function setSheetContent(body,footer){
-  var s=$('sheet'),active=document.activeElement,id=active&&active.id,old=s.querySelector('.sheet-body'),scroll=old?old.scrollTop:0,ev=window.event,pick=id&&old&&old.contains(active)?active:ev&&ev.target&&ev.target.closest&&ev.target.closest('[data-payment-choice][id]'),pid=pick&&old&&old.contains(pick)?pick.id:'',anchor=pid?pick.getBoundingClientRect().top:null;
+  var s=$('sheet'),active=document.activeElement,id=active&&active.id,old=s.querySelector('.sheet-body'),scroll=old?old.scrollTop:0,ev=window.event,tap=ev&&ev.target&&ev.target.closest&&ev.target.closest('[data-payment-choice][id]'),pick=tap&&old&&old.contains(tap)?tap:id&&old&&old.contains(active)?active:null,pid=pick?pick.id:'',anchor=pid?pick.getBoundingClientRect().top:null;
   s.dataset.step=step;
   s.innerHTML='<div class="sheet-head"><h2 id="sheet-title">'+(step==='cart'?'Revisá tu pedido':step==='details'?'Entrega y pago':'Tu pedido')+'</h2><button class="sheet-close" data-close aria-label="Cerrar pedido">×</button></div><div class="sheet-body">'+body+'</div><div class="sheet-footer">'+(footer||'')+'</div>';
   var nb=s.querySelector('.sheet-body'),again=anchor!==null&&$(pid);nb.scrollTop=scroll;
-  // El elemento con foco, o la forma de pago recién tocada (Safari no enfoca botones al tocarlos), queda donde estaba en pantalla; si el contenido quedó más corto, se completa el final con relleno para no recortar el desplazamiento.
+  // La forma de pago recién tocada (aunque el foco haya quedado en otro campo: Safari no enfoca botones al tocarlos) o, si no, el elemento con foco, queda donde estaba en pantalla; si el contenido quedó más corto, se completa el final con relleno para no recortar el desplazamiento.
   if(again&&nb.contains(again)){var shift=again.getBoundingClientRect().top-anchor,room=nb.scrollHeight-nb.clientHeight-nb.scrollTop;if(shift>room+0.5)nb.style.paddingBottom=(parseFloat(getComputedStyle(nb).paddingBottom)||0)+Math.ceil(shift-room)+'px';nb.scrollTop+=shift;}
   if(s.contains(active)||active===s||$('ov').classList.contains('on')){var next=id&&$(id);(next||s).focus({preventScroll:true});}
 }
