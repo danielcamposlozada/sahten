@@ -37,7 +37,7 @@ export function installWorkspace(w = window) {
   sidebar.querySelectorAll('.nav-item').forEach(el => {
     const label = [...el.childNodes].map(n => n.textContent).join(' ').trim().replace(/\s+/g, ' ');
     el.setAttribute('aria-label', label); el.title = label;
-    [...el.children].filter(n => n.tagName === 'SPAN' && !n.classList.contains('nav-badge')).forEach(n => n.classList.add('nav-label'));
+    [...el.children].filter(n => n.tagName === 'SPAN').forEach(n => n.classList.add('nav-label'));
     [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).forEach(n => {
       const span = d.createElement('span'); span.className = 'nav-label'; n.replaceWith(span); span.append(n);
     });

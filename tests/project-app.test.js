@@ -342,17 +342,72 @@ describe('demo de la pizzería y tour guiado', () => {
     expect(a.ev('PRODUCTS.every(p => mostradorFinalPrice(p) > p.receta_cost && p.receta_cost > 0)')).toBe(true);
     a.window.close();
   }, 60000);
-  it('el demo abre el tour solo; se puede salir, repetir desde Ajustes y recorrer hasta el final', async () => {
+  it('el demo ya no abre el tour solo (acción 10); se inicia desde Ajustes, se puede salir, repetir y recorrer hasta el final', async () => {
     const a = await app({}); await a.p.openDemo(); const d = a.window.document;
     await new Promise(r => setTimeout(r, 600));
-    expect(a.window.sahtenTour.isOpen()).toBe(true); expect(d.getElementById('st-tour')).toBeTruthy();
-    d.querySelector('[data-t=next]').click(); expect(d.querySelector('[role=dialog][aria-label="Tour guiado"]').textContent).toMatch(/Paso 2/);
-    d.querySelector('[data-t=skip]').click(); expect(a.window.sahtenTour.isOpen()).toBe(false);
+    expect(a.window.sahtenTour.isOpen()).toBe(false); expect(d.getElementById('st-tour')).toBeNull();
     await a.window.SAHTEN.projectUi.renderBackupPanel();
     const btn = Array.from(d.querySelectorAll('#aj-tab-ayuda button')).find(b => /Ver el tour/.test(b.textContent)); expect(btn).toBeTruthy();
+    btn.click(); expect(a.window.sahtenTour.isOpen()).toBe(true); expect(d.getElementById('st-tour')).toBeTruthy();
+    d.querySelector('[data-t=next]').click(); expect(d.querySelector('[role=dialog][aria-label="Tour guiado"]').textContent).toMatch(/Paso 2/);
+    d.querySelector('[data-t=skip]').click(); expect(a.window.sahtenTour.isOpen()).toBe(false);
     btn.click(); expect(a.window.sahtenTour.isOpen()).toBe(true);
     for (let i = 0; i < 20 && a.window.sahtenTour.isOpen(); i++) d.querySelector('[data-t=next]').click();
     expect(a.window.sahtenTour.isOpen()).toBe(false); expect(a.window.sahtenTour.seen()).toBe(true);
+    a.window.close();
+  }, 60000);
+  it('Ajustes › Ayuda y tour: «Volver a mostrar las guías» junto a «Ver el tour» borra las vistas y «No mostrar más», avisa y la guía vuelve', async () => {
+    const a = await app({}); await a.p.openDemo(); const d = a.window.document;
+    await wait(400); a.window.sahtenTour.close();
+    a.window.localStorage.setItem('sahten-guide', JSON.stringify({ _off: 1, dashboard: 1, stock: 1 }));
+    a.ev("_ajNavTab('ayuda')"); await a.window.SAHTEN.projectUi.renderBackupPanel(); await wait(50);
+    expect(d.getElementById('sg-tip')).toBeNull();
+    const buttons = Array.from(d.querySelectorAll('#aj-tab-ayuda button'));
+    const tour = buttons.find(b => b.textContent === 'Ver el tour');
+    const reset = buttons.find(b => b.textContent === 'Volver a mostrar las guías');
+    expect(reset).toBeTruthy();
+    expect(reset.parentElement).toBe(tour.parentElement);                 // en la misma fila, al lado
+    const pos = []; a.window._posToast = m => pos.push(m);
+    a.window.alert = () => { throw new Error('No usar alert'); };
+    reset.focus(); reset.click();
+    expect(JSON.parse(a.window.localStorage.getItem('sahten-guide'))).toEqual({});
+    // El aviso del sistema de diseño (sahtenToast), anunciado a lectores de pantalla; no el de Mostrador.
+    const host = d.getElementById('sahten-toasts');
+    expect(host && host.getAttribute('role')).toBe('status');
+    expect(host.getAttribute('aria-live')).toBe('polite');
+    expect(host.textContent).toBe('Las guías vuelven a aparecer en cada sección');
+    expect(pos).toEqual([]);
+    // Decisión del dueño (28/11/2026, «Que no se corra»): la guía de Ajustes NO aparece en ese momento.
+    expect(d.getElementById('sg-tip')).toBeNull();
+    expect(d.activeElement).toBe(reset);
+    a.ev("_ajNavTab('tiers')"); await wait(50); a.ev('recalcAll()'); await wait(50);   // tampoco al cambiar de pestaña o recalcular
+    expect(d.getElementById('sg-tip')).toBeNull();
+    expect(JSON.parse(a.window.localStorage.getItem('sahten-guide'))).toEqual({});
+    for (const sec of ['stock', 'dashboard', 'ajustes']) {                // vuelven en las secciones ya vistas y al volver a Ajustes
+      a.ev(`showPanel('${sec}')`); await wait(50);
+      expect(d.getElementById('sg-tip')?.parentElement?.id, sec).toBe('panel-' + sec);
+    }
+    a.window.close();
+  }, 60000);
+  it('«Volver a mostrar las guías»: el aviso es uno más de sahtenToast, sin margen propio (lo sube .st-host en el celular)', async () => {
+    const a = await app({}); await a.p.openDemo(); const d = a.window.document;
+    await wait(400); a.window.sahtenTour.close();
+    const nav = d.getElementById('bottom-nav'); nav.style.display = 'flex';
+    nav.getBoundingClientRect = () => ({ top: a.window.innerHeight - 68, bottom: a.window.innerHeight, height: 68, left: 0, right: 390, width: 390 });
+    a.window.SAHTEN.projectUi.resetGuides();
+    const t = d.querySelector('#sahten-toasts .st-toast');
+    expect(t.textContent).toBe('Las guías vuelven a aparecer en cada sección');
+    expect(t.getAttribute('style')).toBeNull();                           // misma posición que cualquier otro aviso
+    expect(t.parentElement.getAttribute('style')).toBeNull();
+    a.window.close();
+  }, 60000);
+  it('«Volver a mostrar las guías» con una guía ya visible en Ajustes: queda la misma, sin moverse', async () => {
+    const a = await app({}); await a.p.openDemo(); const d = a.window.document;
+    await wait(400); a.window.sahtenTour.close();
+    a.ev("_ajNavTab('ayuda')"); await a.window.SAHTEN.projectUi.renderBackupPanel(); await wait(50);
+    const tip = d.getElementById('sg-tip'); expect(tip?.parentElement?.id).toBe('panel-ajustes');
+    a.window.SAHTEN.projectUi.resetGuides(); await wait(0);
+    expect(d.getElementById('sg-tip')).toBe(tip);
     a.window.close();
   }, 60000);
   it('la versión que se muestra sale de APP_VERSION (una sola fuente)', async () => {

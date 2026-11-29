@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { buildTestBundle, openApp, loadRawDemo } from './app-harness.js';
 beforeAll(() => buildTestBundle(), 120000);
 
@@ -92,22 +92,89 @@ describe('catálogo del Mostrador', () => {
     w.close();
   });
 
-  it('oculta el aviso solo durante la visita y no muestra niveles de precio como categorías', async () => {
+  it('ya no se presenta como versión de prueba y no muestra niveles de precio como categorías', async () => {
+    // Decisión del dueño (28/11/2026): Mostrador deja de mostrarse como «ALPHA» / modo de prueba.
     const {window:w} = await openApp(); loadRawDemo(w); w.showPanel('mostrador');
     const d=w.document;
     expect(d.querySelectorAll('.most-cat-tier')).toHaveLength(0);
     const categories=w._getProductCategories();
     for (const category of categories) expect(d.getElementById('most-cats').textContent).toContain(category);
     const tiersBefore=w.eval('JSON.stringify(TIERS)');
-    d.querySelector('.most-alpha-close').click();
-    expect(d.querySelector('.most-alpha-banner').hidden).toBe(true);
-    w.mostSetTab('clientes'); w.mostSetTab('pedido');
-    expect(d.querySelector('.most-alpha-banner').hidden).toBe(true);
+    const sinPrueba=()=>{
+      expect(d.querySelector('.most-alpha-banner, .most-alpha-close, .nav-badge')).toBeNull();
+      expect(d.getElementById('panel-mostrador').textContent).not.toMatch(/alpha|modo de prueba/i);
+      for (const sel of ['.sidebar','.app-drawer','#bottom-nav']) expect(d.querySelector(sel).textContent).not.toMatch(/alpha/i);
+      expect(d.getElementById('page-title').textContent).toBe('Mostrador');
+    };
+    sinPrueba();
+    expect(w.mostradorDismissBanner).toBeUndefined();
+    w.mostSetTab('clientes'); sinPrueba();
     w.showPanel('dashboard'); w.showPanel('mostrador');
     await new Promise(r=>setTimeout(r,50));
-    expect(d.querySelector('.most-alpha-banner').hidden).toBe(false);
+    sinPrueba();
+    // las cuatro pestañas siguen con su texto; la primera de la cabecera es la fila de pestañas
+    w.mostSetTab('pedido');
+    const tabs=[...d.querySelectorAll('#panel-mostrador .most-tabs .most-tab')].map(t=>t.textContent.replace(/\s+/g,' ').trim());
+    expect(tabs).toHaveLength(4);
+    expect(tabs[0]).toBe('Nuevo pedido');
+    expect(tabs[1]).toMatch(/^Pedidos \d+$/);
+    expect(tabs[2]).toMatch(/^Historial \d+$/);
+    expect(tabs[3]).toMatch(/^Clientes \d+$/);
+    expect(d.querySelector('#panel-mostrador .most-heading').firstElementChild.classList.contains('most-tabs')).toBe(true);
     expect(w.eval('JSON.stringify(TIERS)')).toBe(tiersBefore);
     w.close();
+  });
+  it('en el celular las pestañas no se recortan: miden su texto y, si no entran, la fila se desliza hasta la activa', async () => {
+    const css = readFileSync(new URL('../src/styles/sahten-mostrador.css', import.meta.url), 'utf8');
+    const mobile = css.slice(css.indexOf('@media (max-width: 768px) {\n  .cust-form'));
+    expect(mobile).toMatch(/\.most-tabs \{[^}]*overflow-x: auto/);
+    expect(mobile).toMatch(/\.most-tab \{[^}]*min-width: max-content[^}]*font-size: 14px !important/);
+    const {window:w} = await openApp(); loadRawDemo(w); w.showPanel('mostrador');
+    const d=w.document; w.mostSetTab('clientes'); await new Promise(r=>setTimeout(r,10));
+    const bar=d.querySelector('#panel-mostrador .most-tabs'), act=bar.querySelector('.most-tab.active');
+    // fila de 294 px con 329 px de pestañas y Clientes asomando 28 px por la derecha (medido a 320 px)
+    Object.defineProperty(bar,'scrollWidth',{configurable:true,value:329}); Object.defineProperty(bar,'clientWidth',{configurable:true,value:294});
+    bar.getBoundingClientRect=()=>({left:13,right:307}); act.getBoundingClientRect=()=>({left:263,right:335});
+    bar.scrollLeft=0; w._mostRevealActiveTab();
+    expect(bar.scrollLeft).toBe(56);                    // 335 − (307 − 28)
+    Object.defineProperty(bar,'scrollWidth',{configurable:true,value:294}); bar.scrollLeft=0; w._mostRevealActiveTab();
+    expect(bar.scrollLeft).toBe(0);                     // si entran todas, no se mueve
+    w.close();
+  });
+  it('en el celular Historial y Clientes no muestran contador, el de Pedidos sigue y el texto es de 14 px', async () => {
+    const css = readFileSync(new URL('../src/styles/sahten-mostrador.css', import.meta.url), 'utf8');
+    const start = css.indexOf('@media (max-width: 768px) {\n  .cust-form');
+    const mobile = css.slice(start, css.indexOf('\n}\n', start));
+    const after = css.slice(css.indexOf('\n}\n', start));
+    // la regla vive solo en el bloque ≤768 px y deja afuera la pestaña Pedidos
+    expect(mobile).toMatch(/\.most-tab:not\(\.most-tab-delivery\) \.most-tab-badge \{ display: none; \}/);
+    expect(css.slice(0, start)).not.toMatch(/most-tab-badge \{[^}]*display: none/);
+    // 14 px también por debajo de 380 px: ninguna regla angosta vuelve a achicar la letra
+    const narrow = after.slice(0, after.indexOf('MOBILE'));
+    expect(narrow).toMatch(/@media \(max-width: 380px\)/);
+    expect(narrow).not.toMatch(/font-size/);
+    // aplicada al DOM real: Historial y Clientes conservan su contador en el HTML (la computadora lo muestra)
+    const {window:w} = await openApp(); loadRawDemo(w); w.showPanel('mostrador');
+    const d=w.document; await new Promise(r=>setTimeout(r,10));
+    const rule = mobile.match(/\n\s*([^{}\n]*most-tab-badge) \{ display: none; \}/)[1].trim();
+    const hidden=[...d.querySelectorAll('#panel-mostrador '+rule)].map(b=>b.closest('.most-tab').textContent.replace(/\s+/g,' ').trim().split(' ')[0]);
+    expect(hidden).toEqual(['Historial','Clientes']);
+    expect(d.querySelector('.most-tab-delivery .most-tab-badge')).not.toBeNull();
+    w.close();
+  });
+  it('en modo oscuro la fila de pestañas del celular conserva las sombras de borde', () => {
+    const css = readFileSync(new URL('../src/styles/sahten-mostrador.css', import.meta.url), 'utf8');
+    const start = css.indexOf('@media (max-width: 768px) {\n  .cust-form');
+    const mobile = css.slice(start, css.indexOf('\n}\n', start)).replace(/\/\*[\s\S]*?\*\//g, '');
+    // la regla oscura general (fuera del bloque) define `background` con especificidad 0,2,0…
+    expect(css.slice(0, start)).toMatch(/\[data-theme="dark"\] \.most-tabs \{ background:/);
+    // …así que el fondo con sombras del celular tiene que declararse también para el selector oscuro
+    const rules=[...mobile.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m=>({sel:m[1].split(',').map(x=>x.trim()),body:m[2]}));
+    const withShadow=rules.filter(r=>/radial-gradient/.test(r.body));
+    expect(withShadow.some(r=>r.sel.includes('[data-theme="dark"] .most-tabs'))).toBe(true);
+    const darkVars=rules.find(r=>r.sel.length===1&&r.sel[0]==='[data-theme="dark"] .most-tabs');
+    expect(darkVars.body).toMatch(/--most-tabs-shadow:/);
+    expect(darkVars.body).not.toMatch(/background:/);   // si pisara el fondo, se perderían las sombras
   });
   it('un pedido de mostrador entra en Pedidos y completa su retiro sin desaparecer antes de entregarse', async () => {
     const {window:w} = await openApp(); loadRawDemo(w); w.showPanel('mostrador');
