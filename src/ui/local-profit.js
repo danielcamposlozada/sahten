@@ -81,25 +81,40 @@ export function installLocalProfitUi(w=window) {
       }catch(err){root.querySelector('[data-local-goal-error]').textContent=err.message;}
     });
   }
-  function renderProfitability({panelId='panel-productos',rootId='product-profitability'}={}) {
+  // «Ver cuáles» (aviso de costos por revisar): filtra la tabla de Productos; se deshace con «Ver todos».
+  let onlyUnverified=false;
+  function renderProfitability({panelId='panel-productos',rootId='product-profitability',notice=true}={}) {
     if(!visible()){d.getElementById(rootId)?.remove();return;}
     const panel=d.getElementById(panelId);if(!panel)return;
     let root=d.getElementById(rootId);
     if(!root){root=d.createElement('section');root.id=rootId;root.className='local-profit-card local-profit-table';panel.prepend(root);}
     const rows=profitRows().filter(x=>x.price>0);
     const warning=rows.filter(x=>!x.costVerified).length;
+    // Filtrar solo tiene sentido si hay filas verificadas que ocultar.
+    const canFilter=notice&&warning>0&&warning<rows.length;
+    if(!canFilter)onlyUnverified=false;
+    const filtered=notice&&onlyUnverified;
     const monthly=localMonthlyProductProfits(financialState());
+    const bodyId=rootId+'-rows';
     root.innerHTML='<div class="local-profit-head"><div><span class="local-eyebrow">ANÁLISIS COMERCIAL · MOSTRADOR</span><h2>Rentabilidad por producto</h2>'
       +'<p>Precios vigentes; ganancia por unidad después de costo variable, GF asignado y comisión local, antes de promociones.</p></div>'
       +'<strong class="local-products-count">'+rows.length+' productos</strong></div>'
-      +'<div class="local-profit-table-wrap"><table><thead><tr><th>Producto</th><th>Precio</th><th>Costo variable</th><th>GF/unidad</th><th>Ganancia/unidad</th><th>Margen</th><th>Ganancia este mes</th></tr></thead><tbody>'
-      +rows.map(x=>'<tr><td><strong>'+esc(x.name)+'</strong>'+(x.costVerified?'':'<small>Costos por revisar</small>')+'</td>'
+      +(notice&&warning?'<div class="local-cost-notice" data-cost-notice><p><strong>'+warning+(warning===1?' producto':' productos')+' con costos por revisar</strong>: sus márgenes son orientativos.</p>'
+        +(canFilter?'<button type="button" data-cost-filter aria-controls="'+bodyId+'">'+(filtered?'Ver todos':'Ver cuáles')+'</button>':'')+'</div>':'')
+      +'<div class="local-profit-table-wrap"><table><thead><tr><th>Producto</th><th>Precio</th><th>Costo variable</th><th>GF/unidad</th><th>Ganancia/unidad</th><th>Margen</th><th>Ganancia este mes</th></tr></thead><tbody id="'+bodyId+'">'
+      +rows.map(x=>'<tr'+(x.costVerified?(filtered?' hidden':''):' data-cost-unverified')+'><td><strong>'+esc(x.name)+'</strong>'+(x.costVerified?'':'<span class="local-cost-mark" role="img" aria-label="Costos por revisar" title="Costos por revisar"></span>')+'</td>'
         +'<td>'+money(x.price)+'</td><td>'+money(x.varCost)+'</td><td>'+money(x.gf)+'</td>'
         +'<td class="'+(x.profit<0?'local-loss':'')+'"><strong>'+money(x.profit)+'</strong></td>'
         +'<td><span class="local-margin '+(x.marginPct<35?'low':x.marginPct<45?'medium':'high')+'">'+rounded(x.marginPct)+'</span></td>'
         +'<td><strong>'+(monthly[x.id]?money(monthly[x.id].profit):'—')+'</strong>'+(monthly[x.id]?'<small>'+monthly[x.id].qty+' unidades vendidas</small>':'')+'</td></tr>').join('')
       +'</tbody></table></div>'
-      +'<p class="local-profit-disclaimer">Ordenados de menor a mayor margen. Ganancia mensual basada únicamente en pedidos locales completados con costos históricos. '+warning+' producto(s) tienen costos todavía no verificados; sus márgenes son orientativos. Las promociones y comisiones específicas pueden reducir la ganancia.</p>';
+      +'<p class="local-profit-disclaimer">Ordenados de menor a mayor margen. Ganancia mensual basada únicamente en pedidos locales completados con costos históricos. Las promociones y comisiones específicas pueden reducir la ganancia.</p>';
+    root.querySelector('[data-cost-filter]')?.addEventListener('click',()=>{
+      onlyUnverified=!onlyUnverified;
+      renderProfitability({panelId,rootId,notice});
+      root.querySelector('[data-cost-filter]')?.focus();
+      if(onlyUnverified)root.querySelector('tr[data-cost-unverified]')?.scrollIntoView?.({block:'nearest'});
+    });
   }
   function renderMerchProfitability({panelId='panel-mercaderia',rootId='merch-profitability'}={}){
     const panel=d.getElementById(panelId);if(!panel)return;
@@ -146,13 +161,14 @@ export function installLocalProfitUi(w=window) {
     } else if(activeTab==='metas'){
       renderGoal({anchorId:'rentabilidad-goals-anchor',rootId:'rentabilidad-goals-card',summary:false});
     } else if(activeTab==='productos'){
-      renderProfitability({panelId:'rentabilidad-productos',rootId:'rentabilidad-productos-table'});
+      renderProfitability({panelId:'rentabilidad-productos',rootId:'rentabilidad-productos-table',notice:false});
     } else if(activeTab==='mercaderia'){
       renderMerchProfitability({panelId:'rentabilidad-mercaderia',rootId:'rentabilidad-mercaderia-table'});
     }
   }
   afterRender('renderDashboard',renderDashboardSummary);
   afterRender('renderProductos',()=>renderProfitability());
+  onPanelShow('productos',()=>{if(onlyUnverified){onlyUnverified=false;renderProfitability();}});
   onPanelShow('mercaderia',()=>renderMerchProfitability());
   onPanelShow('rentabilidad',renderModule);
   onDataChanged(()=>{renderDashboardSummary();renderModule();});
