@@ -404,6 +404,13 @@ function applyPaletteColors(c) {
   root.style.setProperty('--on-accent-hover', SAHTEN.contrastText(accentLight));
   root.style.setProperty('--on-primary', SAHTEN.contrastText(primary));
   root.style.setProperty('--on-primary-hover', SAHTEN.contrastText(primaryLight));
+  // Texto e íconos de acento: el acento oscurecido o aclarado hasta 4,5:1 (src/ui/contrast.js). No cambia --accent.
+  if (typeof window.sahtenAccentTextColors === 'function') {
+    const accentText = window.sahtenAccentTextColors(accent, primary, primaryDark);
+    root.style.setProperty('--accent-text-light', accentText.light);
+    root.style.setProperty('--accent-text-dark', accentText.dark);
+    root.style.setProperty('--accent-text-on-primary-light', accentText.onPrimary);
+  }
   // RGB triplets for rgba() chaining in CSS rules
   const primaryRgb = hexToRgb(primary);
   if (primaryRgb) {
