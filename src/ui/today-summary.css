@@ -1,5 +1,6 @@
 /* Bloque «Hoy» de Inicio: reusa .kpi-grid / .kpi / .kpi-label / .kpi-value. */
-.dash-today { margin-bottom: var(--sp-5, 24px); }
+/* --muted de fábrica (#8e8e93) no llega a 4,5:1 en claro; mismo criterio que .online-board en sahten-mostrador.css. */
+.dash-today { margin-bottom: var(--sp-5, 24px); --muted: #626970; }
 .dash-today-title { font-size: var(--fs-lg, 18px); font-weight: 700; color: var(--ink); margin: 0 0 var(--sp-3, 12px); }
 .dash-today .kpi-grid.dash-today-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
 .dash-today .kpi-grid.dash-today-grid dd { margin: 0; }
@@ -9,4 +10,5 @@
   .dash-today { margin-bottom: var(--sp-4, 16px); }
   .dash-today .kpi-grid.dash-today-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
+[data-theme="dark"] .dash-today { --muted: #b8c6bc; }
 [data-theme="dark"] .dash-today-title { color: var(--dark-text, #e8ede9); }

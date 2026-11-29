@@ -1,6 +1,11 @@
 // Bloque «Hoy» en Inicio, con la app real (index.html + src/main.js) en jsdom.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { buildTestBundle, openApp, loadRawDemo } from './app-harness.js';
+import { BURST_MS } from '../src/ui/today-summary.js';
+import { contrastRatio } from '../src/ui/contrast.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { root } from './helpers.js';
 
 beforeAll(() => buildTestBundle(), 120000);
 
@@ -8,6 +13,7 @@ const nowIso = (minutesAgo = 0) => new Date(Date.now() - minutesAgo * 60000).toI
 // Carga pedidos en la lista de este equipo sin guardarlos (así Inicio los lee al dibujarse, no por _saveOrders).
 const seed = (w, orders) => { w.sahtenOrders().push(...orders); };
 const cells = d => [...d.querySelectorAll('#dash-today-kpis > .kpi')].map(k => [k.querySelector('dt').textContent, k.querySelector('dd').textContent]);
+const tick = () => new Promise(r => setTimeout(r, BURST_MS + 80));
 const value = (d, key) => d.querySelector('#dash-today-kpis [data-today="' + key + '"] dd').textContent;
 
 describe('bloque «Hoy» en Inicio', () => {
@@ -66,10 +72,12 @@ describe('bloque «Hoy» en Inicio', () => {
     // cambio de estado (el mismo camino que el tablero de Pedidos)
     w.orderSetStatus('a', 'en_preparacion'); expect(value(d, 'pending')).toBe('1');
     w.orderSetStatus('a', 'listo'); w.orderSetStatus('a', 'retirado');
+    await tick();   // en una ráfaga de guardados se dibuja al principio y una vez más al final
     expect(value(d, 'pending')).toBe('0');
     // alta de un pedido (como llega un pedido de la web: se agrega y se guarda)
     w.sahtenOrders().unshift({ id: 'b', num: 2, createdAt: nowIso(0), total: 4000, status: 'pendiente', origin: 'menu-online', items: [] });
     w._saveOrders();
+    await tick();
     expect(value(d, 'orders')).toBe('2');
     expect(value(d, 'pending')).toBe('1');
     expect(value(d, 'sales')).toBe(w.fmt(12000));
@@ -77,4 +85,37 @@ describe('bloque «Hoy» en Inicio', () => {
     expect(d.getElementById('dash-today-empty').hidden).toBe(true);
     w.close();
   }, 60000);
+
+  it('una ráfaga de guardados no redibuja cada vez, y fuera de Inicio no redibuja nunca', async () => {
+    const { window: w } = await openApp(); const d = w.document; loadRawDemo(w);
+    w.showPanel('dashboard');
+    await tick();
+    const grid = d.getElementById('dash-today-kpis');
+    let draws = 0;
+    new w.MutationObserver(list => { draws += list.filter(m => m.type === 'childList' && m.target === grid).length; }).observe(grid, { childList: true });
+    const flush = () => new Promise(r => setTimeout(r, 0));
+    for (let i = 0; i < 50; i++) { w.sahtenOrders().unshift({ id: 'r' + i, num: 100 + i, createdAt: nowIso(0), total: 1000, status: 'pendiente', origin: 'menu-online', items: [] }); w._saveOrders(); }
+    await tick(); await flush();
+    expect(value(d, 'orders')).toBe('50');           // el último estado igual queda en pantalla
+    expect(draws).toBeGreaterThanOrEqual(1);         // control: el contador ve los redibujados
+    expect(draws).toBeLessThanOrEqual(2);            // principio y final de la ráfaga, no 50
+    // Fuera de Inicio: no se dibuja; al volver, sí.
+    w.showPanel('mostrador'); await tick(); await flush(); draws = 0;
+    w.sahtenOrders().unshift({ id: 'z', num: 999, createdAt: nowIso(0), total: 1000, status: 'pendiente', origin: 'mostrador', items: [] }); w._saveOrders();
+    await tick(); await flush();
+    expect(draws).toBe(0);
+    w.showPanel('dashboard');
+    expect(value(d, 'orders')).toBe('51');
+    w.close();
+  }, 60000);
+
+  it('las etiquetas y la línea «sin pedidos» usan un gris que se lee (4,5:1) en claro y en oscuro', () => {
+    const css = fs.readFileSync(path.join(root, 'src/ui/today-summary.css'), 'utf8');
+    const light = css.match(/\.dash-today \{[^}]*--muted:\s*(#[0-9a-f]{6})/i)?.[1];
+    const dark = css.match(/\[data-theme="dark"\] \.dash-today \{[^}]*--muted:\s*(#[0-9a-f]{6})/i)?.[1];
+    expect(light).toBeTruthy(); expect(dark).toBeTruthy();
+    for (const bg of ['#ffffff', '#f2f2f7']) expect(contrastRatio(light, bg)).toBeGreaterThanOrEqual(4.5);
+    for (const bg of ['#1c1c1e', '#2c2c2e']) expect(contrastRatio(dark, bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#8e8e93', '#ffffff')).toBeLessThan(4.5);   // control: el gris de fábrica no llega
+  });
 });
