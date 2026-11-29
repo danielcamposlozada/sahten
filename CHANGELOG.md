@@ -1,5 +1,10 @@
 # Changelog
 
+## Sin publicar
+
+- App, nube: al sincronizar dos equipos que cargaron ventas por separado ya no se pierde el costo guardado de cada pedido, que es el que usa la ganancia del mes. Antes los pedidos se juntaban, pero los costos quedaban los de un solo lado: los pedidos del otro equipo pasaban a «sin costo auditado» y la ganancia daba de menos en todos los equipos. Por ejemplo, con 5 ventas de Mostrador sin subir en la computadora del local y 3 pedidos online en la nube, la ganancia quedaba en $28.770,00 o en $35.301,75 (según quién sincronizara primero y qué se eligiera), en lugar de $64.071,75. Ahora se conservan los costos de los dos lados, también con «Quedarme con la mía» y con «Usar la de la nube». Si los dos equipos tienen un costo para el mismo pedido, queda el registrado al vender antes que el recreado con el precio publicado y, entre dos iguales, el más antiguo. Ningún costo se borra.
+- App, nube: «Abrir proyecto de la nube» sobre el mismo proyecto que ya está abierto en el equipo conserva los pedidos, los clientes y los costos que solo tiene ese equipo, igual que al sincronizar (antes los reemplazaba sin avisar por los de la nube). Si el proyecto abierto es otro negocio, se abre la copia de la nube como antes.
+
 ## 0.4.56
 
 - App, en el celular: los avisos breves («Guardado», errores, «Las guías vuelven a aparecer en cada sección», etc.) aparecen por encima de la barra inferior, a 20 px, y ya no la tapan (antes tapaban 48 px de alto de la barra). Si llegan varios seguidos, se apilan hacia arriba sin taparla. En Mostrador aparecen por encima de «Ver pedido», así que tampoco tapan ese botón ni «Cobrar» con el pedido abierto. En la computadora siguen donde estaban.
