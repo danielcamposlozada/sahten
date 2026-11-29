@@ -169,7 +169,7 @@ input,select,textarea{font-size:16px;min-height:44px}
 <div id="s-rest"></div>
 <footer id="foot"></footer>
 <div class="bar" id="bar"><button onclick="openCart()"><span id="bar-n">0 productos</span><span id="bar-t">$0</span></button></div>
-<div class="ov" id="ov" onclick="if(event.target===this)closeSheet()"><section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"></section></div>
+<div class="ov" id="ov"><section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"></section></div>
 
 <script id="menu-fallback" type="application/json">/*__MENU_JSON__*/null</script>
 <script id="brand-inline" type="application/json">/*__BRAND__*/null</script>
@@ -969,6 +969,8 @@ window.addEventListener('hashchange',route);
 
 function visualArea(){var v=window.visualViewport;document.documentElement.style.setProperty('--visual-height',(v?v.height:window.innerHeight)+'px');document.documentElement.style.setProperty('--visual-top',(v?v.offsetTop:0)+'px');}
 window.addEventListener('resize',visualArea);if(window.visualViewport){window.visualViewport.addEventListener('resize',visualArea);window.visualViewport.addEventListener('scroll',visualArea);}visualArea();
+// Tocar el fondo, fuera de la hoja, cierra igual que la × (closeSheet): solo si el toque empezó y terminó en el fondo, para que arrastrar desde un campo no cierre.
+var ovPressed=false;$('ov').addEventListener('pointerdown',function(e){ovPressed=e.target===this;});$('ov').addEventListener('click',function(e){var pressed=ovPressed;ovPressed=false;if(e.target===this&&pressed)closeSheet();});
 document.addEventListener('keydown',function(e){
   if(!$('ov').classList.contains('on')){
     if(e.key==='Escape')document.querySelectorAll('.snav-menu[open]').forEach(function(el){el.removeAttribute('open');el.querySelector('summary').focus()});
