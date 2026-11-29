@@ -301,8 +301,19 @@ function benefitNotice(){
   var policy=paymentBenefitPolicy(MENU.payments&&MENU.payments.benefit),methods=payMethods().filter(function(k){return k==='efectivo'||k==='transferencia'});
   if(!policy.enabled||!policy.channels.online||!policy.percent||!methods.length)return '';
   var names=methods.map(function(k){return k==='efectivo'?'efectivo':'transferencia'}).join(' o ');
-  return '<div class="catalog-benefit" data-benefit-percent="'+policy.percent+'"><strong>'+policy.percent+' % de descuento en productos</strong>Con '+names+'. El envío se calcula aparte. No acumulable con otros descuentos.</div>';
+  // En celular las condiciones se pliegan detrás de «Condiciones»; en escritorio se ven siempre. El texto es el mismo.
+  return '<div class="catalog-benefit" data-benefit-percent="'+policy.percent+'"><strong>'+policy.percent+' % de descuento en productos</strong><button type="button" class="catalog-benefit-more" data-benefit-terms aria-label="Condiciones del descuento" aria-expanded="false" aria-controls="catalog-benefit-terms">Condiciones</button><span class="catalog-benefit-terms" id="catalog-benefit-terms">Con '+names+'. El envío se calcula aparte. No acumulable con otros descuentos.</span></div>';
 }
+var benefitTermsOpen=false;
+function applyBenefitTermsState(host){
+ var box=host&&host.querySelector('.catalog-benefit[data-benefit-percent]'),btn=box&&box.querySelector('[data-benefit-terms]');
+ if(!btn)return;
+ box.classList.toggle('is-open',benefitTermsOpen);btn.setAttribute('aria-expanded',String(benefitTermsOpen));
+}
+document.addEventListener('click',function(e){
+ var btn=e.target.closest&&e.target.closest('[data-benefit-terms]');if(!btn)return;
+ benefitTermsOpen=!benefitTermsOpen;applyBenefitTermsState($('catalog-benefit'));
+});
 function renderPublicBenefits(){
  var host=$('catalog-benefit');if(!host)return;
  if(MENU.config.enabled===false){host.innerHTML='';publicBenefitsFingerprint='';return;}
@@ -321,6 +332,7 @@ function renderPublicBenefits(){
  host.innerHTML=html;publicBenefitsFingerprint=html;
  if(allOpen&&host.querySelector('.catalog-offers-toggle'))host.querySelector('.catalog-offers-toggle').open=true;
  host.querySelectorAll('[data-public-promotion]').forEach(function(el){if(opened.includes(el.dataset.publicPromotion)&&el.querySelector('details'))el.querySelector('details').open=true;});
+ applyBenefitTermsState(host);
 }
 function refreshPublicPrograms(){
  var s=sb();if(!s||publicProgramsBusy||Date.now()-publicProgramsAt<10000)return;
@@ -347,10 +359,27 @@ function render(){
   $('msg').innerHTML=MENU.delivery?.enabled===false?'<div class="note" role="status"><strong>Delivery pausado por el local</strong><br>Podés pedir para retirar en el local.</div>':'';
   var cats=catList();
   $('cats').innerHTML=['all'].concat(cats).map(function(k){return '<button class="cat '+(k===activeCat?'on':'')+'" data-cat="'+esc(k)+'" aria-pressed="'+(k===activeCat)+'">'+(k==='all'?'Todo':esc(k))+'</button>'}).join('');
+  revealActiveCat();
   site();
   renderCatalog();renderOrderSummary();
   bar();
 }
+// En celular las categorías van en una fila deslizable: la elegida queda a la vista al cargar y al cambiar,
+// sin mover la página. Solo actúa cuando cambia la categoría, para no pisar el desplazamiento manual.
+var revealedCat=null;
+function revealActiveCat(){
+ var nav=$('cats'),on=nav&&nav.querySelector('.cat.on');
+ if(revealedCat===activeCat||!on||!nav.clientWidth)return;revealedCat=activeCat;
+ keepCatVisible(on,true);
+}
+// El borde derecho de la fila se desvanece: una categoría enfocada con el teclado o elegida no queda debajo.
+function keepCatVisible(btn,center){
+ var nav=btn.parentNode;if(!nav||nav.scrollWidth<=nav.clientWidth)return;
+ var a=btn.getBoundingClientRect(),z=nav.getBoundingClientRect(),edge=32;
+ if(a.left>=z.left+4&&a.right<=z.right-edge)return;
+ nav.scrollLeft+=Math.round(center?a.left-z.left-(z.width-a.width)/2:a.right>z.right-edge?a.right-z.right+edge:a.left-z.left-edge);
+}
+document.addEventListener('focusin',function(e){var b=e.target.closest&&e.target.closest('#cats .cat');if(b)keepCatVisible(b,false);});
 function catList(){var c=MENU.config||{};return c.categories&&c.categories.length?c.categories:Array.from(new Set(MENU.products.map(function(p){return p.category}).filter(Boolean)));}
 function separateStore(){return !!(MENU.site&&MENU.site.enabled&&MENU.site.orderPage&&!ORDER_PAGE&&!PREVIEW);}
 function orderHref(category){return PREVIEW?'#pedido'+(category?'/'+encodeURIComponent(category):''):storefrontHref(MENU,document.baseURI,location.search,category);}
