@@ -182,6 +182,7 @@ Encontrados en la auditoría del 12/11/2026. Ver la entrada de `AI_HANDOFF.md` d
 13. La app de escritorio no está firmada ni notarizada para Apple/Windows salvo que se configuren los secretos; el usuario ve avisos de Gatekeeper/SmartScreen (`docs/INSTALACION.md`).
 14. Solicitud manual de reindexación en Search Console falló por reCAPTCHA el 5/11/2026 (Doc); no se reintentó.
 15. Complementos: Falafel pendiente por decisión del dueño; Delivery, Mostrador y Mercado Pago en el recorrido de complementos requieren contratos propios (`docs/sahten/INTEGRACION-COMPLEMENTOS.md`).
+16. **Sincronización entre equipos y costos por pedido** (29/11/2026, rama `fix/sync-costos-por-pedido`, **sin publicar**): hasta 0.4.56 `preserveLocalSales` juntaba pedidos y clientes, pero `costs.saleCosts` quedaba de un solo lado. Por eso la ganancia del mes perdía los costos de los pedidos del otro equipo. La rama los une por id de pedido (`mergeSaleCosts`, regla en `docs/SUPABASE.md` §5) en pull, push, conciliación automática, «mía», «de la nube» y «Abrir proyecto de la nube» sobre el mismo proyecto. **Siguen tomándose de un solo lado** cuando hay conflicto: `costs.pricingQuotes` (sin ellas no se puede recrear el costo de un pedido que no lo tenga), `stock.items` y `stock.movements`, gastos, `gfMonths`, metas (`project.localProfitGoals`), promociones y proyecciones. Las ventas de encargado y cajero llegan sin costo registrado al vender (su rol no captura costos).
 
 ## 11. Estado verificado de las funcionalidades (auditoría 12/11/2026, commit `7048311`, v0.4.55)
 

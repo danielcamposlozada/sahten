@@ -115,6 +115,21 @@ El identificador interno de Vendedor / Caja sigue siendo `cajero`, para conserva
 - **Local primero**: el `.sahten` siempre se guarda en tu equipo. Cada guardado programa una sincronización 5 s después.
 - Si no hay internet queda **pendiente** y se reintenta solo (30 s, 1 min, 2 min, 5 min) y apenas vuelve la conexión.
 - Si cambió **solo un lado**, se sube o se baja solo. Si cambiaron **los dos**, la app **avisa** y elegís: *quedarme con la mía* o *usar la de la nube*.
+- **Lo que nunca se pierde, elijas lo que elijas:** pedidos, clientes y el **costo guardado de cada pedido** (`costs.saleCosts`, el que usa la ganancia del mes). Se juntan los de los dos lados en toda sincronización (subir, bajar, la conciliación automática y las dos opciones del aviso) y en «Abrir proyecto de la nube» cuando el proyecto abierto es el mismo. El resto del proyecto (catálogo, precios, gastos, stock, metas, promociones) es el del lado elegido. Ver más abajo.
+
+### Costos por pedido al reunir equipos desfasados (desde la versión siguiente a 0.4.56)
+
+Regla de fusión (`mergeSaleCosts` en `src/online/order-preservation.js`), por id de pedido:
+
+1. Unión: queda toda entrada que exista en cualquiera de los dos lados. Las de pedidos que ya no existen también se conservan (hoy ningún punto del código las depura).
+2. Si los dos lados tienen entrada para el mismo pedido, gana la **válida** (ítems completos y numéricos, la misma condición que usa la ganancia local) sobre la inválida o incompleta.
+3. Entre dos válidas: `at-sale` (capturada al vender) > `published-quote` (recreada con un precio publicado, o pedido online) > cualquier otra (`from-quote`, importadas).
+4. A igualdad, la de `capturedAt` **más antiguo**: el costo histórico no se reescribe, igual que `captureSaleCosts`, que nunca pisa una entrada existente.
+5. Si aún empatan, una regla fija sobre el contenido. Da el mismo resultado sin importar qué equipo sincronice primero (simétrica) y repetirla no cambia nada (idempotente).
+
+Encargado y cajero no reciben ni suben costos: su equipo los mantiene vacíos (`applyPublicToFile`) y solo escriben pedidos y clientes en `project_ops`, así que no pueden borrar costos de la nube ni de otro equipo. Sus ventas llegan al dueño **sin** costo registrado al vender: al guardar, la app del dueño intenta recrearlo con el precio publicado (`published-quote`) y, si no puede, el pedido queda «sin costo auditado».
+
+**Qué hacer cuando un equipo estuvo semanas sin sincronizar:** instalar en ese equipo la versión con este arreglo **antes** de que vuelva a conectarse. Dejarlo sincronizar. Si aparece el aviso de conflicto, cualquiera de las dos opciones conserva pedidos, clientes y costos; la diferencia es de quién se toma el resto (catálogo, precios, gastos, stock). Después, comprobar en Inicio, en los dos equipos, que la ganancia del mes es la misma y que no hay pedidos «sin costo auditado» que antes no estaban.
 - Las fotos viajan como archivos de Storage; el proyecto guarda sus direcciones. Al abrirlo en otro equipo se descargan dentro del `.sahten`, que conserva la copia local. Ver la configuración de fotos más abajo.
 
 ## 6. Que Supabase no se pause (plan gratis)

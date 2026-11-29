@@ -8,6 +8,7 @@ import { createAvailabilityPublisher } from './availability.js';
 import { createPhotoPublisher } from './photoPublisher.js';
 import { createController } from './controller.js';
 import { createSync } from './sync.js';
+import { preserveLocalSales } from './order-preservation.js';
 import { SupabaseError } from './supabase.js';
 import { toPublicProject, applyPublicToFile, canSeePanel, receivesFullProject, writeScope, INVITABLE } from './roles.js';
 import { applyRole, installRoleGuard } from './roleView.js';
@@ -229,6 +230,8 @@ export function createOnline({ w = window, project, events }) {
       if (receivesFullProject(roleName)) { const r = await cl.rpc('get_project_data', { pid: id }); file = clone(r.data); }
       else { const r = await cl.rpc('get_project_public', { pid: id }); file = applyPublicToFile(emptyFile(r.name || 'Proyecto'), r.public); file.project.name = r.name || file.project.name; file.project.id = (r.public.project && r.public.project.id) || undefined; }
       file = await controller.restoreFile(file, {}, task.update); file.online = { ...file.online, supabase: { ...conn(), projectId: id } };
+      // Mismo proyecto abierto en este equipo: no se reemplazan sus pedidos, clientes ni costos (igual que al descargar).
+      if (session.isOpen && session.id && session.id === file.project?.id) file = preserveLocalSales(project.collect(), file, { saleCosts: receivesFullProject(roleName) });
       task.update({ detail: 'Abriendo y guardando el proyecto…' });
       remoteViewing = true;
       try { await session.openText(serialize(file), null, (file.project.name || 'Proyecto') + '.sahten'); } finally { remoteViewing = false; }
