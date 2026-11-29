@@ -1,6 +1,56 @@
-// _posToast como un aviso más de la pila de sahtenToast.
-import { beforeAll, describe, expect, it } from 'vitest';
+// Pila de avisos acotada en pantallas angostas (sahtenToast) y _posToast como un aviso más de esa pila.
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { sahtenToast } from '../src/ui/dialog.js';
 import { buildTestBundle, openApp, loadRawDemo } from './app-harness.js';
+
+const win = narrow => {
+  const { window: w } = new JSDOM('<!doctype html><body></body>');
+  w.matchMedia = q => ({ matches: q === '(max-width: 900px)' ? narrow : false, media: q, addListener() {}, removeListener() {} });
+  return w;
+};
+const live = w => [...w.document.querySelectorAll('#sahten-toasts .st-toast')].filter(t => !t.classList.contains('out')).map(t => t.textContent);
+
+describe('sahtenToast: pila acotada', () => {
+  afterEach(() => vi.useRealTimers());
+  it('hasta 900 px se ven como mucho los 2 avisos más nuevos; el anterior se retira con el desvanecido', () => {
+    vi.useFakeTimers(); const w = win(true);
+    const r = ['uno', 'dos', 'tres'].map(m => sahtenToast(m, { w }));
+    expect(r.every(t => t && t.classList.contains('st-toast'))).toBe(true);  // mismo retorno: el elemento del aviso
+    expect(live(w)).toEqual(['dos', 'tres']);
+    expect(r[0].classList.contains('out')).toBe(true);
+    vi.advanceTimersByTime(250);
+    expect(w.document.querySelectorAll('#sahten-toasts .st-toast')).toHaveLength(2);
+    sahtenToast('cuatro', { w });
+    expect(live(w)).toEqual(['tres', 'cuatro']);
+  });
+  it('la duración de cada aviso no cambia (4,2 s por defecto, o la pedida)', () => {
+    vi.useFakeTimers(); const w = win(true);
+    const a = sahtenToast('a', { w }); const b = sahtenToast('b', { w, ms: 1000 });
+    vi.advanceTimersByTime(999); expect(b.classList.contains('out')).toBe(false);
+    vi.advanceTimersByTime(1); expect(b.classList.contains('out')).toBe(true);
+    vi.advanceTimersByTime(4199 - 1000); expect(a.classList.contains('out')).toBe(false);
+    vi.advanceTimersByTime(1); expect(a.classList.contains('out')).toBe(true);
+  });
+  it('en la computadora (más de 900 px) la pila no se acota, como antes', () => {
+    const w = win(false);
+    ['uno', 'dos', 'tres'].forEach(m => sahtenToast(m, { w }));
+    expect(live(w)).toEqual(['uno', 'dos', 'tres']);
+  });
+  it('con el pedido de Mostrador en panel (data-order-layout="overlay") también se acota, aunque la ventana pase de 900 px', () => {
+    const w = win(false); w.document.documentElement.dataset.orderLayout = 'overlay';
+    ['uno', 'dos', 'tres'].forEach(m => sahtenToast(m, { w }));
+    expect(live(w)).toEqual(['dos', 'tres']);
+    w.document.documentElement.dataset.orderLayout = 'columns';
+    ['cuatro', 'cinco'].forEach(m => sahtenToast(m, { w }));
+    expect(live(w)).toEqual(['dos', 'tres', 'cuatro', 'cinco']);
+  });
+  it('sin matchMedia (entornos viejos) no se acota ni falla', () => {
+    const { window: w } = new JSDOM('<!doctype html><body></body>'); delete w.matchMedia;
+    ['uno', 'dos', 'tres'].forEach(m => sahtenToast(m, { w }));
+    expect(live(w)).toEqual(['uno', 'dos', 'tres']);
+  });
+});
 
 describe('_posToast (Mostrador) usa la pila de sahtenToast', () => {
   beforeAll(() => buildTestBundle(), 120000);
