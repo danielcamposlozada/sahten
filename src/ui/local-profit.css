@@ -22,3 +22,9 @@
 .local-dashboard-summary{margin:14px 0 18px}.local-module-open{padding:8px 12px;background:var(--bg);color:var(--ink);border:1px solid var(--border);border-radius:9px;cursor:pointer;font-weight:700;font-size:12px}
 #panel-rentabilidad [data-local-pane][hidden]{display:none!important}
 body.role-no-costs [data-panel="rentabilidad"]{display:none!important}
+
+/* Aviso único de costos por revisar (Productos) y marca por fila. Texto en --ink; el acento va en borde y punto (--warn). */
+.local-cost-notice{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-top:14px;padding:8px 8px 8px 12px;border:1px solid var(--border);border-left:4px solid var(--warn,#b86e00);border-radius:10px;background:var(--sand);color:var(--ink)}
+.local-cost-notice p{margin:0;font-size:13px;line-height:1.45;color:var(--ink);flex:1 1 220px;min-width:0}
+.local-cost-notice button{min-height:var(--touch,44px);padding:0 14px;border:1.5px solid var(--warn,#b86e00);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.local-cost-mark{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:var(--warn,#b86e00);vertical-align:middle}
