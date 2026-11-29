@@ -86,8 +86,8 @@ function render(){
   ov.innerHTML=`<div class="sw-box"><div class="sw-head"><div class="sw-prog"><div style="width:${((si+1)/STEPS.length*100).toFixed(0)}%"></div></div>
     <div class="sw-step">Paso ${si+1} de ${STEPS.length}</div><div class="sw-title">${title}</div><div class="sw-sub">${sub}</div></div>
     <div class="sw-body">${body}</div>
-    <div class="sw-foot">${si>0?'<button class="sw-btn" onclick="swGo(si-1)">Atrás</button>':''}
-      ${k!=='resumen'?'<button class="sw-link" onclick="swGo(si+1)">Omitir</button>':''}
+    <div class="sw-foot">${si>0?`<button class="sw-btn" onclick="swGo(${si-1})">Atrás</button>`:''}
+      ${k!=='resumen'?`<button class="sw-link" onclick="swGo(${si+1})">Omitir</button>`:''}
       <span style="flex:1"></span><button class="sw-btn pri" onclick="${k==='resumen'?'swFinish()':'swNext()'}">${k==='resumen'?'Crear proyecto':'Siguiente'}</button></div></div>`;
   const f=ov.querySelector('.sw-body input'); if(f&&f.type!=='checkbox'&&f.type!=='file') setTimeout(()=>f.focus(),50);
 }
