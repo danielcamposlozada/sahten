@@ -263,6 +263,11 @@
     <div class="content" id="main-content" role="main" tabindex="-1">
       <!-- DASHBOARD -->
       <div id="panel-dashboard" class="panel active">
+        <section id="dash-today" class="dash-today" aria-labelledby="dash-today-title">
+          <h2 id="dash-today-title" class="dash-today-title">Hoy</h2>
+          <dl class="kpi-grid dash-today-grid" id="dash-today-kpis"></dl>
+          <p class="dash-today-empty" id="dash-today-empty" hidden>Todavía no hay pedidos hoy.</p>
+        </section>
         <div class="kpi-grid" id="dash-kpis"></div>
         <!-- PROYECCIÓN ACTIVA en dashboard -->
         <div id="dash-proj-banner" style="display:none;margin-bottom:18px"></div>

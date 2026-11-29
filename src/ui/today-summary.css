@@ -1,0 +1,12 @@
+/* Bloque «Hoy» de Inicio: reusa .kpi-grid / .kpi / .kpi-label / .kpi-value. */
+.dash-today { margin-bottom: var(--sp-5, 24px); }
+.dash-today-title { font-size: var(--fs-lg, 18px); font-weight: 700; color: var(--ink); margin: 0 0 var(--sp-3, 12px); }
+.dash-today .kpi-grid.dash-today-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.dash-today .kpi-grid.dash-today-grid dd { margin: 0; }
+.dash-today .kpi-value { overflow-wrap: anywhere; }
+.dash-today-empty { margin: var(--sp-2, 8px) 0 0; font-size: var(--fs-sm, 13px); color: var(--muted); }
+@media (max-width: 768px) {
+  .dash-today { margin-bottom: var(--sp-4, 16px); }
+  .dash-today .kpi-grid.dash-today-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+[data-theme="dark"] .dash-today-title { color: var(--dark-text, #e8ede9); }
