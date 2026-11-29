@@ -239,19 +239,22 @@ export function mountProjectUi() {
   d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'hidden' && session.info().status === 'dirty' && session.info().canAutosave) session.saveNow().catch(() => {}); });
 }
 
-/** «Volver a mostrar las guías» (decisión del dueño, 28/11/2026): borra las secciones vistas y «No mostrar más guías»
- *  (`sahtenGuideReset`, en sahten-setup.js) y lo confirma con el aviso breve de siempre. */
+/** «Volver a mostrar las guías» (decisiones del dueño, 28/11/2026): borra las secciones vistas y «No mostrar más guías»
+ *  (`sahtenGuideReset`, en sahten-setup.js) y lo confirma con el aviso del sistema de diseño (`sahtenToast`, que se anuncia
+ *  a los lectores de pantalla). La guía de la sección actual no aparece en ese momento: el botón no se mueve y conserva el
+ *  foco; aparece la próxima vez que se entra a esa sección. */
 function resetGuides() {
   if (typeof w.sahtenGuideReset !== 'function') return;
-  // La guía de Ajustes aparece arriba del panel: se compensa el desplazamiento para que el botón no se corra bajo el dedo.
-  const btn = d.querySelector('[data-guide-reset]'); const y0 = btn ? btn.getBoundingClientRect().top : 0;
   w.sahtenGuideReset();
-  if (btn && btn.isConnected) {
-    const dy = btn.getBoundingClientRect().top - y0;
-    if (dy) { let sc = btn.parentElement; while (sc && sc !== d.body && !(/(auto|scroll)/.test(w.getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
-      (sc && sc !== d.body ? sc : (d.scrollingElement || d.documentElement)).scrollTop += dy; }
-  }
-  if (typeof w._posToast === 'function') w._posToast('Las guías vuelven a aparecer en cada sección');
+  const msg = 'Las guías vuelven a aparecer en cada sección';
+  if (typeof w.sahtenToast === 'function') {
+    const t = w.sahtenToast(msg);
+    // En el celular el aviso va por encima de la barra inferior (no la tapa): se levanta lo que ocupa la barra.
+    const nav = d.getElementById('bottom-nav');
+    const top = nav && w.getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().top : 0;
+    const lift = top > 0 ? Math.ceil(w.innerHeight - top) : 0;
+    if (t && lift > 0) t.style.marginBottom = lift + 'px';
+  } else if (typeof w._posToast === 'function') w._posToast(msg);
 }
 
 export const projectUi = {

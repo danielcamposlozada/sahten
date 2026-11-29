@@ -42,13 +42,15 @@ const css = `
 .sg-act .sw-btn,.sg-act .sw-link{min-height:44px}
 .sg-x{position:absolute;top:2px;right:2px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--r-md,10px);background:transparent;color:var(--muted);font:inherit;font-size:22px;line-height:1;cursor:pointer}
 .sg-x:hover{background:var(--sand);color:var(--ink)}
-/* Celular: compacta (decisión del dueño, 28/11/2026). Una línea con el título, «Más» y la ×; «Más» despliega el texto
-   y los botones. En la computadora (≥769 px) «Más» no existe y se ve completa, como siempre. */
-.sg-more{display:none}
+/* Celular: compacta (decisión del dueño, 28/11/2026). Una línea con «Guía: <sección>», «Ver» y la ×; «Ver» despliega
+   el texto y los botones («Menos» los pliega). No dice «Más» para no confundirse con el «Más» de la barra inferior.
+   En la computadora (≥769 px) ni el prefijo ni «Ver» existen y se ve completa, como siempre. */
+.sg-more,.sg-pre{display:none}
 @media(max-width:768px){
 .sg-tip{padding:4px 48px 4px 14px}
 .sg-head{display:flex;align-items:center;gap:6px;min-height:44px}
 .sg-tip h5{flex:1;min-width:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg-pre{display:inline}
 .sg-more{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:44px;min-height:44px;padding:0 8px;border:0;border-radius:var(--r-md,10px);background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media(hover:hover){.sg-more:hover{background:var(--sand)}}
 .sg-tip:not(.sg-open) .sg-txt,.sg-tip:not(.sg-open) .sg-act{display:none}
@@ -243,8 +245,11 @@ const NO_STRIP={mostrador:1};
 // mismo instante (antes del dibujado): sigue visible hasta que se cierre. Se desconecta al cerrarla o al cambiar de sección.
 let tipObs=null;
 // La franja vigente: se guarda la referencia porque, cuando el panel se reescribe, el nodo queda fuera del documento
-// (getElementById no lo encuentra) y hay que reponer ESE nodo, con su estado «Más» y el foco que tenía.
+// (getElementById no lo encuentra) y hay que reponer ESE nodo, con su estado desplegado y el foco que tenía.
 let tipEl=null, tipFocus=null;
+// «Volver a mostrar las guías» (decisión del dueño, 28/11/2026, «Que no se corra»): en la sección donde se tocó el botón
+// la guía no aparece en ese momento (el botón no se mueve); aparece la próxima vez que se entra, como en las demás.
+let holdPanel=null;
 const overlayOpen=()=>!!(document.getElementById('sw-ov')||document.getElementById('st-tour'));   // asistente o recorrido
 // Arriba del panel, pero debajo de la barra de pestañas de Ajustes si está (así el orden no cambia al reponerla).
 function place(panel,el){ const bar=panel.querySelector(':scope > .aj-injected-tabs'); panel.insertBefore(el,bar?bar.nextSibling:panel.firstChild); }
@@ -271,6 +276,8 @@ window.sahtenGuide=function(name,force){
     if(tipEl.parentElement!==panel) put(panel,tipEl);
     if(!tipObs) watch(panel,tipEl,name); return; }
   removeTip(overlayOpen());
+  if(holdPanel&&holdPanel!==name) holdPanel=null;   // se entró a otra sección: termina la espera
+  if(holdPanel===name) return;
   if(!g||NO_STRIP[name]||(!force&&(s._off||s[name]))) return;
   // Con el asistente o el recorrido abiertos no se inserta (quedaría detrás, alcanzable con Tab); se inserta al cerrarlos.
   if(overlayOpen()) return;
@@ -278,22 +285,24 @@ window.sahtenGuide=function(name,force){
   // «Ver el recorrido»: solo en Inicio y mientras el recorrido no se terminó. Nunca lo abre sola.
   const tour=name==='dashboard'&&window.sahtenTour&&!window.sahtenTour.seen()?'<button type="button" class="sw-btn" data-sg-tour onclick="sahtenGuideTour()">Ver el recorrido</button>':'';
   const el=document.createElement('div'); el.id='sg-tip'; el.className='sg-tip'; el.dataset.sg=name; el.setAttribute('role','note'); el.setAttribute('aria-labelledby','sg-tip-title');
-  el.innerHTML=`<div class="sg-head"><h5 id="sg-tip-title">${g[0]}</h5><button type="button" class="sg-more" aria-expanded="false" aria-controls="sg-tip-txt sg-tip-act" onclick="sahtenGuideMore()">Más</button></div><div class="sg-txt" id="sg-tip-txt"><p>${g[1]}</p><small>${g[2]}</small></div><button type="button" class="sg-x" data-sg-close aria-label="Cerrar" title="Cerrar" onclick="sahtenGuideOk('${name}')">×</button><div class="sg-act" id="sg-tip-act"><button class="sw-btn pri" style="padding:7px 16px;font-size:13px" onclick="sahtenGuideOk('${name}')">Entendido</button>${tour}<button class="sw-link" onclick="sahtenGuideOff()">No mostrar más guías</button></div>`;
+  el.innerHTML=`<div class="sg-head"><h5 id="sg-tip-title"><span class="sg-pre">Guía: </span>${g[0]}</h5><button type="button" class="sg-more" aria-expanded="false" aria-controls="sg-tip-txt sg-tip-act" aria-label="Ver la guía de ${g[0]}" onclick="sahtenGuideMore()">Ver</button></div><div class="sg-txt" id="sg-tip-txt"><p>${g[1]}</p><small>${g[2]}</small></div><button type="button" class="sg-x" data-sg-close aria-label="Cerrar" title="Cerrar" onclick="sahtenGuideOk('${name}')">×</button><div class="sg-act" id="sg-tip-act"><button class="sw-btn pri" style="padding:7px 16px;font-size:13px" onclick="sahtenGuideOk('${name}')">Entendido</button>${tour}<button class="sw-link" onclick="sahtenGuideOff()">No mostrar más guías</button></div>`;
   el.addEventListener('focusin',e=>{ tipFocus=e.target; });
   // Si el foco se va a otro lado (y no por un redibujado, que deja la franja fuera del documento), se olvida.
   el.addEventListener('focusout',e=>{ const t=e.target; setTimeout(()=>{ if(tipFocus===t&&el.isConnected&&!el.contains(document.activeElement)) tipFocus=null; },0); });
   tipEl=el; place(panel,el); watch(panel,el,name);
 };
-// Celular: «Más» despliega el texto y los botones; «Menos» los vuelve a plegar. El estado vive en el nodo (sobrevive a reposiciones).
+// Celular: «Ver» despliega el texto y los botones; «Menos» los vuelve a plegar. El estado vive en el nodo (sobrevive a reposiciones).
 window.sahtenGuideMore=()=>{ const el=tipEl; if(!el) return; const open=!el.classList.contains('sg-open');
-  el.classList.toggle('sg-open',open); const b=el.querySelector('.sg-more'); if(b){ b.setAttribute('aria-expanded',String(open)); b.textContent=open?'Menos':'Más'; } };
+  el.classList.toggle('sg-open',open); const b=el.querySelector('.sg-more'); const t=(GUIDE[el.dataset.sg]||[''])[0];
+  if(b){ b.setAttribute('aria-expanded',String(open)); b.textContent=open?'Menos':'Ver'; b.setAttribute('aria-label',(open?'Ver menos de la guía de ':'Ver la guía de ')+t); } };
 // El recorrido no maneja el foco: se lleva a su botón «Siguiente» para que no quede en la franja, tapada por el recorrido.
 window.sahtenGuideTour=()=>{ if(!window.sahtenTour) return; window.sahtenTour.start();
   const nx=document.querySelector('[role=dialog][aria-label="Tour guiado"] [data-t=next]');
   if(nx) nx.focus({preventScroll:true}); else if(document.activeElement&&document.getElementById('sg-tip')?.contains(document.activeElement)) document.activeElement.blur(); };
 window.sahtenGuideOk=n=>{ const s=seen(); s[n]=1; markSeen(s); removeTip(); };
 window.sahtenGuideOff=()=>{ const s=seen(); s._off=1; markSeen(s); removeTip(); };
-window.sahtenGuideReset=()=>{ markSeen({}); if(typeof currentPanel!=='undefined') sahtenGuide(currentPanel,true); };
+window.sahtenGuideReset=()=>{ markSeen({}); const cur=window.currentPanel||(typeof currentPanel!=='undefined'?currentPanel:null);
+  if(!tipEl&&cur) holdPanel=cur; };
 
 // ── Enganches ────────────────────────────────────────────
 // Sin espera: los ganchos propios de cada panel ya corrieron (events.js corre '*' al final), así la franja está en su lugar

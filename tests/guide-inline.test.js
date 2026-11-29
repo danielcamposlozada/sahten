@@ -2,6 +2,7 @@
 // franja dentro del contenido del panel (no flota), se cierra y no vuelve; el recorrido guiado no se abre solo y se
 // inicia desde Ajustes o desde «Ver el recorrido» de la guía de Inicio. La clave `sahten-guide` conserva su formato.
 import { describe, it, expect, beforeAll } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { buildTestBundle, openApp } from './app-harness.js';
 import { createMemoryAdapter } from '../src/project/adapters/memory.js';
 
@@ -222,18 +223,23 @@ describe('franja: en su lugar desde el primer dibujado y estable', () => {
   }, 60000);
 });
 
-// Decisiones del dueño del 28/11/2026: franja compacta en el celular («Más» despliega); asistente y recorrido sin
+// Decisiones del dueño del 28/11/2026: franja compacta en el celular («Guía: <sección>», «Ver» despliega; no «Más», que
+// se confundía con el «Más» de la barra inferior); asistente y recorrido sin
 // franja detrás; el mismo nodo (con su estado y su foco) tras recalcAll y redibujados.
 const mobileCss = a => { const c = guideCss(a); const i = c.indexOf('@media(max-width:768px){\n.sg-tip{'); const end = '.sg-x{top:4px}}'; return i < 0 ? '' : c.slice(i, c.indexOf(end, i) + end.length); };
 
 describe('franja compacta en el celular', () => {
-  it('una línea (título, «Más», ×) por debajo de 769 px; en la computadora «Más» no existe y se ve completa', async () => {
+  it('una línea («Guía: <sección>», «Ver», ×) por debajo de 769 px; en la computadora ni prefijo ni «Ver» y se ve completa', async () => {
     const a = await demo(); a.window.sahtenTour.close();
     const tip = await show(a, 'productos');
     const head = tip.querySelector('.sg-head');
-    expect(head.querySelector('h5').textContent).toBe('Productos');
+    const h5 = head.querySelector('h5');
+    expect(h5.textContent).toBe('Guía: Productos');
+    expect(h5.querySelector('.sg-pre').textContent).toBe('Guía: ');       // el prefijo es un span aparte…
+    expect(h5.hasAttribute('title')).toBe(false);                         // sin tooltip nuevo en la computadora
     const more = head.querySelector('button.sg-more');
-    expect(more.textContent).toBe('Más'); expect(more.getAttribute('type')).toBe('button');
+    expect(more.textContent).toBe('Ver'); expect(more.getAttribute('type')).toBe('button');
+    expect(more.getAttribute('aria-label')).toBe('Ver la guía de Productos');   // contiene el texto visible
     expect(more.getAttribute('aria-expanded')).toBe('false');
     const ids = more.getAttribute('aria-controls').split(' ');
     expect(ids.map(id => a.d.getElementById(id) && tip.contains(a.d.getElementById(id)))).toEqual([true, true]);
@@ -244,21 +250,25 @@ describe('franja compacta en el celular', () => {
     expect(m).toMatch(/\.sg-head\{display:flex;[^}]*min-height:44px/);
     expect(m).toMatch(/\.sg-tip h5\{[^}]*white-space:nowrap[^}]*text-overflow:ellipsis/);
     expect(m).toMatch(/\.sg-more\{display:inline-flex;[^}]*min-width:44px;min-height:44px/);
-    expect(desk).toMatch(/\.sg-more\{display:none\}/);                  // computadora: sin «Más»…
+    expect(m).toMatch(/\.sg-pre\{display:inline\}/);                    // celular: «Guía: »
+    expect(desk).toMatch(/\.sg-more,\.sg-pre\{display:none\}/);          // computadora: sin «Ver» ni prefijo…
     expect(desk).not.toMatch(/sg-open|\.sg-txt|\.sg-head/);              // …y nada que pliegue el texto
     a.window.close();
   }, 60000);
 
-  it('«Más» despliega y «Menos» pliega; el foco queda en el mismo botón', async () => {
+  it('«Ver» despliega y «Menos» pliega; el foco queda en el mismo botón', async () => {
     const a = await demo(); a.window.sahtenTour.close();
     const tip = await show(a, 'stock'); const more = tip.querySelector('.sg-more');
     more.focus(); more.click();
     expect(tip.classList.contains('sg-open')).toBe(true);
     expect(more.getAttribute('aria-expanded')).toBe('true'); expect(more.textContent).toBe('Menos');
+    expect(more.getAttribute('aria-label')).toBe('Ver menos de la guía de Stock');
     expect(a.d.activeElement).toBe(more);
     more.click();
     expect(tip.classList.contains('sg-open')).toBe(false);
-    expect(more.getAttribute('aria-expanded')).toBe('false'); expect(more.textContent).toBe('Más');
+    expect(more.getAttribute('aria-expanded')).toBe('false'); expect(more.textContent).toBe('Ver');
+    expect(more.getAttribute('aria-label')).toBe('Ver la guía de Stock');
+    expect(tip.textContent).not.toMatch(/\bMás\b/);                       // nunca «Más» (el de la barra inferior)
     a.window.close();
   }, 60000);
 
@@ -336,4 +346,15 @@ describe('asistente y recorrido: la franja no queda detrás', () => {
     expect(a.d.getElementById('sg-tip')?.parentElement?.id).toBe('panel-' + a.ev('currentPanel'));
     a.window.close();
   }, 60000);
+});
+
+describe('observador de <body> (asistente y recorrido)', () => {
+  // Revisión de la acción 10: con `subtree:true` correría en cada cambio de cualquier panel; solo hace falta saber
+  // cuándo se agrega o se quita `#sw-ov` o `#st-tour`, que son hijos directos de <body>.
+  it('observa solo los hijos directos de <body>: childList, nunca subtree', () => {
+    const src = readFileSync(new URL('../src/legacy/sahten-setup.js', import.meta.url), 'utf8');
+    const calls = [...src.matchAll(/\.observe\(\s*document\.body\s*,\s*(\{[^}]*\})\s*\)/g)].map(m => m[1].replace(/\s+/g, ''));
+    expect(calls).toEqual(['{childList:true}']);
+    expect(src).not.toMatch(/observe\(\s*document\.(body|documentElement)\s*,\s*\{[^}]*subtree/);
+  });
 });
