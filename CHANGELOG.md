@@ -1,13 +1,6 @@
 # Changelog
 
-## 0.4.55
-
-- **Delivery gratis + promociones:** el umbral de cada zona se evalúa sobre el subtotal bruto de productos, antes de descuentos por efectivo/transferencia, campañas, cupones u otras rebajas. No se pierde un beneficio de envío ganado por añadir un descuento.
-- **Zona 2, caso real:** Shawarma de Carne $18.600 + Promo Fatay (3U) $16.850 = $35.450. Con 10 % en efectivo (−$3.545) y campaña Fatay (−$842,50), el envío es $0 y el total **$31.062,50**. Antes se sumaban $3.000 de envío incorrectamente.
-- Se corrige el mismo cálculo en Mostrador, checkout web, servidor seguro y revalidación de la tarifa; los registros separan el descuento por pago del promocional sin alterar las condiciones configuradas.
-- Pruebas automáticas de la combinación real y de rechazo de importes incorrectos.
-
-## Sin publicar
+## 0.4.56
 
 - App, en el celular: los avisos breves («Guardado», errores, «Las guías vuelven a aparecer en cada sección», etc.) aparecen por encima de la barra inferior, a 20 px, y ya no la tapan (antes tapaban 48 px de alto de la barra). Si llegan varios seguidos, se apilan hacia arriba sin taparla. En Mostrador aparecen por encima de «Ver pedido», así que tampoco tapan ese botón ni «Cobrar» con el pedido abierto. En la computadora siguen donde estaban.
 - App, en el celular: la guía de cada sección se muestra compacta, en una sola línea de unos 54 px que dice «Guía: <sección>» (por ejemplo «Guía: Dashboard»), con «Ver» y «Cerrar» (×); «Ver» despliega el texto y los botones de siempre, y «Menos» los vuelve a plegar. Dice «Ver» y no «Más» para no confundirse con el «Más» de la barra inferior. Lo desplegado se mantiene aunque la sección se actualice (por ejemplo al cambiar de pestaña en Reportes o en Tienda online). En la computadora la guía se ve completa, como antes.
@@ -24,23 +17,23 @@
 - Web de Sahten: el encabezado de la portada, la tienda y las páginas informativas muestra si el local está abierto («Abierto ahora · hasta las 23:00», «Cerrado · abrimos mañana a las 12:00») y se actualiza solo.
 - Web de Sahten: **cambia el modelo de consentimiento de Google Analytics.** Antes solo se medía si el visitante aceptaba; ahora, si no eligió nada, se mide desde que entra, y la barra inferior pasa a ser un aviso de cookies con uno de tres textos, elegido al azar y fijo para cada visitante: «Usamos cookies para ver qué te gusta más y mejorar la web. Son solo estadísticas de visitas, sin publicidad. Usamos Google Analytics.» (botón «¡Dale!»), «Nos ayudás a mejorar: vemos qué platos y páginas se visitan más. Solo estadísticas, sin publicidad. Usamos Google Analytics.» (botón «¡Claro!») o «Un par de cookies (de las del navegador) nos cuentan qué páginas se visitan más. Solo estadísticas, sin publicidad. Usamos Google Analytics.» (botón «¡Dale!»). En los tres, el otro botón es «Prefiero que no»; ambos miden 44 px de alto. Por debajo de 360 px de ancho el mensaje baja a 13 px y la barra tiene menos relleno. «Prefiero que no» corta la medición en esa página, borra las cookies `_ga` y `_ga_*` y no vuelve a cargar Analytics en las visitas siguientes; las otras pestañas abiertas de la web dejan de medir al enterarse del cambio, y una página que vuelve con «atrás» relee la elección. Quien ya había rechazado con el aviso anterior sigue sin ser medido y no se le vuelve a preguntar. No se mide por defecto si el navegador envía la señal Global Privacy Control o si no permite guardar la elección (almacenamiento bloqueado); en ese último caso, el botón principal mide solo hasta salir de la página. Para comparar los textos, GA4 recibe `cookie_notice_view` la primera vez que el aviso se muestra a un visitante medido y `cookie_notice_ok` cuando elige el botón principal por primera vez, con el parámetro `notice_variant`; «Prefiero que no», la señal Global Privacy Control y el almacenamiento bloqueado no envían esos eventos. Las señales de publicidad siguen siempre desactivadas. El botón del pie se llama ahora «Preferencias de cookies»; al reabrir el aviso, el botón de la elección guardada queda marcado y una línea dice si se mide o no.
 - Web de Sahten: el aviso de Google Analytics pasa a ser una barra fija en el borde inferior, con botones de al menos 44 px de alto. Ya no empuja el contenido debajo de la cabecera y, mientras está visible, la barra del carrito y el botón de WhatsApp suben para no quedar tapados. El foco del teclado tampoco queda escondido detrás del aviso, y «Preferencias de analítica» del pie también mide 44 px de alto.
-
 - Web de Sahten: medición opcional de visitas, clics de WhatsApp, inicio de checkout y pedidos recibidos con GA4.
-
 - Web de Sahten: la bolsa muestra el mismo contador en la portada y en la tienda al agregar o quitar productos. «Ver menú completo» abre el menú de pedidos desde la portada.
-
 - Navegación web de Sahten: «Ver menú» lleva a los platos que se pueden pedir, «Mi pedido» abre el carrito y la carta de consulta se enlaza desde el pie. Historia, Videos, Catering y Encontranos abren sus secciones en el inicio. En celular, el menú de compra, el carrito y las secciones caben en una sola fila.
-
 - Web de Sahten: navegación y pie comunes, acceso más rápido a los platos y resumen de pago plegable en celular. El beneficio automático indica cuando cubre toda la carta y conserva el detalle cuando la cobertura es parcial.
-
 - Tienda: primera y segunda compra muestran «todo el menú disponible» cuando el beneficio alcanza a toda la carta. Las revisiones de costos son privadas y específicas de cada programa.
-
 - Tienda: tarjetas de beneficios con condiciones desplegables e ícono de cupón, filtro visible y botón para volver a toda la carta; carrito lateral más amplio en escritorio.
 - Checkout: las consultas de beneficios y cotizaciones permiten reintentar si no responden y se aclara cuándo hace falta validar la dirección para calcular un descuento.
 - Tienda: los beneficios elegibles de primera y segunda compra se consultan con el teléfono y se aplican automáticamente; los errores y el reintento se muestran sin impedir continuar la compra.
 - Checkout: se distingue mejor el beneficio automático del campo para ingresar un cupón manual.
 - Fidelización: la emisión y validación consideran solamente pedidos online cobrados y comprueban que el pedido de origen de la segunda compra corresponde al mismo teléfono.
 
+## 0.4.55
+
+- **Delivery gratis + promociones:** el umbral de cada zona se evalúa sobre el subtotal bruto de productos, antes de descuentos por efectivo/transferencia, campañas, cupones u otras rebajas. No se pierde un beneficio de envío ganado por añadir un descuento.
+- **Zona 2, caso real:** Shawarma de Carne $18.600 + Promo Fatay (3U) $16.850 = $35.450. Con 10 % en efectivo (−$3.545) y campaña Fatay (−$842,50), el envío es $0 y el total **$31.062,50**. Antes se sumaban $3.000 de envío incorrectamente.
+- Se corrige el mismo cálculo en Mostrador, checkout web, servidor seguro y revalidación de la tarifa; los registros separan el descuento por pago del promocional sin alterar las condiciones configuradas.
+- Pruebas automáticas de la combinación real y de rechazo de importes incorrectos.
 
 ## 0.4.54
 
