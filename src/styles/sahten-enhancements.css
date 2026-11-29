@@ -1085,6 +1085,10 @@
 [data-theme="dark"] [style*="background:#d6eed7"] { background: rgba(35,83,40,0.15) !important; }
 [data-theme="dark"] [style*="background:#d6eaf8"] { background: rgba(41,128,185,0.12) !important; }
 [data-theme="dark"] [style*="color:#d68910"] { color: #f0a830 !important; }
+/* Stock «Bajo» (decisión del dueño, 29/11/2026): app.js usa el mismo #d68910 para la letra, la barra y el borde;
+   acá solo cambia la letra. La caja del indicador del movimiento queda crema también en oscuro. */
+.stock-alert[style*="color:#d68910"] { color: var(--warn-text) !important; }
+#sm-stock-indicator [style*="color:#d68910"] { color: var(--warn-text-light) !important; }
 [data-theme="dark"] [style*="color:#235328"] { color: var(--dark-success, #5cba62) !important; }
 
 /* Misc — catch-all overrides for inline-style backgrounds */

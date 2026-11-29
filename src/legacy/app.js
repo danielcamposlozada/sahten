@@ -280,7 +280,7 @@ function ingPriceLabels(ing) {
 
 function marginColor(pct) {
   if(pct>=0.45) return {bg:'#d6eed7',text:'#235328'};
-  if(pct>=0.30) return {bg:'#fef9e7',text:'#d68910'};
+  if(pct>=0.30) return {bg:'#fef9e7',text:'var(--warn-text)'};
   return {bg:'#fde8e6',text:'#c0392b'};
 }
 function destroyChart(id) { if(charts[id]){charts[id].destroy();delete charts[id];} }
@@ -2544,7 +2544,7 @@ function renderStock() {
   const ingFilterVal = ingFilterSel?.value || '';
 
   const mcolors={ingreso:'#d6eed7',egreso:'#fde8e6',ajuste:'#d6eaf8',merma:'#fff8e1'};
-  const mtexts={ingreso:'#235328',egreso:'#c0392b',ajuste:'#2980b9',merma:'#d68910'};
+  const mtexts={ingreso:'#235328',egreso:'#c0392b',ajuste:'#2980b9',merma:'var(--warn-text)'};
   const now = new Date();
   const todayStr = now.toLocaleDateString('es-AR');
   const filtered = [...MOVIMIENTOS].reverse().filter(m=>{
