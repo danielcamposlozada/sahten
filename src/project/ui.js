@@ -193,7 +193,7 @@ export async function renderBackupPanel() {
       <div class="backup-divider"></div><div class="backup-row"><div><div class="backup-row-title">Licencia y código</div><div class="backup-row-desc">Software libre bajo licencia AGPL-3.0. El código y las versiones están en GitHub.</div></div><a class="btn" href="https://github.com/danielcamposlozada/sahten" target="_blank" rel="noopener">Ver en GitHub</a></div>
     </div></div>`;
   if (el('aj-tab-ayuda')) el('aj-tab-ayuda').innerHTML = `
-    <div class="card"><div class="card-header"><div class="card-title">🧭 Tour guiado</div></div><div class="card-body"><div class="backup-row"><div><div class="backup-row-title">Recorrido por la app</div><div class="backup-row-desc">Te explica en un minuto qué hace cada sección y cómo se conectan. Podés verlo cuando quieras, con tus datos o con el ejemplo.</div></div><button class="btn" onclick="sahtenTour.start()">Ver el tour</button></div></div></div>
+    <div class="card"><div class="card-header"><div class="card-title">🧭 Tour guiado</div></div><div class="card-body"><div class="backup-row"><div><div class="backup-row-title">Recorrido por la app</div><div class="backup-row-desc">Te explica en un minuto qué hace cada sección y cómo se conectan. Podés verlo cuando quieras, con tus datos o con el ejemplo.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" onclick="sahtenTour.start()">Ver el tour</button><button class="btn" data-guide-reset onclick="SAHTEN.projectUi.resetGuides()">Volver a mostrar las guías</button></div></div></div></div>
     <div class="card"><div class="card-header"><div class="card-title">💬 ¿Algo no funciona?</div></div><div class="card-body"><div class="backup-row"><div><div class="backup-row-title">Contanos qué pasó</div><div class="backup-row-desc">Si encontrás un error o tenés una idea, dejala en GitHub (hace falta una cuenta gratis). Incluí qué estabas haciendo y la versión de la app.</div></div><a class="btn" href="https://github.com/danielcamposlozada/sahten/issues" target="_blank" rel="noopener">Reportar un problema</a></div></div></div>`;
 }
 
@@ -239,8 +239,23 @@ export function mountProjectUi() {
   d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'hidden' && session.info().status === 'dirty' && session.info().canAutosave) session.saveNow().catch(() => {}); });
 }
 
+/** «Volver a mostrar las guías» (decisión del dueño, 28/11/2026): borra las secciones vistas y «No mostrar más guías»
+ *  (`sahtenGuideReset`, en sahten-setup.js) y lo confirma con el aviso breve de siempre. */
+function resetGuides() {
+  if (typeof w.sahtenGuideReset !== 'function') return;
+  // La guía de Ajustes aparece arriba del panel: se compensa el desplazamiento para que el botón no se corra bajo el dedo.
+  const btn = d.querySelector('[data-guide-reset]'); const y0 = btn ? btn.getBoundingClientRect().top : 0;
+  w.sahtenGuideReset();
+  if (btn && btn.isConnected) {
+    const dy = btn.getBoundingClientRect().top - y0;
+    if (dy) { let sc = btn.parentElement; while (sc && sc !== d.body && !(/(auto|scroll)/.test(w.getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+      (sc && sc !== d.body ? sc : (d.scrollingElement || d.documentElement)).scrollTop += dy; }
+  }
+  if (typeof w._posToast === 'function') w._posToast('Las guías vuelven a aparecer en cada sección');
+}
+
 export const projectUi = {
-  mount: mountProjectUi, showWelcome, showProjects, startup, renderBackupPanel, restore, ago, indicatorText,
+  mount: mountProjectUi, showWelcome, showProjects, startup, renderBackupPanel, restore, ago, indicatorText, resetGuides,
   async run(name, fromWelcome) {
     d.getElementById('workspace-menu')?.classList.remove('open');
     if (fromWelcome) closeWelcome();

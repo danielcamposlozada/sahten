@@ -356,6 +356,32 @@ describe('demo de la pizzería y tour guiado', () => {
     expect(a.window.sahtenTour.isOpen()).toBe(false); expect(a.window.sahtenTour.seen()).toBe(true);
     a.window.close();
   }, 60000);
+  it('Ajustes › Ayuda y tour: «Volver a mostrar las guías» junto a «Ver el tour» borra las vistas y «No mostrar más», avisa y la guía vuelve', async () => {
+    const a = await app({}); await a.p.openDemo(); const d = a.window.document;
+    await wait(400); a.window.sahtenTour.close();
+    a.window.localStorage.setItem('sahten-guide', JSON.stringify({ _off: 1, dashboard: 1, stock: 1 }));
+    a.ev("_ajNavTab('ayuda')"); await a.window.SAHTEN.projectUi.renderBackupPanel(); await wait(50);
+    expect(d.getElementById('sg-tip')).toBeNull();
+    const buttons = Array.from(d.querySelectorAll('#aj-tab-ayuda button'));
+    const tour = buttons.find(b => b.textContent === 'Ver el tour');
+    const reset = buttons.find(b => b.textContent === 'Volver a mostrar las guías');
+    expect(reset).toBeTruthy();
+    expect(reset.parentElement).toBe(tour.parentElement);                 // en la misma fila, al lado
+    const toasts = []; a.window._posToast = m => toasts.push(m);           // el aviso breve de siempre, sin alert
+    a.window.alert = () => { throw new Error('No usar alert'); };
+    reset.focus(); reset.click();
+    expect(JSON.parse(a.window.localStorage.getItem('sahten-guide'))).toEqual({});
+    expect(toasts).toEqual(['Las guías vuelven a aparecer en cada sección']);
+    const panel = d.getElementById('panel-ajustes'), tip = d.getElementById('sg-tip');
+    expect(tip && tip.parentElement).toBe(panel);
+    expect([panel.children[0].className, panel.children[1].id]).toEqual(['aj-injected-tabs', 'sg-tip']);   // debajo de la barra
+    expect(d.activeElement).toBe(reset);
+    for (const sec of ['stock', 'dashboard']) {                           // vuelven en las secciones ya vistas
+      a.ev(`showPanel('${sec}')`); await wait(50);
+      expect(d.getElementById('sg-tip')?.parentElement?.id, sec).toBe('panel-' + sec);
+    }
+    a.window.close();
+  }, 60000);
   it('la versión que se muestra sale de APP_VERSION (una sola fuente)', async () => {
     const a = await app({}); const { APP_VERSION } = await import('../src/project/schema.js');
     expect(a.window.document.getElementById('brand-name-sub').textContent).toContain('Beta v' + APP_VERSION);
