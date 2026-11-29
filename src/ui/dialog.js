@@ -71,12 +71,16 @@ export function sahtenToast(message, { kind = 'info', ms = 4200, w = window } = 
   let host = d.getElementById('sahten-toasts');
   if (!host) { host = d.createElement('div'); host.id = 'sahten-toasts'; host.className = 'st-host'; host.setAttribute('role', 'status'); host.setAttribute('aria-live', 'polite'); d.body.appendChild(host); }
   const t = d.createElement('div'); t.className = 'st-toast ' + kind; t.textContent = message; host.appendChild(t);
-  // En pantallas de hasta 900 px (y siempre que el pedido de Mostrador vaya en panel, data-order-layout="overlay",
-  // que también pasa con la ventana algo más ancha y el menú lateral abierto) se ven como mucho los 2 avisos más
-  // nuevos: los anteriores se retiran antes, con el mismo desvanecido, para que la pila no tape el pedido.
-  if (d.documentElement.dataset.orderLayout === 'overlay' || (w.matchMedia && w.matchMedia('(max-width: 900px)').matches)) {
+  // Con la ventana de hasta 900 px de ancho, en cualquier sección, y en Mostrador con el pedido en panel
+  // (data-order-layout="overlay", que workspace.js pone según el ancho de .main) a cualquier ancho, se ven como mucho
+  // 2 avisos: se retiran antes, con el mismo desvanecido, los más viejos que no sean de error y nunca el recién llegado.
+  // Un aviso de error no se retira antes de tiempo: si los visibles son errores, se ven todos hasta que venzan.
+  const root = d.documentElement.dataset;
+  const narrow = !!(w.matchMedia && w.matchMedia('(max-width: 900px)').matches);
+  if (narrow || (root.orderLayout === 'overlay' && root.currentPanel === 'mostrador')) {
     const live = [...host.children].filter(n => !n.classList.contains('out'));
-    live.slice(0, Math.max(0, live.length - TOAST_MAX_NARROW)).forEach(n => { n.classList.add('out'); setTimeout(() => n.remove(), 250); });
+    const spare = live.filter(n => n !== t && !n.classList.contains('error'));
+    spare.slice(0, Math.max(0, live.length - TOAST_MAX_NARROW)).forEach(n => { n.classList.add('out'); setTimeout(() => n.remove(), 250); });
   }
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 250); }, ms);
   return t;
