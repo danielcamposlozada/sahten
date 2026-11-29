@@ -389,7 +389,7 @@ describe('demo de la pizzería y tour guiado', () => {
     }
     a.window.close();
   }, 60000);
-  it('«Volver a mostrar las guías» en el celular: el aviso queda por encima de la barra inferior', async () => {
+  it('«Volver a mostrar las guías»: el aviso es uno más de sahtenToast, sin margen propio (lo sube .st-host en el celular)', async () => {
     const a = await app({}); await a.p.openDemo(); const d = a.window.document;
     await wait(400); a.window.sahtenTour.close();
     const nav = d.getElementById('bottom-nav'); nav.style.display = 'flex';
@@ -397,10 +397,8 @@ describe('demo de la pizzería y tour guiado', () => {
     a.window.SAHTEN.projectUi.resetGuides();
     const t = d.querySelector('#sahten-toasts .st-toast');
     expect(t.textContent).toBe('Las guías vuelven a aparecer en cada sección');
-    expect(t.style.marginBottom).toBe('68px');
-    nav.style.display = 'none'; d.getElementById('sahten-toasts').remove();   // computadora: sin barra, donde siempre
-    a.window.SAHTEN.projectUi.resetGuides();
-    expect(d.querySelector('#sahten-toasts .st-toast').style.marginBottom).toBe('');
+    expect(t.getAttribute('style')).toBeNull();                           // misma posición que cualquier otro aviso
+    expect(t.parentElement.getAttribute('style')).toBeNull();
     a.window.close();
   }, 60000);
   it('«Volver a mostrar las guías» con una guía ya visible en Ajustes: queda la misma, sin moverse', async () => {

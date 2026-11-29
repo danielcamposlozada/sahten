@@ -247,14 +247,9 @@ function resetGuides() {
   if (typeof w.sahtenGuideReset !== 'function') return;
   w.sahtenGuideReset();
   const msg = 'Las guías vuelven a aparecer en cada sección';
-  if (typeof w.sahtenToast === 'function') {
-    const t = w.sahtenToast(msg);
-    // En el celular el aviso va por encima de la barra inferior (no la tapa): se levanta lo que ocupa la barra.
-    const nav = d.getElementById('bottom-nav');
-    const top = nav && w.getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().top : 0;
-    const lift = top > 0 ? Math.ceil(w.innerHeight - top) : 0;
-    if (t && lift > 0) t.style.marginBottom = lift + 'px';
-  } else if (typeof w._posToast === 'function') w._posToast(msg);
+  // En el celular queda por encima de la barra inferior, como todo aviso (`.st-host`, sahten-ui.css).
+  if (typeof w.sahtenToast === 'function') w.sahtenToast(msg);
+  else if (typeof w._posToast === 'function') w._posToast(msg);
 }
 
 export const projectUi = {
