@@ -66,7 +66,7 @@
     <div class="sidebar-footer">
       <div class="usd-widget">
         <div class="usd-label">USD $</div>
-        <div style="font-family:'DM Mono',monospace;font-size:18px;color:var(--accent)">$<input class="usd-input" id="usd-rate" type="number" value="1200" oninput="SAHTEN.setSetting('usdRate',this.value);const mv=document.getElementById('usd-rate-mobile');const dv=document.getElementById('usd-rate-drawer');if(mv)mv.value=this.value;if(dv)dv.value=this.value;recalcAll()"></div>
+        <div style="font-family:'DM Mono',monospace;font-size:18px;color:var(--accent-text-on-primary)">$<input class="usd-input" id="usd-rate" type="number" value="1200" oninput="SAHTEN.setSetting('usdRate',this.value);const mv=document.getElementById('usd-rate-mobile');const dv=document.getElementById('usd-rate-drawer');if(mv)mv.value=this.value;if(dv)dv.value=this.value;recalcAll()"></div>
       </div>
     </div>
   </aside>
@@ -1036,10 +1036,10 @@
             <div style="font-size:12px;color:var(--muted)">Se suma al precio <strong>después</strong> del sobrecargo por canal. Útil para comisiones de personal, promotores o ajustes de temporada.</div>
           </div>
           <div style="margin-top:10px;background:rgba(242,140,0,0.07);border:1px solid rgba(242,140,0,0.25);border-radius:8px;padding:10px 14px">
-            <div style="font-size: 12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px">✦ Cómo se aplica esta comisión</div>
+            <div style="font-size: 12px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px">✦ Cómo se aplica esta comisión</div>
             <div style="font-size: 12px;color:var(--ink);line-height:1.6">
-              <strong>Mostrador:</strong> (Costo × Tier × Sobrecargo%) × <span style="color:var(--accent);font-weight:700">(1 + Com. venta%)</span> = Precio final<br>
-              <strong>Delivery:</strong> (Precio mostrador × Sobrecargo canal%) × <span style="color:var(--accent);font-weight:700">(1 + Com. venta%)</span> = Cobrado al cliente<br>
+              <strong>Mostrador:</strong> (Costo × Tier × Sobrecargo%) × <span style="color:var(--accent-text);font-weight:700">(1 + Com. venta%)</span> = Precio final<br>
+              <strong>Delivery:</strong> (Precio mostrador × Sobrecargo canal%) × <span style="color:var(--accent-text);font-weight:700">(1 + Com. venta%)</span> = Cobrado al cliente<br>
               <span style="font-size: 12px;color:var(--muted)">Este porcentaje está incluido en todos los precios marcados en naranja en Canales de Venta, Menú y Proyección.</span>
             </div>
           </div>
@@ -1424,7 +1424,7 @@
           <div class="wk-h3">Semáforo de margen</div>
           <div class="wk-semaforo">
             <div class="wk-sem-item" style="background:#d6eed7;border-color:var(--primary)"><strong style="color:var(--primary)">🟢 Verde</strong><div style="font-size:12px;color:var(--primary)">Margen ≥ 45%</div></div>
-            <div class="wk-sem-item" style="background:#fef9e7;border-color:var(--accent)"><strong style="color:var(--accent)">🟡 Amarillo</strong><div style="font-size:12px;color:var(--accent)">30% – 45%</div></div>
+            <div class="wk-sem-item" style="background:#fef9e7;border-color:var(--accent)"><strong style="color:var(--accent-text)">🟡 Amarillo</strong><div style="font-size:12px;color:var(--accent-text)">30% – 45%</div></div>
             <div class="wk-sem-item" style="background:#fde8e6;border-color:var(--red)"><strong style="color:var(--red)">🔴 Rojo</strong><div style="font-size:12px;color:var(--red)">Menor a 30%</div></div>
           </div>
 
@@ -1658,7 +1658,7 @@
     <div id="add-prod-step1" class="modal-body" style="display:flex;flex-direction:column;gap:16px">
       <!-- Step indicator -->
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:2px">
-        <div style="width:28px;height:28px;border-radius:50%;background:var(--accent);color:white;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0">1</div>
+        <div style="width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0">1</div>
         <div style="height:3px;flex:1;background:var(--border);border-radius:99px"><div id="np-progress" style="height:100%;width:0%;background:var(--accent);border-radius:99px;transition:width 0.3s"></div></div>
         <div style="width:28px;height:28px;border-radius:50%;background:var(--border);color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0" id="np-step2-dot">2</div>
       </div>
@@ -1846,7 +1846,7 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           Cerrar
         </button>
-        <button onclick="closePrintOverlayAndPrint()" style="background:var(--accent,#F28C00);border:none;border-radius:8px;padding:7px 16px;font-size:12px;font-weight:700;cursor:pointer;color:white;font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(242,140,0,0.4)">
+        <button onclick="closePrintOverlayAndPrint()" style="background:var(--accent,#F28C00);border:none;border-radius:8px;padding:7px 16px;font-size:12px;font-weight:700;cursor:pointer;color:var(--on-accent,#1c1c1e);font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(242,140,0,0.4)">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           Imprimir / PDF
         </button>
@@ -1887,7 +1887,7 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           Cerrar
         </button>
-        <button onclick="gfImprimirTodo()" style="background:var(--accent,#F28C00);border:none;border-radius:8px;padding:7px 16px;font-size:12px;font-weight:700;cursor:pointer;color:white;font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(242,140,0,0.4)">
+        <button onclick="gfImprimirTodo()" style="background:var(--accent,#F28C00);border:none;border-radius:8px;padding:7px 16px;font-size:12px;font-weight:700;cursor:pointer;color:var(--on-accent,#1c1c1e);font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(242,140,0,0.4)">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           Imprimir / PDF
         </button>

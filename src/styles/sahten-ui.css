@@ -126,13 +126,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .un-list { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.45; }
 .un-list strong { font-weight: 800; }
 .un-notes code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: rgba(0,0,0,.08); }
-.un-notes a { color: var(--accent, #F28C00); text-decoration: underline; }
+.un-notes a { color: var(--accent-text, #9C5300); text-decoration: underline; }
 .un-foot { margin: 8px 0 0; font-size: 12px; color: var(--muted, #6b6b6b); }
 
 /* ── Fotos (SAHTEN.photos): miniatura clicable / arrastrable ───────────── */
 .ph-wrap { position: relative; display: inline-flex; flex: none; }
 .ph-thumb { width: var(--ph, 44px); height: var(--ph, 44px); border-radius: 10px; border: 1.5px dashed var(--border, #d9d3c8); background: var(--sand, #f1ece4); color: var(--muted); display: grid; place-items: center; overflow: hidden; padding: 0; cursor: pointer; font: inherit; transition: border-color .15s, background .15s, box-shadow .15s; }
-.ph-thumb:hover { border-color: var(--accent, #F28C00); color: var(--accent, #F28C00); }
+.ph-thumb:hover { border-color: var(--accent, #F28C00); color: var(--accent-text, #9C5300); }
 .ph-thumb:focus-visible { outline: 2px solid var(--accent, #F28C00); outline-offset: 2px; }
 .ph-thumb.has { border-style: solid; border-color: transparent; }
 .ph-thumb.has:hover { box-shadow: 0 0 0 2px var(--accent, #F28C00); }

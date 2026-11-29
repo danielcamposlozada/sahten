@@ -12,6 +12,7 @@
 import { state } from '../core/state.js';
 import * as C from '../core/index.js';
 import { events } from '../events.js';
+import { accentTextColors } from '../ui/contrast.js';
 
 const w = window;
 const accessor = (name, get, set) => Object.defineProperty(w, name, { get, set, configurable: true, enumerable: false });
@@ -112,6 +113,8 @@ const bind = {
 };
 Object.entries(bind).forEach(([name, f]) => fn(name, f));
 fn('COMBO_FRACS', C.COMBO_FRACS);
+// Texto de acento por paleta (applyPaletteColors en sahten-enhancements.js), junto a SAHTEN.contrastText.
+fn('sahtenAccentTextColors', accentTextColors);
 
 // ── Comisión global y dólar: el estado manda, los inputs lo reflejan ──
 function bindInput(id, key, parse) {

@@ -4,7 +4,7 @@
 (function(){
 const css=`
 .why-btn{width:18px;height:18px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:11px;font-weight:700;line-height:1;cursor:pointer;margin-left:6px;vertical-align:middle;font-family:inherit;padding:0}
-.why-btn:hover{border-color:var(--accent);color:var(--accent)}
+.why-btn:hover{border-color:var(--accent);color:var(--accent-text)}
 .why-ov{position:fixed;inset:0;z-index:9200;background:rgba(10,20,12,.45);display:flex;align-items:center;justify-content:center;padding:14px}
 .why-box{background:var(--card,#fff);color:var(--ink);border-radius:18px;width:100%;max-width:520px;max-height:calc(100vh - 28px);overflow-y:auto;box-shadow:0 24px 80px rgba(0,0,0,.35);padding:20px 22px}
 .why-box h3{margin:0 0 2px;font-size:17px;letter-spacing:-.02em}.why-sub{font-size:12px;color:var(--muted);margin-bottom:14px}
@@ -12,7 +12,7 @@ const css=`
 .why-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:5px 0;font-size:13px;border-bottom:1px dashed var(--border)}
 .why-r span:last-child{font-family:'DM Mono',monospace;white-space:nowrap}.why-r.t{font-weight:700;border-bottom:1px solid var(--border)}.why-r.t span:last-child{color:var(--primary)}
 .why-r small{display:block;font-size:11px;color:var(--muted);font-weight:400}
-.why-r a{color:var(--accent);cursor:pointer;text-decoration:none;font-size:11px;margin-left:6px}
+.why-r a{color:var(--accent-text);cursor:pointer;text-decoration:none;font-size:11px;margin-left:6px}
 .why-ch{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto);gap:4px 12px;font-size:12px;align-items:baseline}.why-ch b{font-weight:600}.why-ch span{font-family:'DM Mono',monospace;text-align:right;white-space:nowrap}.why-ch .h{font-family:inherit;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
 /* Modo oscuro: elementos con fondo claro puesto inline desde JS */
 [data-theme="dark"] :is([style*="background:white"],[style*="background: white"],[style*="background:#fff"],[style*="background: #fff"],[style*="background:#FFF"],[style*="background:#fafafa"],[style*="background:#e8e8e8"],[style*="background:#f5f5f5"]):not(#print-overlay *):not(#print-overlay):not(.leaflet-tile):not(img){background:var(--card,#162019)!important;color:var(--ink)}

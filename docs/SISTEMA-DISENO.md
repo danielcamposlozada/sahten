@@ -3,7 +3,7 @@
 Resumen de lo que ya usa la app y de las reglas para lo nuevo. Los valores viven en `src/styles/app.css` (marca y base) y `src/styles/sahten-ui.css` (tokens, foco, diálogos, avisos, usuario).
 
 ## Identidad
-- Verde `--primary #235328` + naranja `--accent #F28C00` por defecto. **Cada tienda cambia nombre, logo y paleta** en Ajustes › Negocio › Marca y apariencia; se guardan dentro de su archivo `.sahten` y al abrir otro proyecto se vuelven a leer (`custReload`).
+- Verde `--primary #235328` + naranja `--accent #F28C00` por defecto (el naranja como letra es `--accent-text`; ver «Color de acento»). **Cada tienda cambia nombre, logo y paleta** en Ajustes › Negocio › Marca y apariencia; se guardan dentro de su archivo `.sahten` y al abrir otro proyecto se vuelven a leer (`custReload`).
 - La marca activa se ve en: menú lateral (logo), botón de usuario de la barra superior (iniciales y color), título de la pestaña y `theme-color`.
 - Estilo: suave, tipo iOS (bordes casi transparentes, sombras livianas, barra superior con desenfoque). Tipografía del sistema + DM Mono para números.
 
@@ -17,6 +17,19 @@ Resumen de lo que ya usa la app y de las reglas para lo nuevo. Los valores viven
 | Estado | `--ok`, `--danger`, `--warn`, `--focus` |
 
 Regla: nada de colores sueltos (`#hex`) en componentes nuevos; usar variables. Ningún texto menor a 12 px.
+
+## Color de acento: fondo, letra y letra sobre el acento (decisión del dueño, 29/11/2026)
+| Variable | Para qué | Fábrica |
+|---|---|---|
+| `--accent` | **Solo** fondos, bordes, subrayados, rellenos, barras de progreso y botones naranjas. No se usa como color de letra. | `#F28C00` |
+| `--accent-text` | Letra e íconos de acento sobre fondos claros (blanco, `--sand`, cremas, beige `#F4E9D5`) y, en modo oscuro, sobre las tarjetas oscuras: precios, totales, KPI, pestaña activa, píldoras, enlaces. | `#9C5300` en claro, `#FFA733` en oscuro |
+| `--accent-text-on-primary` | Letra e íconos de acento sobre el verde de la tienda (menú lateral, barra inferior, cajón «Más», el «$» del dólar, el resumen de proyección). | `#FFA733` (en oscuro, igual que `--accent-text`) |
+| `--on-accent` | Letra **sobre** un fondo de acento (botón, contador, insignia). Nunca blanco fijo. | `#1c1c1e` |
+
+- Los valores se definen en `src/styles/sahten-workspace.css` (`:root` y `[data-theme="dark"]`). La app solo fija en línea `--accent-text-light`, `--accent-text-dark` y `--accent-text-on-primary-light` (nunca `--accent-text`), para que el modo oscuro pueda cambiarlo.
+- Por paleta: `applyPaletteColors` (`src/legacy/sahten-enhancements.js`) llama a `accentTextColors(acento, primario, primarioOscuro)` de `src/ui/contrast.js` (expuesta como `window.sahtenAccentTextColors` en `src/bridge/legacy-globals.js`). La paleta de fábrica usa los valores decididos; las demás, y los colores propios, oscurecen (claro) o aclaran (oscuro y sobre el primario) el acento en pasos de 1 % hasta 4,5:1 contra todas las superficies de la paleta, con el menor cambio. `node scripts/check-contrast.mjs` lo verifica en las 8 paletas y en 288 acentos × 8 primarios; `tests/accent-text.test.js` además falla si reaparece `color: var(--accent)` como letra o letra blanca sobre el acento en las hojas tratadas (`tests/accent-color-rules.js`).
+- Quedan con color propio, sin decidir: los canales externos (Rappi `#FF6B00`, Fudo `#C44A00`) y los colores de los tiers (por ejemplo T2 `#d68910`).
+- También queda sin decidir el ámbar de semáforo `#d68910` que `src/legacy/app.js` escribe en línea por variable: márgenes del 30 al 45 % (`marginColor`), insignia de stock «Bajo» y movimientos de merma. En claro mide cerca de 2,6:1 sobre su fondo crema; en oscuro lo aclara a `#f0a830` el parche `[style*="color:#d68910"]` de `sahten-enhancements.css`, que no hay que borrar mientras esos literales existan.
 
 ## Componentes base
 - **Botón** `.btn` (+ `.btn-primary`, `.btn-accent`). Acción principal por pantalla: una sola.

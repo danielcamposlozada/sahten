@@ -54,7 +54,7 @@ export function installTour(w = window) {
         <button type="button" data-t="skip" style="background:none;border:0;color:var(--muted,#6b7c6c);cursor:pointer;font:inherit;font-size:12px;padding:6px 0">${last ? '' : 'Salir del tour'}</button>
         <span style="flex:1"></span>
         ${i > 0 ? '<button type="button" data-t="prev" style="border:1.5px solid var(--border,#e2ddd5);background:transparent;color:inherit;border-radius:10px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer">Atrás</button>' : ''}
-        <button type="button" data-t="next" style="border:0;background:var(--accent,#F28C00);color:#fff;border-radius:10px;padding:7px 16px;font:inherit;font-weight:700;cursor:pointer">${last ? 'Terminar' : 'Siguiente'}</button>
+        <button type="button" data-t="next" style="border:0;background:var(--accent,#F28C00);color:var(--on-accent,#1c1c1e);border-radius:10px;padding:7px 16px;font:inherit;font-weight:700;cursor:pointer">${last ? 'Terminar' : 'Siguiente'}</button>
       </div>`;
     box.querySelector('[data-t=next]').onclick = () => go(1);
     const p = box.querySelector('[data-t=prev]'); if (p) p.onclick = () => go(-1);
