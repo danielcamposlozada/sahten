@@ -122,24 +122,36 @@ function _moRenderStatus() {
   let s = 'ok', title, sub;
   if (problems.length) { s = 'problem'; title = 'Falta completar para publicar'; sub = 'Resolvé los avisos de abajo.'; }
   else if (!last) { s = 'dirty'; title = 'Todavía no publicaste este menú'; sub = 'Mirá la vista previa y publicalo cuando estés listo.'; }
-  else if (last.hash !== _moHash(menu)) { s = 'dirty'; title = 'Hay cambios sin publicar'; sub = 'Última carpeta generada: ' + _moWhen(last.at) + '. Publicá el catálogo para precios y datos; exportá los archivos para cambios de diseño.'; }
-  else { title = 'Menú publicado y al día'; sub = 'Última publicación: ' + _moWhen(last.at) + '.'; }
+  else if (last.hash !== _moHash(menu)) { s = 'dirty'; title = 'Hay cambios sin publicar'; sub = 'Última carpeta generada: ' + _moWhenDot(last.at) + ' Publicá el catálogo para precios y datos; exportá los archivos para cambios de diseño.'; }
+  else { title = 'Menú publicado y al día'; sub = 'Última publicación: ' + _moWhenDot(last.at); }
   const n = menu ? menu.products.length : 0;
   sub += ` · ${n} producto${n !== 1 ? 's' : ''} en el menú` + (sinFoto ? ` · ${sinFoto} sin foto` : '');
+  // Etiqueta delante del título: «Publicado» solo cuando la última carpeta generada coincide con el menú; si no, «Borrador».
+  const tag = s === 'ok' ? '<span class="mo-st-tag" data-tag="live">Publicado</span>' : '<span class="mo-st-tag" data-tag="draft">Borrador</span>';
+  // Un solo botón destacado por estado: el que resuelve lo que falta, exportar si hay cambios, o ver la vista previa si está al día.
+  const fixWa = problems.some(t => /WhatsApp/.test(t));
+  const lead = s === 'ok' ? 'preview' : (s === 'dirty' || (!fixWa && n)) ? 'publish' : '';
+  const btns = {
+    'open-site': _moSite().enabled ? 'Editar el sitio web' : 'Armar el sitio web',
+    preview: 'Ver vista previa',
+    publish: 'Exportar archivos de la web',
+  };
+  const order = ['open-site', 'preview', 'publish'].sort((a, b) => (b === lead) - (a === lead));
+  const actions = order.map(k => `<button class="btn${k === lead ? ' btn-accent' : ''}" data-mo="${k}"${k === 'publish' && !n ? ' disabled' : ''}>${btns[k]}</button>`).join('\n      ');
   el.innerHTML = `<div class="mo-status" data-s="${s}">
     <span class="mo-st-dot" aria-hidden="true"></span>
-    <div class="mo-st-main"><div class="mo-st-title">${title}</div><div class="mo-st-sub">${_esc(sub)}</div></div>
+    <div class="mo-st-main"><div class="mo-st-title">${tag}<span class="sr-only">: </span>${title}</div><div class="mo-st-sub">${_esc(sub)}</div></div>
+    ${problems.length ? `<div class="mo-problems">${problems.map(t => `<div class="mo-problem">${_esc(t)}${/WhatsApp/.test(t) ? '<button class="btn btn-accent" data-mo="open-settings">Cargar número</button>' : ''}</div>`).join('')}</div>` : ''}
     <div class="mo-st-actions">
-      <button class="btn" data-mo="open-site">${_moSite().enabled ? 'Editar el sitio web' : 'Armar el sitio web'}</button>
-      <button class="btn" data-mo="preview">Ver vista previa</button>
-      <button class="btn btn-accent" data-mo="publish" ${n ? '' : 'disabled'}>Exportar archivos de la web</button>
+      ${actions}
     </div>
-    ${problems.length ? `<div class="mo-problems">${problems.map(t => `<div class="mo-problem">${_esc(t)}${/WhatsApp/.test(t) ? '<button class="btn" data-mo="open-settings">Cargar número</button>' : ''}</div>`).join('')}</div>` : ''}
   </div>`;
 }
 function _moWhen(iso) {
   try { const d = new Date(iso); return d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
 }
+// Fecha + punto final de la frase, sin «a. m..» cuando la hora ya termina en punto.
+function _moWhenDot(iso) { const t = _moWhen(iso); return /\.$/.test(t) ? t : t + '.'; }
 
 function _moRenderChips() {
   const el = document.getElementById('mo-chips'); if (!el) return;
