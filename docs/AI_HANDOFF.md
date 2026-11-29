@@ -29,6 +29,39 @@
 
 ---
 
+## 2026-11-29 — Auditoría de UX, acción 7c (corrección): el fondo cierra solo en el carrito y en «Entrega y pago» — Claude (Claude Code, subagente programador)
+
+- **Fecha y agente:** 29/11/2026, Claude (subagente `programador` de una sesión de Claude Code; el director integra y hace el push).
+- **Objetivo solicitado:** corrección de la acción 7c tras la revisión. **Decisión del dueño (Daniel, 29/11/2026, opción «Solo en el carrito y en Entrega y pago»):** tocar el fondo `#ov` cierra la hoja solo en «Revisá tu pedido» y en «Entrega y pago». Nunca mientras se envía el pedido (`sending`), en la hoja de Mercado Pago (paso `mp`) ni en la confirmación (paso `done`). La × y Escape quedan exactamente como estaban. Además, apretar en el fondo y soltar dentro de la hoja tampoco debe cerrar.
+- **Estado inicial observado:** worktree `/home/claude/wt/ux-07c`, rama `ux/07c-fondo-hoja`, HEAD `8e63457` sobre `42c3d84` (apilada sobre #155 y #153). Sin cambios ajenos salvo `.sahten-cuenta-deploy/` (sin seguimiento, no se toca).
+- **Archivos inspeccionados:** `src/online/web/index.html` (`step`, `sending`, `send`, `finish`, `done`, `mpStart`, `mpSheet`, `mpReturn`, `sheet`, listener de `#ov`), `tests/storefront-sheet-backdrop.test.js`, arneses del revisor (`/tmp/revisor-ux-07c/scripts/{rv,estados,extra}.py`).
+- **Archivos modificados / creados:** `src/online/web/index.html` (solo el comentario y la línea del listener del fondo, 972–973), `tests/storefront-sheet-backdrop.test.js` (6 tests nuevos y un inventario más estricto; 9 en total), `CHANGELOG.md` (se reescribe la entrada de la acción 7c en «Sin publicar»), esta entrada.
+- **Implementación:** los pasos de la hoja son `step` = `'cart'` | `'details'` | `'mp'` | `'done'`. Mientras se envía (también al preparar Mercado Pago), `step` sigue en `'details'` con `sending=true`. Por eso la condición es `!sending&&(step==='cart'||step==='details')`. El listener de `#ov` suma `pointerup`, también sobre `#ov` y sin listeners globales: registra si el puntero se soltó en el propio fondo. El `click` cierra solo si el gesto empezó y terminó en el fondo. Con mouse, apretar en el fondo y soltar en la hoja hacía caer el `click` en `#ov` (ancestro común); ahora no cierra. `closeSheet`, `setSheetContent`, `openCart`, `send`/`finish`/`done`, `mpSheet`, el listener de pago, totales, cupones y `sahtenAnalytics.*` no cambian.
+- **Decisiones tomadas y motivos:** del dueño (arriba). No se agregaron guardas a la × ni a Escape (es otra decisión).
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - `npx vitest run tests/storefront-sheet-backdrop.test.js`: 9/9. Tests nuevos: cierra en carrito y en «Entrega y pago»; no cierra mientras se envía (éxito: no cierra en la confirmación y la × sí; falla: vuelve a «Entrega y pago» con el error y ahí el fondo cierra de nuevo); no cierra la confirmación con datos de transferencia (la × sí); no cierra la hoja de Mercado Pago pendiente (la × sí); apretar en el fondo y soltar en la hoja no cierra. El inventario ahora detecta también llamadas calificadas (`window.x()`, `self.x()`, `globalThis.x()`) en cualquier `on*=` y dispara cada `on*=` con su evento.
+  - Controles positivos (copias en `/tmp/ux-07c/ctl/`): contra `8e63457` fallan los 5 tests de «no cierra» (los de «cierra» pasan, como debe ser). Mutante sin `pointerup`: falla solo el de soltar en la hoja. Mutante sin `!sending`: fallan los 2 de envío. Mutante sin chequear el paso: fallan envío con éxito, confirmación y Mercado Pago. Mutante que excluye el carrito: falla el de carrito y «Entrega y pago». Plantilla con `onmouseover="window.noExiste()"`: el test viejo de `8e63457` pasa 3/3 y el inventario nuevo falla.
+  - Área (`storefront*`, `payment*`, `checkout*`, `online-app`, `online-menu`, `delivery-web`): 21 archivos, 196/196.
+  - Suite completa: 159/160 archivos, 1228/1230 tests. Fallan solo los 2 de `pricing-import-app.test.js` por el stub de `xlsx` (conocido).
+  - `npm run check:versions` → 0.4.55. `npm run build` y `SAHTEN_ONLINE=false npm run build`: salida 0.
+  - md5 (`/tmp/revisor-ux-07b/scripts/allfn.py`): 116 funciones, ninguna distinta contra `8e63457` ni contra `42c3d84`.
+  - Chrome real (`/tmp/ux-07c/scripts/v2/v2.py`, arnés `rv.py` del revisor, backend simulado `mock-supabase.invalid`, 0 requests no-GET a hosts reales, ningún pedido real). Tienda editorial `/pedir/`, retiro, 390/768/1366. Antes: sitio `rama-conectado-mpbank` del revisor (`8e63457`). Después: `/tmp/ux-07c/sites/v2-conectado-mpbank`. El fondo se toca en un punto donde `elementFromPoint` es `#ov`.
+    - Fondo: carrito y «Entrega y pago» cierran antes y después (6/6). Enviando con éxito, enviando con falla, Mercado Pago pendiente y confirmación con datos bancarios: antes cerraban 12/12; después no cierra ninguna (0/12). Con éxito, la confirmación queda abierta con «#0042» y los datos bancarios. Con falla, queda «Entrega y pago» con el error a la vista.
+    - Apretar en el fondo y soltar en la hoja (mouse), carrito y «Entrega y pago»: antes cerraba 6/6; después 0/6.
+    - × y Escape: mismo resultado antes y después en los 36 casos. Cierran en todas las pantallas. Si se cierra mientras se envía con éxito, la confirmación se vuelve a abrir sola al llegar la respuesta. Si se cierra con falla, la hoja queda cerrada y el error no se ve.
+    - Errores de página: 0 en los 120 casos.
+    - Salidas: `/tmp/ux-07c/out/v2/{antes,despues}.{json,log}`.
+- **Problemas encontrados:** ninguno nuevo.
+- **Pendientes anteriores que quedan sin tocar, para que decida el dueño:**
+  1. Al reabrir (con fondo, × o Escape), «Retiro» vuelve a «Delivery». El cupón aplicado en retiro se cae hasta volver a elegir «Retiro» (`openCart` pone `serviceSelectionManual=false`).
+  2. Cerrar con la × o Escape mientras se envía oculta el error si el envío falla: la hoja queda cerrada y el cliente no ve «No pudimos enviar tu pedido» (medido arriba).
+  3. Cerrar la confirmación con la × o Escape pierde los datos de la transferencia: no hay forma de volver a verlos.
+  4. Prueba en iPhone/Safari y Android/Chrome reales (no hay WebKit en el entorno).
+- **Estado de publicación o despliegue:** commit local en `ux/07c-fondo-hoja` encima de `8e63457`, sin push (lo hace el director). Nada publicado. Integrar a `main` toca `src/online/web/**`: dispara `sahten-promo-checkout.yml` y exige reconciliar `SOURCE_DEPLOYMENT_ID`/`sourceDeploymentId`. Va apilada sobre #155 → #153.
+- **Resumen:** Implementado: fondo limitado al carrito y a «Entrega y pago», sin envío en curso, y solo con gesto completo en el fondo · Probado: 9 tests con controles positivos, área 196/196, suite 1228/1230 (2 fallas conocidas), builds, md5, Chrome a 390/768/1366 (60 casos antes y 60 después) · Publicado: nada · Pendiente: revisor, las tres decisiones del dueño listadas arriba, dispositivos reales.
+- **Instrucciones para continuar:** `git -C /home/claude/wt/ux-07c diff 8e63457`. Medir: `cd /tmp && python3 -I /tmp/ux-07c/scripts/v2/v2.py <sitio> <tag>`. Armar un sitio: `cd /home/claude/wt/ux-07c && UX_ROOT=$PWD UXR_TREE=<tag> UX_SUF=mpbank UX7_MP=1 UX7_BANK=1 node /tmp/ux-07c/scripts/v2/build.mjs conectado` (sale en `/tmp/ux-07c/sites/`). Controles: `cd /tmp/ux-07c/ctl/<copia> && npx vitest run tests/storefront-sheet-backdrop.test.js`.
+
 ## 2026-11-29 — Auditoría de UX, acción 7c: el fondo de la hoja del pedido cierra sin error — Claude (Claude Code, subagente programador)
 
 - **Fecha y agente:** 29/11/2026, Claude (subagente `programador` de una sesión de Claude Code; el director integra y hace el push).

@@ -969,8 +969,8 @@ window.addEventListener('hashchange',route);
 
 function visualArea(){var v=window.visualViewport;document.documentElement.style.setProperty('--visual-height',(v?v.height:window.innerHeight)+'px');document.documentElement.style.setProperty('--visual-top',(v?v.offsetTop:0)+'px');}
 window.addEventListener('resize',visualArea);if(window.visualViewport){window.visualViewport.addEventListener('resize',visualArea);window.visualViewport.addEventListener('scroll',visualArea);}visualArea();
-// Tocar el fondo, fuera de la hoja, cierra igual que la × (closeSheet): solo si el toque empezó y terminó en el fondo, para que arrastrar desde un campo no cierre.
-var ovPressed=false;$('ov').addEventListener('pointerdown',function(e){ovPressed=e.target===this;});$('ov').addEventListener('click',function(e){var pressed=ovPressed;ovPressed=false;if(e.target===this&&pressed)closeSheet();});
+// Tocar el fondo, fuera de la hoja, cierra igual que la × (closeSheet), solo en «Revisá tu pedido» y «Entrega y pago» (nunca enviando, en Mercado Pago ni en la confirmación) y solo si el toque empezó y terminó en el fondo.
+var ovPressed=false,ovReleased=false;$('ov').addEventListener('pointerdown',function(e){ovPressed=e.target===this;ovReleased=false;});$('ov').addEventListener('pointerup',function(e){ovReleased=ovPressed&&e.target===this;});$('ov').addEventListener('click',function(e){var pressed=ovPressed&&ovReleased;ovPressed=ovReleased=false;if(e.target===this&&pressed&&!sending&&(step==='cart'||step==='details'))closeSheet();});
 document.addEventListener('keydown',function(e){
   if(!$('ov').classList.contains('on')){
     if(e.key==='Escape')document.querySelectorAll('.snav-menu[open]').forEach(function(el){el.removeAttribute('open');el.querySelector('summary').focus()});
