@@ -1,5 +1,11 @@
 # Changelog
 
+## Sin publicar
+
+- App, Mostrador en pantallas medianas (por ejemplo una tablet de 769 a 900 px de ancho, o una ventana angosta en la computadora, donde el pedido se abre con «Ver pedido»): los avisos breves aparecen por encima de «Ver pedido» y ya no tapan ese botón ni «Cobrar» con el pedido abierto, igual que en el celular. En las pestañas Pedidos, Historial y Clientes, que no tienen «Ver pedido», el aviso queda a la altura de siempre (antes, en el celular, subía 64 px de más). Con el pedido en columna, en la computadora, no cambia nada.
+- App: los avisos de confirmación («Cliente … creado y asignado», «Stock descontado», «Orden … creada», «Proyecto guardado», «Respaldo restaurado», etc.) se ordenan con los demás avisos: en el celular ya no tapan la barra inferior ni «Ver pedido», varios seguidos se apilan en lugar de encimarse y se anuncian a lectores de pantalla. Conservan su texto, su duración (2,8 s) y su aspecto verde con tilde; en la computadora aparecen 10 px más abajo que antes, en el mismo lugar que los demás avisos.
+- App, en pantallas de hasta 900 px (y en Mostrador cuando el pedido se abre con «Ver pedido»): se ven como mucho los dos avisos más nuevos; si llega un tercero, el más viejo se retira antes. Así la pila no tapa «Cobrar» ni los botones del pedido. En la computadora no cambia nada.
+
 ## 0.4.56
 
 - App, en el celular: los avisos breves («Guardado», errores, «Las guías vuelven a aparecer en cada sección», etc.) aparecen por encima de la barra inferior, a 20 px, y ya no la tapan (antes tapaban 48 px de alto de la barra). Si llegan varios seguidos, se apilan hacia arriba sin taparla. En Mostrador aparecen por encima de «Ver pedido», así que tampoco tapan ese botón ni «Cobrar» con el pedido abierto. En la computadora siguen donde estaban.
