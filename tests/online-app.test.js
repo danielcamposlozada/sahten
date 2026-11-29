@@ -213,6 +213,82 @@ describe('Menú Online (admin): una sola pantalla con estado, lista por categor�
     a.ev("MENU_CONFIG.whatsappNumber=''; _moRefresh()"); expect(st()).toBe('problem'); expect($$(a, '.mo-problem')[0].textContent).toMatch(/WhatsApp/);
     a.window.close();
   }, 60000);
+  // Acción 14 (decisión del dueño 29/11/2026): etiqueta Borrador/Publicado delante del texto y un solo botón destacado por estado.
+  it('tarjeta de estado: etiqueta Borrador o Publicado, un solo botón destacado y los tres botones de siempre', async () => {
+    const a = await open(); const doc = a.window.document;
+    const card = () => doc.querySelector('.mo-status');
+    const tag = () => card().querySelector('.mo-st-tag');
+    const accents = () => $$(a, '.mo-status .btn-accent').map(b => b.dataset.mo);
+    const row = () => $$(a, '.mo-status .mo-st-actions button').map(b => b.dataset.mo);
+    const names = () => $$(a, '.mo-status .mo-st-actions button').map(b => b.textContent.trim()).sort();
+    const same = ['Editar el sitio web', 'Exportar archivos de la web', 'Ver vista previa'];   // el demo trae sitio armado
+    const label = n => (n === 'Publicado' ? /^Publicado: / : /^Borrador: /);
+    // nunca publicado
+    expect(card().dataset.s).toBe('dirty');
+    expect(tag().textContent).toBe('Borrador'); expect(tag().dataset.tag).toBe('draft');
+    expect(card().querySelector('.mo-st-title').textContent).toMatch(label('Borrador'));
+    expect(card().querySelector('.mo-st-title').textContent).toMatch(/Todavía no publicaste este menú$/);   // el texto de siempre, después de la etiqueta
+    expect(accents()).toEqual(['publish']); expect(row()[0]).toBe('publish'); expect(names()).toEqual(same);
+    // publicado y al día
+    a.on.publish.publish = vi.fn(async () => ({ files: 3, mode: 'zip' }));
+    await a.window._moPublish(); expect(a.on.publish.publish).toHaveBeenCalledTimes(1);
+    expect(card().dataset.s).toBe('ok'); expect(tag().textContent).toBe('Publicado'); expect(tag().dataset.tag).toBe('live');
+    expect(card().querySelector('.mo-st-title').textContent).toMatch(/^Publicado: Menú publicado y al día$/);
+    expect(accents()).toEqual(['preview']); expect(row()[0]).toBe('preview'); expect(names()).toEqual(same);
+    // «Exportar archivos de la web» queda como secundario y sigue llamando a lo mismo
+    const exp = doc.querySelector('.mo-status [data-mo="publish"]');
+    expect(exp.className).toBe('btn'); expect(exp.disabled).toBe(false);
+    exp.click(); await wait(10); expect(a.on.publish.publish).toHaveBeenCalledTimes(2);
+    // «Ver vista previa» abre la misma vista previa
+    a.on.publish.previewHtml = vi.fn(() => '<html><body>ok</body></html>');
+    doc.querySelector('.mo-status [data-mo="preview"]').click(); expect(a.on.publish.previewHtml).toHaveBeenCalledTimes(1);
+    a.ev('_moClosePreview()');
+    // cambios desde la última carpeta
+    a.ev("_moToggleProduct(PRODUCTS[0].id, false)");
+    expect(card().dataset.s).toBe('dirty'); expect(tag().textContent).toBe('Borrador');
+    expect(card().querySelector('.mo-st-title').textContent).toMatch(/^Borrador: Hay cambios sin publicar$/);
+    expect(accents()).toEqual(['publish']); expect(row()[0]).toBe('publish'); expect(names()).toEqual(same);
+    // falta completar: se destaca «Cargar número» y ningún botón de la fila
+    a.ev("MENU_CONFIG.whatsappNumber=''; _moRefresh()");
+    expect(card().dataset.s).toBe('problem'); expect(tag().textContent).toBe('Borrador');
+    expect(card().querySelector('.mo-st-title').textContent).toMatch(/^Borrador: Falta completar para publicar$/);
+    expect(accents()).toEqual(['open-settings']); expect(names()).toEqual(same);
+    expect(doc.querySelector('.mo-status [data-mo="open-settings"]').textContent).toBe('Cargar número');
+    // el aviso con su botón va antes que la fila de botones (orden del documento = orden visual)
+    const order = $$(a, '.mo-status > *').map(e => e.className);
+    expect(order.indexOf('mo-problems')).toBeLessThan(order.indexOf('mo-st-actions'));
+    a.window.HTMLElement.prototype.scrollIntoView = () => {};   // jsdom no lo trae
+    doc.querySelector('.mo-status [data-mo="open-settings"]').click();
+    expect(doc.getElementById('mo-settings').open).toBe(true);
+    expect(doc.activeElement && doc.activeElement.dataset.moSet).toBe('whatsappNumber');
+    a.window.close();
+  }, 60000);
+  it('falta completar algo sin botón propio: se destaca exportar; sin productos, ninguno', async () => {
+    const a = await open(); const doc = a.window.document;
+    const accents = () => $$(a, '.mo-status .btn-accent').map(b => b.dataset.mo);
+    const zonas = 'No hay zonas de delivery cargadas: el menú solo va a permitir retiro en el local (Ajustes › Negocio › Horarios y delivery).';
+    a.on.publish.publishProblems = () => [zonas]; a.ev('_moRefresh()');
+    expect(doc.querySelector('.mo-status').dataset.s).toBe('problem');
+    expect(doc.querySelector('.mo-st-tag').textContent).toBe('Borrador');
+    expect(accents()).toEqual(['publish']);
+    a.ev('_moToggleAll(false)');
+    expect(doc.querySelector('.mo-status [data-mo="publish"]').disabled).toBe(true);
+    expect(accents()).toEqual([]);
+    a.window.close();
+  }, 60000);
+  it('la fecha no deja doble punto cuando la hora termina en «a. m.»', async () => {
+    const a = await open(); const doc = a.window.document;
+    a.window._moWhen = () => '29 nov 10:30 a. m.';
+    a.on.publish.publish = async () => ({ files: 3, mode: 'zip' });
+    await a.window._moPublish();
+    const sub = () => doc.querySelector('.mo-st-sub').textContent;
+    expect(sub()).toContain('Última publicación: 29 nov 10:30 a. m. · '); expect(sub()).not.toMatch(/\.\./);
+    a.ev("_moToggleProduct(PRODUCTS[0].id, false)");
+    expect(sub()).toContain('Última carpeta generada: 29 nov 10:30 a. m. Publicá el catálogo'); expect(sub()).not.toMatch(/\.\./);
+    a.window._moWhen = () => '29 nov 10:30';
+    a.ev('_moRefresh()'); expect(sub()).toContain('Última carpeta generada: 29 nov 10:30. Publicá el catálogo');
+    a.window.close();
+  }, 60000);
   it('filtros, búsqueda, orden de categorías y vista previa en vivo', async () => {
     const a = await open(); const doc = a.window.document;
     const total = $$(a, '.mo-prod').length; expect(total).toBe(a.ev('PRODUCTS.filter(p=>!p.recetaOnly).length'));
