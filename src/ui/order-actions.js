@@ -26,6 +26,7 @@ export function installOrderActions(w = window) {
     for (const n of [15, 30, 45, 60]) { const b = el('button', n + ' min'); b.type = 'button'; b.onclick = () => { minutes.value = n; update(); }; quick.append(b); }
     body.append(quick);
     const phone = field(body, 'WhatsApp del cliente', 'tel', order.customerPhone || ''); phone.autocomplete = 'tel'; phone.maxLength = 80;
+    let shownPhone = order.customerPhone || '';
     body.append(el('small', 'Revisá el código de país. El teléfono se guarda solo en este pedido. Podés guardar el tiempo sin enviar un mensaje.'));
     const preview = el('textarea'); preview.readOnly = true; preview.rows = 8; preview.setAttribute('aria-label', 'Vista previa de la confirmación'); body.append(preview);
     body.append(el('small', 'El botón abre WhatsApp con el texto listo. El envío lo confirmás allí; abrirlo no acredita un pago ni cambia el estado de preparación.'));
@@ -40,7 +41,11 @@ export function installOrderActions(w = window) {
       if (current !== order) {
         // Si cambió algo que va en el mensaje (productos, total, entrega…), se muestra el texto nuevo antes de abrir WhatsApp.
         const changed = confirmationMessage(current, { store: business, minutes: minutes.value }) !== confirmationMessage(order, { store: business, minutes: minutes.value });
-        order = current; update();
+        // Si llegó otro teléfono y no se editó el campo, se muestra el nuevo en vez de pisarlo con el viejo.
+        const newPhone = current.customerPhone || '', phoneChanged = newPhone !== shownPhone && phone.value.trim() === shownPhone.trim();
+        if (phoneChanged) phone.value = newPhone;
+        shownPhone = newPhone; order = current; update();
+        if (phoneChanged) { api.setError('El teléfono del pedido cambió mientras la ventana estaba abierta. Revisalo y volvé a tocar el botón.'); return false; }
         if (open && changed) { api.setError('El pedido cambió mientras la ventana estaba abierta. Revisá el mensaje actualizado y volvé a tocar el botón.'); return false; }
       }
       const estimate = estimateSnapshot(minutes.value);
@@ -58,7 +63,10 @@ export function installOrderActions(w = window) {
         api.busy(false);
         if (!opened) { api.setError('No se pudo abrir WhatsApp. Permití la apertura de esa ventana o guardá el tiempo y reintentá.'); return false; }
       }
-      if (live(order, project) !== order || !active(order)) return false;
+      // Mientras se abría WhatsApp pudo llegar otra sincronización: se guarda en el pedido vigente o se avisa, nunca en silencio.
+      const after = live(order, project);
+      if (!after || !active(after)) { api.setError(opened ? 'WhatsApp se abrió, pero el pedido cambió mientras tanto y no se guardó el tiempo. Cerrá esta ventana y revisalo.' : 'El pedido o el proyecto cambió. Cerrá esta ventana y revisalo.'); return false; }
+      order = after;
       const history = order.fulfillmentEstimateHistory || (order.fulfillmentEstimate ? [{ ...order.fulfillmentEstimate }] : []);
       order.fulfillmentEstimate = estimate;
       order.fulfillmentEstimateHistory = [...history, { ...estimate }];

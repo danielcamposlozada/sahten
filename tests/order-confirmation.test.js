@@ -160,3 +160,65 @@ it('confirmar cobro: si el importe cambió mientras se confirmaba, no llama al s
     expect(w.sahtenAlert).toHaveBeenCalledOnce(); expect(w.sahtenOrders()[0].paymentStatus).toBe('pending');
   } finally { w.close(); }
 });
+it('confirmación en la app de escritorio: si la sincronización llega mientras se abre WhatsApp, guarda en el pedido vigente', async () => {
+  const { window: w } = await openApp(); try {
+    const o = seed(w); w.SAHTEN.desktop = { openExternal: vi.fn(async () => { resync(w); }) };
+    w.SAHTEN.orderActions.confirm(o.id); input(w, 'Tiempo estimado (minutos)', '30');
+    action(w, 'Guardar y abrir WhatsApp'); await tick();
+    expect(w.SAHTEN.desktop.openExternal).toHaveBeenCalledOnce(); expect(w.document.querySelector('.sd-error')).toBeNull();
+    expect(w.sahtenOrders()[0]).toMatchObject({ fulfillmentEstimate: { minutes: 30 }, whatsappConfirmation: { minutes: 30 } });
+  } finally { delete w.SAHTEN?.desktop; w.close(); }
+});
+it('confirmación en la app de escritorio: si el pedido se entregó mientras se abría WhatsApp, avisa en vez de callar', async () => {
+  const { window: w } = await openApp(); try {
+    const o = seed(w); w.SAHTEN.desktop = { openExternal: vi.fn(async () => { resync(w, "c[0].status='retirado';"); }) };
+    w.SAHTEN.orderActions.confirm(o.id); input(w, 'Tiempo estimado (minutos)', '30');
+    action(w, 'Guardar y abrir WhatsApp'); await tick();
+    expect(w.document.querySelector('.sd-error').textContent).toContain('WhatsApp se abrió'); expect(w.sahtenOrders()[0].fulfillmentEstimate).toBeUndefined();
+  } finally { delete w.SAHTEN?.desktop; w.close(); }
+});
+it('si la sincronización trae otro teléfono y el campo no se editó, lo muestra antes de guardar', async () => {
+  const { window: w } = await openApp(); try {
+    const o = seed(w); w.open = vi.fn(() => ({})); w.SAHTEN.orderActions.confirm(o.id); input(w, 'Tiempo estimado (minutos)', '30');
+    resync(w, "c[0].customerPhone='+5491199999999';");
+    action(w, 'Guardar y abrir WhatsApp'); await tick();
+    expect(w.open).not.toHaveBeenCalled(); expect(w.document.querySelector('.sd-error').textContent).toContain('teléfono');
+    expect([...w.document.querySelectorAll('.order-contact-form input[type=tel]')][0].value).toBe('+5491199999999');
+    action(w, 'Guardar y abrir WhatsApp'); await tick();
+    expect(w.open).toHaveBeenCalledOnce(); expect(w.sahtenOrders()[0].customerPhone).toBe('+5491199999999');
+  } finally { w.close(); }
+});
+it('si el teléfono se editó a mano, se respeta aunque la sincronización traiga otro', async () => {
+  const { window: w } = await openApp(); try {
+    const o = seed(w); w.SAHTEN.orderActions.confirm(o.id); input(w, 'Tiempo estimado (minutos)', '30'); input(w, 'WhatsApp del cliente', '+5491177777777');
+    resync(w, "c[0].customerPhone='+5491199999999';");
+    action(w, 'Guardar tiempo'); await tick();
+    expect(w.document.querySelector('.sd-error')).toBeNull(); expect(w.sahtenOrders()[0].customerPhone).toBe('+5491177777777');
+  } finally { w.close(); }
+});
+it('confirmar cobro: no llama a la tienda si el pedido vigente cambió de referencia web o quedó cancelado', async () => {
+  for (const change of ["c[0].remoteId='web-otro';", "c[0].status='cancelado';"]) {
+    const { window: w } = await openApp(); try {
+      const o = seed(w, { paymentMethod: 'efectivo', paymentStatus: 'pending' });
+      w.sahtenConfirm = vi.fn(async () => { resync(w, change); return true; }); w.SAHTEN.online.controller.confirmOrderCollection = vi.fn();
+      await w.SAHTEN.orderActions.collect(o.id);
+      expect(w.SAHTEN.online.controller.confirmOrderCollection, change).not.toHaveBeenCalled();
+    } finally { w.close(); }
+  }
+});
+it('si cambia el proyecto abierto, ninguna ventana usa el pedido del otro proyecto', async () => {
+  const { window: w } = await openApp(); try {
+    const o = seed(w, { paymentMethod: 'efectivo', paymentStatus: 'pending' });
+    const otro = () => Object.defineProperty(w.SAHTEN.project.session, 'id', { get: () => 'otro-proyecto', configurable: true });
+    // Confirmación
+    w.SAHTEN.orderActions.confirm(o.id); input(w, 'Tiempo estimado (minutos)', '30'); otro();
+    action(w, 'Guardar tiempo'); await tick();
+    expect(w.document.querySelector('.sd-error').textContent).toContain('cambió'); expect(w.sahtenOrders()[0].fulfillmentEstimate).toBeUndefined();
+    action(w, 'Volver'); await tick(); delete w.SAHTEN.project.session.id;
+    // Cobro: la tienda confirma pero el proyecto ya es otro -> no anota y avisa
+    w.sahtenConfirm = vi.fn(async () => true); w.sahtenAlert = vi.fn();
+    w.SAHTEN.online.controller.confirmOrderCollection = vi.fn(async () => { otro(); return { paid: true, confirmedAt: 'x' }; });
+    await w.SAHTEN.orderActions.collect(o.id);
+    expect(w.sahtenOrders()[0].paymentStatus).toBe('pending'); expect(w.sahtenAlert).toHaveBeenCalledOnce();
+  } finally { w.close(); }
+});

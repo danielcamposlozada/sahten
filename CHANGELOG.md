@@ -2,7 +2,7 @@
 
 ## Sin publicar
 
-- App, pedidos de la tienda: «Guardar tiempo», «Guardar y abrir WhatsApp», «Cancelar pedido» y «Confirmar cobro» ya no fallan con «El pedido o el proyecto cambió» cuando la sincronización automática llega con la ventana abierta y el pedido sigue igual. Si cambió algo que va en el mensaje (productos, total, entrega), se muestra el texto actualizado antes de abrir WhatsApp. «Confirmar cobro» no llama a la tienda si el importe cambió mientras se confirmaba, y si la tienda ya confirmó el pago lo anota en el pedido aunque haya llegado una sincronización (antes podía quedar sin anotar en este equipo y sin aviso). Si el pedido desapareció, ya no está activo o cambió el proyecto, sigue frenando como antes.
+- App, pedidos de la tienda: «Guardar tiempo», «Guardar y abrir WhatsApp», «Cancelar pedido» y «Confirmar cobro» ya no fallan con «El pedido o el proyecto cambió» cuando la sincronización automática llega con la ventana abierta y el pedido sigue igual. Si cambió algo que va en el mensaje (productos, total, entrega), se muestra el texto actualizado antes de abrir WhatsApp. «Confirmar cobro» no llama a la tienda si el importe cambió mientras se confirmaba, y si la tienda ya confirmó el pago lo anota enseguida aunque haya llegado una sincronización (antes podía tardar hasta el siguiente refresco y sin aviso). Si cambió el teléfono del pedido y no lo editaste, se muestra el nuevo antes de guardar. En la app de escritorio, si el pedido cambió mientras se abría WhatsApp, se avisa en vez de no guardar nada. Si el pedido desapareció, ya no está activo o cambió el proyecto, sigue frenando como antes.
 
 ## 0.4.57
 
