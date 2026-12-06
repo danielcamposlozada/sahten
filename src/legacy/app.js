@@ -146,30 +146,30 @@ function renderCostReceta() {
     const envRows = p.packaging.length ? p.packaging.map(row => {
       const env = row.envId ? ENVASES.find(x=>x.id===row.envId) : null;
       const cost = calcEnvCost(row);
-      return `<tr><td colspan="3" style="color:var(--accent)">${env ? env.name : (row.n||'\u2014')} ${row.qty>1?'\u00d7'+row.qty:''}</td><td class="r">${fmt(cost)}</td><td></td></tr>`;
+      return `<tr><td colspan="3" style="color:var(--accent-text)">${env ? env.name : (row.n||'\u2014')} ${row.qty>1?'\u00d7'+row.qty:''}</td><td class="r">${fmt(cost)}</td><td></td></tr>`;
     }).join('') : '';
 
     const comboRows = (p.combos||[]).length ? (p.combos||[]).map(row => {
       const tgt = row.prodId ? PRODUCTS.find(x=>x.id===row.prodId) : null;
       const cost = calcComboCost(row);
-      return `<tr><td colspan="3" style="color:var(--accent);font-weight:600">\u21b3 ${tgt?tgt.name:(row.prodId||'\u2014')} \u00d7${row.frac||1}</td><td class="r" style="color:var(--accent)">${fmt(cost)}</td><td></td></tr>`;
+      return `<tr><td colspan="3" style="color:var(--accent-text);font-weight:600">\u21b3 ${tgt?tgt.name:(row.prodId||'\u2014')} \u00d7${row.frac||1}</td><td class="r" style="color:var(--accent-text)">${fmt(cost)}</td><td></td></tr>`;
     }).join('') : '';
 
     return `<div class="cr-product-card ${isExp?'expanded':''}" style="border-left-color:${isExp?tierObj.color:'var(--border)'}">
       <div class="cr-product-header" onclick="crToggle('${p.id}')">
         <div style="display:flex;align-items:center;gap:12px;min-width:0">${SAHTEN.photos.thumb(p.id,p.name,{size:48,del:false})}<div>
-          <div class="cr-product-name">${p.star?'\u2b50 ':''}<span class="cr-name-text">${p.name}</span>${SAHTEN.pricing.badge(p)} <span class="cr-cat-badge" style="background:${tierObj.color}22;color:${tierObj.color}">${p.tier} \u00d7${tierObj.factor}</span>${p.category?'<span onclick="event.stopPropagation();editCategoryInline('+idx+',this)" style="font-size:10px;background:var(--accent);color:#fff;border-radius:99px;padding:1px 7px;margin-left:5px;font-weight:600;cursor:pointer">'+p.category+'</span>':'<span onclick="event.stopPropagation();editCategoryInline('+idx+',this)" style="font-size:10px;background:rgba(150,150,150,0.15);color:var(--muted);border-radius:99px;padding:1px 7px;margin-left:5px;font-weight:500;cursor:pointer">+ categoría</span>'}${p.recetaOnly?'<span style="font-size:10px;background:rgba(107,124,108,0.12);color:var(--muted);border:1px solid rgba(107,124,108,0.25);border-radius:99px;padding:1px 7px;margin-left:5px;font-weight:500">🔒 interna</span>':'<span style="font-size:10px;background:rgba(42,125,46,0.12);color:var(--green);border:1px solid rgba(42,125,46,0.3);border-radius:99px;padding:1px 7px;margin-left:5px;font-weight:500">📋 menú</span>'}</div>
+          <div class="cr-product-name">${p.star?'\u2b50 ':''}<span class="cr-name-text">${p.name}</span>${SAHTEN.pricing.badge(p)} <span class="cr-cat-badge" style="background:${tierObj.color}22;color:${tierObj.color}">${p.tier} \u00d7${tierObj.factor}</span>${p.category?'<span onclick="event.stopPropagation();editCategoryInline('+idx+',this)" style="font-size:10px;background:var(--accent);color:var(--on-accent);border-radius:99px;padding:1px 7px;margin-left:5px;font-weight:600;cursor:pointer">'+p.category+'</span>':'<span onclick="event.stopPropagation();editCategoryInline('+idx+',this)" style="font-size:10px;background:rgba(150,150,150,0.15);color:var(--muted);border-radius:99px;padding:1px 7px;margin-left:5px;font-weight:500;cursor:pointer">+ categoría</span>'}${p.recetaOnly?'<span style="font-size:10px;background:rgba(107,124,108,0.12);color:var(--muted);border:1px solid rgba(107,124,108,0.25);border-radius:99px;padding:1px 7px;margin-left:5px;font-weight:500">🔒 interna</span>':'<span style="font-size:10px;background:rgba(42,125,46,0.12);color:var(--green);border:1px solid rgba(42,125,46,0.3);border-radius:99px;padding:1px 7px;margin-left:5px;font-weight:500">📋 menú</span>'}</div>
           <div class="cr-meta"><span class="cr-meta-item">${p.ingredients.length} ing. \u00b7 ${p.packaging.length} env.${(p.combos||[]).length?' \u00b7 '+(p.combos||[]).length+' combo':''}</span></div>
         </div>
         </div>
         <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px">
-          ${getPorc(p)>1?`<div style="font-size:10px;background:rgba(242,140,0,0.15);color:var(--accent);padding:2px 8px;border-radius:99px;font-weight:600;margin-bottom:2px">✂ ÷${getPorc(p).toFixed(getPorc(p)%1===0?0:2)} ${p.porcionLabel||'porciones'}</div>
-          <div class="cr-cost-main" style="color:var(--accent)">${fmt(costPerUnit(p))}<span style="font-size:10px;font-weight:400;color:var(--muted)"> /${p.porcionLabel||'porción'}</span></div>
+          ${getPorc(p)>1?`<div style="font-size:10px;background:rgba(242,140,0,0.15);color:var(--accent-text);padding:2px 8px;border-radius:99px;font-weight:600;margin-bottom:2px">✂ ÷${getPorc(p).toFixed(getPorc(p)%1===0?0:2)} ${p.porcionLabel||'porciones'}</div>
+          <div class="cr-cost-main" style="color:var(--accent-text)">${fmt(costPerUnit(p))}<span style="font-size:10px;font-weight:400;color:var(--muted)"> /${p.porcionLabel||'porción'}</span></div>
           <div style="font-size:10px;color:var(--muted);text-decoration:line-through">${fmt(tot)} receta completa</div>`:`<div class="cr-cost-main">${fmt(tot)}</div>`}
           <div class="cr-cost-usd">USD ${(costPerUnit(p)/usd).toFixed(2)}</div>
           <div style="display:flex;gap:4px;margin-top:2px">
             <span style="font-size:10px;background:rgba(35,83,40,0.1);color:var(--primary);padding:1px 6px;border-radius:4px">Ing: ${fmt(ingCost)}</span>${merchCost>0?`<span style="font-size:10px;padding:1px 6px">Mercadería: ${fmt(merchCost)}</span>`:''}
-            <span style="font-size:10px;background:rgba(242,140,0,0.1);color:var(--accent);padding:1px 6px;border-radius:4px">Env: ${fmt(pkgCost)}</span>
+            <span style="font-size:10px;background:rgba(242,140,0,0.1);color:var(--accent-text);padding:1px 6px;border-radius:4px">Env: ${fmt(pkgCost)}</span>
             ${cmbCost>0?`<span style="font-size:10px;background:rgba(22,160,133,0.1);color:#16a085;padding:1px 6px;border-radius:4px">Cmb: ${fmt(cmbCost)}</span>`:''}
           </div>
         </div>
@@ -194,7 +194,7 @@ function renderCostReceta() {
             ${envRows}
             ${comboRows}
             <tr class="total-row"><td colspan="3" style="color:var(--primary)">COSTO TOTAL RECETA</td><td class="r" style="color:var(--primary)">${fmt(tot)}</td><td style="font-size:10px;color:var(--muted)">USD ${(tot/usd).toFixed(2)}</td></tr>
-            ${getPorc(p)>1?`<tr style="background:rgba(242,140,0,0.06)"><td colspan="3" style="color:var(--accent);font-weight:700">✂ COSTO POR ${(p.porcionLabel||'PORCIÓN').toUpperCase()} (÷${getPorc(p).toFixed(getPorc(p)%1===0?0:2)})</td><td class="r" style="color:var(--accent);font-weight:700">${fmt(costPerUnit(p))}</td><td style="font-size:10px;color:var(--muted)">USD ${(costPerUnit(p)/usd).toFixed(2)}</td></tr>`:''}
+            ${getPorc(p)>1?`<tr style="background:rgba(242,140,0,0.06)"><td colspan="3" style="color:var(--accent-text);font-weight:700">✂ COSTO POR ${(p.porcionLabel||'PORCIÓN').toUpperCase()} (÷${getPorc(p).toFixed(getPorc(p)%1===0?0:2)})</td><td class="r" style="color:var(--accent-text);font-weight:700">${fmt(costPerUnit(p))}</td><td style="font-size:10px;color:var(--muted)">USD ${(costPerUnit(p)/usd).toFixed(2)}</td></tr>`:''}
           </tbody>
         </table>
       </div>
@@ -280,7 +280,7 @@ function ingPriceLabels(ing) {
 
 function marginColor(pct) {
   if(pct>=0.45) return {bg:'#d6eed7',text:'#235328'};
-  if(pct>=0.30) return {bg:'#fef9e7',text:'#d68910'};
+  if(pct>=0.30) return {bg:'#fef9e7',text:'var(--warn-text)'};
   return {bg:'#fde8e6',text:'#c0392b'};
 }
 function destroyChart(id) { if(charts[id]){charts[id].destroy();delete charts[id];} }
@@ -808,9 +808,9 @@ function renderProductos() {
       <td><input type="checkbox" class="prod-cb" ${selectedSet.has(i)?'checked':''} onchange="toggleProd(${i},this.checked)"></td>
       <td style="min-width:220px;max-width:220px;width:220px"><div style="display:flex;align-items:center;gap:8px">${SAHTEN.photos.thumb(p.id,p.name,{size:36,del:false})}<input class="inline-edit" value="${p.name}" style="width:100%;min-width:0" oninput="PRODUCTS[${i}].name=this.value">${discLabel}${SAHTEN.pricing.badge(p)}</div>${SAHTEN.salesAvailability.controls(p)}</td>
       <td data-col="etiquetas"><div class="prod-tags-wrap">${tagsHtml}${addTagBtn}</div></td>
-      <td data-col="categoria"><span class="cat-pill" onclick="editCategoryInline(${i},this)" style="display:inline-block;background:var(--accent);color:#fff;border-radius:99px;padding:2px 10px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap">${p.category||'Sin categoría'}</span></td>
+      <td data-col="categoria"><span class="cat-pill" onclick="editCategoryInline(${i},this)" style="display:inline-block;background:var(--accent);color:var(--on-accent);border-radius:99px;padding:2px 10px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap">${p.category||'Sin categoría'}</span></td>
       <td data-col="estrella" style="text-align:center"><button class="star-toggle-btn${p.star?' active':''}" onclick="PRODUCTS[${i}].star=!PRODUCTS[${i}].star;renderProductos();renderDashboard()" title="${p.star?'Quitar estrella':'Marcar como estrella'}">${p.star?'⭐':'☆'}</button></td>
-      <td data-col="costo_receta" class="price-cell">${p.porciones>1 ? `<div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:10px;color:var(--muted);text-decoration:line-through">${fmt(totalCost(p))} receta</span><span style="color:var(--green);font-weight:700">${fmt(costPerUnit(p))}/${p.porcionLabel||'porción'}</span><span style="font-size:9px;background:rgba(242,140,0,0.15);color:var(--accent);border-radius:99px;padding:1px 5px;font-weight:600">÷${getPorc(p).toFixed(getPorc(p)%1===0?0:2)} ${p.porcionLabel||'porc.'}</span></div>` : fmt(totalCost(p))}</td>
+      <td data-col="costo_receta" class="price-cell">${p.porciones>1 ? `<div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:10px;color:var(--muted);text-decoration:line-through">${fmt(totalCost(p))} receta</span><span style="color:var(--green);font-weight:700">${fmt(costPerUnit(p))}/${p.porcionLabel||'porción'}</span><span style="font-size:9px;background:rgba(242,140,0,0.15);color:var(--accent-text);border-radius:99px;padding:1px 5px;font-weight:600">÷${getPorc(p).toFixed(getPorc(p)%1===0?0:2)} ${p.porcionLabel||'porc.'}</span></div>` : fmt(totalCost(p))}</td>
       <td data-col="costo_total" class="price-cell">${fmt(tc+gfa)} <span style="font-size:10px;color:var(--muted)">GF:${fmt(gfa)}</span></td>
       <td data-col="tier"><select class="tier-select" onchange="if(PRODUCTS[${i}].pricingMode?.mostrador==='calculated'){PRODUCTS[${i}].formulaTierByChannel.mostrador=this.value}else{PRODUCTS[${i}].tier=this.value}renderProductos();renderDashboard()">${tierOpts}</select></td>
       <td data-col="gf_prod">
@@ -824,7 +824,7 @@ function renderProductos() {
             onchange="const v=parseFloat(this.value);PRODUCTS[${i}].gfPctOverride=(isNaN(v)||v===100)?null:v;renderProductos();renderDashboard()">
           <span style="font-size:11px;color:var(--muted)">%</span>
           <!-- valor asignado -->
-          <span style="font-family:'DM Mono',monospace;font-size:13px;font-weight:700;color:${p.gfPctOverride!=null&&p.gfPctOverride!==100?'var(--accent)':'var(--ink)'}">
+          <span style="font-family:'DM Mono',monospace;font-size:13px;font-weight:700;color:${p.gfPctOverride!=null&&p.gfPctOverride!==100?'var(--accent-text)':'var(--ink)'}">
             ${fmt(gfa)}
           </span>
           <!-- reset btn — solo si hay override -->
@@ -970,7 +970,7 @@ function renderProdGrid(indices) {
       +   '</div>'
       +   '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0">'
       +     (p.star ? '<span class="prod-card-star">⭐</span>' : '')
-      +     (p.category ? '<span style="background:var(--accent);color:#fff;border-radius:99px;padding:2px 8px;font-size:10px;font-weight:600">' + p.category + '</span>' : '')
+      +     (p.category ? '<span style="background:var(--accent);color:var(--on-accent);border-radius:99px;padding:2px 8px;font-size:10px;font-weight:600">' + p.category + '</span>' : '')
       +   '</div>'
       + '</div>'
       // Costs
@@ -985,7 +985,7 @@ function renderProdGrid(indices) {
       +   '<span class="prod-card-margin" style="background:'+mc.bg+';color:'+mc.text+'">' + (marg*100).toFixed(1) + '%</span>'
       +   '<div class="prod-card-actions">'
       +     '<button class="btn" style="padding:4px 9px;font-size:12px" onclick="openModal('+i+')">Detalle</button>'
-      +     '<button class="btn" style="padding:4px 9px;font-size:12px;color:var(--accent);border-color:var(--accent)" onclick="openRecipe('+i+')">Receta</button>'
+      +     '<button class="btn" style="padding:4px 9px;font-size:12px;color:var(--accent-text);border-color:var(--accent)" onclick="openRecipe('+i+')">Receta</button>'
       +   '</div>'
       + '</div>'
       + '</div>';
@@ -1231,7 +1231,7 @@ function npUpdateProgress() {
   btn.style.cursor   = ready ? 'pointer' : 'not-allowed';
   bar.style.width    = ready ? '50%' : '0%';
   dot2.style.background = ready ? 'rgba(242,140,0,0.25)' : 'var(--border)';
-  dot2.style.color      = ready ? 'var(--accent)' : 'var(--muted)';
+  dot2.style.color      = ready ? 'var(--accent-text)' : 'var(--muted)';
 }
 
 function npGoStep2() {
@@ -1262,7 +1262,7 @@ function npGoStep2() {
   document.getElementById('np-created-name').textContent = '✅ "' + name + '" creado';
   document.getElementById('np-progress').style.width = '100%';
   document.getElementById('np-step2-dot').style.background = 'var(--accent)';
-  document.getElementById('np-step2-dot').style.color = 'white';
+  document.getElementById('np-step2-dot').style.color = 'var(--on-accent)';
 
   // Pequeño delay para mostrar la transición, luego abrir el editor
   setTimeout(() => {
@@ -1335,7 +1335,7 @@ function openModal(i) {
       </div>
       ${commRate>0 ? `
       <div style="background:#fff8e1;border:1px solid rgba(242,140,0,0.3);border-radius:8px;padding:10px 12px;margin-top:8px">
-        <div style="font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px">
+        <div style="font-size:11px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px">
           ✦ Com. venta global ${(commRate*100).toFixed(1)}% — aplicada sobre el precio final de cada canal (después del sobrecargo)
         </div>
         <div style="display:flex;flex-direction:column;gap:5px">
@@ -1344,9 +1344,9 @@ function openModal(i) {
               <span style="color:var(--muted);min-width:90px">${ch.name}</span>
               <span style="font-family:'DM Mono',monospace;color:var(--ink)">${fmt(Math.round(ch.cpPreComm/50)*50)}</span>
               <span style="color:var(--muted);padding:0 6px">×</span>
-              <span style="font-weight:600;color:var(--accent)">${(commRate*100).toFixed(1)}%</span>
+              <span style="font-weight:600;color:var(--accent-text)">${(commRate*100).toFixed(1)}%</span>
               <span style="color:var(--muted);padding:0 6px">=</span>
-              <span style="font-family:'DM Mono',monospace;font-weight:700;color:var(--accent)">+${fmt(ch.commAdd)}</span>
+              <span style="font-family:'DM Mono',monospace;font-weight:700;color:var(--accent-text)">+${fmt(ch.commAdd)}</span>
               <span style="margin-left:6px;font-family:'DM Mono',monospace;font-weight:700;color:var(--primary)">→ ${fmt(ch.cpFinal)}</span>
             </div>`).join('')}
         </div>
@@ -1509,22 +1509,22 @@ function renderSubCombosPanel(i, j, row, target) {
     const isOv = ov.qty != null || ov.unit != null;
     const effectiveRow = Object.assign({}, sc, {qty: effQty, unit: effUnit});
     const scCost = calcComboCost(effectiveRow, new Set([row.prodId]));
-    const ovBadge = isOv ? '<span style="font-size:9px;background:rgba(242,140,0,0.15);color:var(--accent);border-radius:99px;padding:1px 5px;margin-left:4px;font-weight:700">override</span>' : '';
+    const ovBadge = isOv ? '<span style="font-size:9px;background:rgba(242,140,0,0.15);color:var(--accent-text);border-radius:99px;padding:1px 5px;margin-left:4px;font-weight:700">override</span>' : '';
     const ovBtn   = isOv ? '<button onclick="const ov2=PRODUCTS['+i+'].combos['+j+'].comboOverrides||{};delete ov2['+k+'];recalcAndRender('+i+')" style="border:none;background:none;cursor:pointer;font-size:10px;color:var(--muted);padding:0" title="Quitar override">↺</button>' : '';
     const unitOpts = COMBO_UNITS_SC.map(function(u){ return '<option value="'+u+'"'+(effUnit===u?' selected':'')+'>'+u+'</option>'; }).join('');
     subRows += '<div style="display:flex;align-items:center;gap:7px;padding:6px 12px 6px 28px;border-top:1px solid rgba(242,140,0,0.15);flex-wrap:wrap;background:'+(isOv?'rgba(242,140,0,0.04)':'transparent')+'">'
-      + '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.5" style="flex-shrink:0;opacity:0.5"><polyline points="9 18 15 12 9 6"/></svg>'
+      + '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" stroke-width="2.5" style="flex-shrink:0;opacity:0.5"><polyline points="9 18 15 12 9 6"/></svg>'
       + '<span style="font-size:11px;color:var(--ink);flex:1;min-width:100px">'+scName+ovBadge+'</span>'
       + '<div style="display:flex;align-items:center;gap:4px">'
       + '<input type="number" min="0" step="any" value="'+effQty+'" style="width:60px;border:1px solid '+(isOv?'var(--accent)':'var(--border)')+';border-radius:5px;padding:3px 6px;font-family:\'DM Mono\',monospace;font-size:12px;text-align:center;outline:none" onchange="setComboOverride('+i+','+j+','+k+',\'qty\',parseFloat(this.value)||0)">'
       + '<select style="border:1px solid var(--border);border-radius:5px;padding:3px 5px;font-size:11px;background:white;outline:none" onchange="setComboOverride('+i+','+j+','+k+',\'unit\',this.value)">'+unitOpts+'</select>'
-      + '<span style="font-family:\'DM Mono\',monospace;font-size:11px;color:var(--accent);min-width:54px;text-align:right">'+fmt(scCost)+'</span>'
+      + '<span style="font-family:\'DM Mono\',monospace;font-size:11px;color:var(--accent-text);min-width:54px;text-align:right">'+fmt(scCost)+'</span>'
       + ovBtn
       + '</div></div>';
   });
   return '<div style="border:1px solid rgba(242,140,0,0.25);border-top:none;border-radius:0 0 7px 7px;background:rgba(242,140,0,0.02);margin-top:-2px">'
     + '<div style="padding:5px 10px;display:flex;align-items:center;justify-content:space-between">'
-    + '<button id="sc-btn-'+i+'-'+j+'" onclick="toggleSubCombos('+i+','+j+')" style="border:none;background:none;cursor:pointer;font-size:10px;color:var(--accent);font-weight:600;padding:0;font-family:\'DM Sans\',sans-serif">&#9658; sub-combos ('+subCombos.length+')</button>'
+    + '<button id="sc-btn-'+i+'-'+j+'" onclick="toggleSubCombos('+i+','+j+')" style="border:none;background:none;cursor:pointer;font-size:10px;color:var(--accent-text);font-weight:600;padding:0;font-family:\'DM Sans\',sans-serif">&#9658; sub-combos ('+subCombos.length+')</button>'
     + '<span style="font-size:9px;color:var(--muted)">Edit\u00e1 solo para este producto</span>'
     + '</div>'
     + '<div id="sub-combos-'+i+'-'+j+'" style="display:none">'+subRows+'</div>'
@@ -1570,13 +1570,13 @@ function renderRecipeBody() {
   const _unitOpts   = ['g','kg','ml','L','u'].map(u=>`<option value="${u}" ${_effUnit===u?'selected':''}>${u}</option>`).join('');
   const _pesoBadge  = !_isManual && _aw
     ? '<span style="font-size:9px;background:rgba(35,83,40,0.1);color:var(--primary);border-radius:99px;padding:1px 7px;font-weight:700">⚡ AUTO</span>'
-    : '<span style="font-size:9px;background:rgba(242,140,0,0.1);color:var(--accent);border-radius:99px;padding:1px 7px;font-weight:600">MANUAL</span>';
+    : '<span style="font-size:9px;background:rgba(242,140,0,0.1);color:var(--accent-text);border-radius:99px;padding:1px 7px;font-weight:600">MANUAL</span>';
   const _pesoBtn    = !_isManual
     ? `<button onclick="togglePesoManual(${i})" title="Cambiar a ingreso manual" style="margin-left:auto;border:1px solid var(--border);border-radius:5px;background:white;cursor:pointer;padding:2px 7px;font-size:10px;color:var(--muted);font-family:'DM Sans',sans-serif">✏ Manual</button>`
     : `<button onclick="togglePesoManual(${i})" title="Volver a cálculo automático" style="margin-left:auto;border:1px solid var(--border);border-radius:5px;background:rgba(35,83,40,0.06);cursor:pointer;padding:2px 7px;font-size:10px;color:var(--primary);font-weight:600;font-family:'DM Sans',sans-serif">⚡ Auto</button>`;
   const _pesoBody   = (!_isManual && _aw)
     ? `<div style="font-family:'DM Mono',monospace;font-size:22px;font-weight:700;color:var(--primary);text-align:center;padding:4px 0">${_aw.display}</div><div style="font-size:10px;color:var(--muted);text-align:center;margin-top:3px">Suma de ingredientes + combos incluidos</div>`
-    : `<div style="display:flex;align-items:center;gap:6px"><input type="number" min="0" step="any" placeholder="ej: 6" value="${_effVal}" style="flex:1;border:1.5px solid rgba(242,140,0,0.5);border-radius:6px;padding:6px 9px;font-family:'DM Mono',monospace;font-size:16px;font-weight:700;color:var(--accent);outline:none;text-align:center;background:white;min-width:0" onchange="PRODUCTS[${i}].pesoTotal=this.value;recalcAndRender(${i})"><select style="border:1.5px solid rgba(242,140,0,0.4);border-radius:6px;padding:6px 8px;font-size:13px;font-family:'DM Sans',sans-serif;background:white;outline:none;color:var(--ink);font-weight:600" onchange="PRODUCTS[${i}].pesoUnit=this.value;recalcAndRender(${i})">${_unitOpts}</select></div>${!_aw?'<div style="font-size:10px;color:var(--muted);margin-top:5px">Cantidad total que produce esta receta</div>':''}`;
+    : `<div style="display:flex;align-items:center;gap:6px"><input type="number" min="0" step="any" placeholder="ej: 6" value="${_effVal}" style="flex:1;border:1.5px solid rgba(242,140,0,0.5);border-radius:6px;padding:6px 9px;font-family:'DM Mono',monospace;font-size:16px;font-weight:700;color:var(--accent-text);outline:none;text-align:center;background:white;min-width:0" onchange="PRODUCTS[${i}].pesoTotal=this.value;recalcAndRender(${i})"><select style="border:1.5px solid rgba(242,140,0,0.4);border-radius:6px;padding:6px 8px;font-size:13px;font-family:'DM Sans',sans-serif;background:white;outline:none;color:var(--ink);font-weight:600" onchange="PRODUCTS[${i}].pesoUnit=this.value;recalcAndRender(${i})">${_unitOpts}</select></div>${!_aw?'<div style="font-size:10px;color:var(--muted);margin-top:5px">Cantidad total que produce esta receta</div>':''}`;
   const _pesoBorder = (!_isManual && _aw) ? 'var(--primary)' : 'var(--border)';
   const _pesoCard   = `<div style="background:white;border:1px solid ${_pesoBorder};border-radius:8px;padding:10px 12px"><div style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted)">📦 Peso / vol. total del batch</span>${_pesoBadge}${_pesoBtn}</div>${_pesoBody}</div>`;
   // ────────────────────────────────────────────────────────────
@@ -1587,16 +1587,16 @@ function renderRecipeBody() {
     <div style="display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap">
       <div class="kpi" style="flex:1;min-width:100px"><div class="kpi-label">Ingredientes</div><div class="kpi-value" style="font-size:15px">${fmt(totIng)}</div></div>
       <div class="kpi" style="flex:1;min-width:100px"><div class="kpi-label">Envases</div><div class="kpi-value" style="font-size:15px">${fmt(totPack)}</div></div>
-      ${totCombo>0?`<div class="kpi" style="flex:1;min-width:100px;border-color:var(--accent)"><div class="kpi-label" style="color:var(--accent)">Combo / Sub-prod.</div><div class="kpi-value" style="font-size:15px;color:var(--accent)">${fmt(totCombo)}</div></div>`:''}
+      ${totCombo>0?`<div class="kpi" style="flex:1;min-width:100px;border-color:var(--accent)"><div class="kpi-label" style="color:var(--accent-text)">Combo / Sub-prod.</div><div class="kpi-value" style="font-size:15px;color:var(--accent-text)">${fmt(totCombo)}</div></div>`:''}
       ${(()=>{ const aw=calcAutoWeight(p); return aw?`<div class="kpi" style="flex:1;min-width:100px;border-color:var(--primary);background:rgba(35,83,40,0.04)"><div class="kpi-label" style="color:var(--primary)">⚡ Peso calculado</div><div class="kpi-value" style="font-size:15px;color:var(--primary)">${aw.display}</div></div>`:''; })()}
       <div class="kpi" style="flex:1;min-width:100px;background:rgba(35,83,40,0.06);border-color:var(--primary)"><div class="kpi-label" style="color:var(--primary)">Costo total receta</div><div class="kpi-value good" style="font-size:15px">${fmt(totTotal)}</div></div>
-      ${getPorc(p)>1?`<div class="kpi" style="flex:1;min-width:100px;background:rgba(242,140,0,0.06);border-color:var(--accent)"><div class="kpi-label" style="color:var(--accent)">✂ Costo por ${p.porcionLabel||'porción'}</div><div class="kpi-value" style="font-size:18px;color:var(--accent);font-weight:700">${fmt(totTotal/getPorc(p))}</div><div style="font-size:10px;color:var(--muted);margin-top:2px">receta ÷ ${getPorc(p).toFixed(getPorc(p)%1===0?0:2)} ${p.porcionLabel||'porciones'}</div></div>`:''}
+      ${getPorc(p)>1?`<div class="kpi" style="flex:1;min-width:100px;background:rgba(242,140,0,0.06);border-color:var(--accent)"><div class="kpi-label" style="color:var(--accent-text)">✂ Costo por ${p.porcionLabel||'porción'}</div><div class="kpi-value" style="font-size:18px;color:var(--accent-text);font-weight:700">${fmt(totTotal/getPorc(p))}</div><div style="font-size:10px;color:var(--muted);margin-top:2px">receta ÷ ${getPorc(p).toFixed(getPorc(p)%1===0?0:2)} ${p.porcionLabel||'porciones'}</div></div>`:''}
     </div>
 
     <!-- RENDIMIENTO / PORCIONES -->
     <div style="background:rgba(242,140,0,0.06);border:1.5px solid rgba(242,140,0,0.3);border-radius:10px;padding:14px 16px;margin-bottom:18px">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
         <span style="font-weight:600;font-size:13px;color:var(--ink)">Rendimiento de la receta</span>
         <span style="font-size:11px;color:var(--muted)">Definí el batch total y cuánto va en cada porción — el sistema calcula automáticamente.</span>
       </div>
@@ -1647,7 +1647,7 @@ function renderRecipeBody() {
               <!-- Cost card -->
               <div style="display:flex;flex-direction:column;gap:2px;background:rgba(242,140,0,0.06);border:1px solid rgba(242,140,0,0.25);border-radius:8px;padding:8px 14px;min-width:140px">
                 <span style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px">Costo por ${p.porcionLabel||'porción'}</span>
-                <span style="font-family:'DM Mono',monospace;font-size:20px;font-weight:700;color:var(--accent)">${fmt(totTotal/effP)}</span>
+                <span style="font-family:'DM Mono',monospace;font-size:20px;font-weight:700;color:var(--accent-text)">${fmt(totTotal/effP)}</span>
                 <span style="font-size:10px;color:var(--muted)">${fmt(totTotal)} ÷ ${effP.toFixed(effP%1===0?0:2)}</span>
               </div>
             </div>
@@ -1658,10 +1658,10 @@ function renderRecipeBody() {
                 <span style="font-size:11px;color:var(--muted);white-space:nowrap">🔥 Merma por cocción:</span>
                 <input type="number" min="0" max="99" step="1" placeholder="0"
                   value="${mermaVal||''}"
-                  style="width:58px;border:1.5px solid rgba(242,140,0,0.4);border-radius:6px;padding:4px 7px;font-family:'DM Mono',monospace;font-size:14px;font-weight:700;color:var(--accent);outline:none;text-align:center;background:white"
+                  style="width:58px;border:1.5px solid rgba(242,140,0,0.4);border-radius:6px;padding:4px 7px;font-family:'DM Mono',monospace;font-size:14px;font-weight:700;color:var(--accent-text);outline:none;text-align:center;background:white"
                   onchange="PRODUCTS[${i}].merma=parseFloat(this.value)||0;recalcAndRender(${i})">
                 <span style="font-size:11px;color:var(--muted)">%</span>
-                ${mermaVal>0?`<span style="font-size:10px;color:var(--accent);font-family:'DM Mono',monospace">${basePorc.toFixed(1)} → ${effP.toFixed(effP%1===0?0:2)} porc.</span>`:''}
+                ${mermaVal>0?`<span style="font-size:10px;color:var(--accent-text);font-family:'DM Mono',monospace">${basePorc.toFixed(1)} → ${effP.toFixed(effP%1===0?0:2)} porc.</span>`:''}
               </div>
               <div style="width:1px;height:18px;background:rgba(242,140,0,0.2)"></div>
               <!-- Manual override of final porciones -->
@@ -1684,13 +1684,13 @@ function renderRecipeBody() {
               <div style="display:flex;align-items:center;gap:6px">
                 <label style="font-size:12px;color:var(--muted)">Rinde:</label>
                 <input type="number" min="1" step="1" value="${p.porciones||1}"
-                  style="width:72px;border:1.5px solid rgba(242,140,0,0.5);border-radius:6px;padding:5px 8px;font-family:'DM Mono',monospace;font-size:15px;font-weight:700;color:var(--accent);outline:none;text-align:center;background:white"
+                  style="width:72px;border:1.5px solid rgba(242,140,0,0.5);border-radius:6px;padding:5px 8px;font-family:'DM Mono',monospace;font-size:15px;font-weight:700;color:var(--accent-text);outline:none;text-align:center;background:white"
                   onchange="const v=Math.max(1,parseInt(this.value)||1);PRODUCTS[${i}].porciones=v;recalcAndRender(${i})">
                 <span style="font-size:12px;color:var(--muted)">${p.porcionLabel||'porciones'}</span>
               </div>
               ${effP > 1 ? `<div style="background:rgba(242,140,0,0.06);border:1px solid rgba(242,140,0,0.25);border-radius:8px;padding:6px 12px;display:flex;flex-direction:column;gap:1px">
                 <span style="font-size:10px;color:var(--muted)">Costo por ${p.porcionLabel||'porción'}</span>
-                <span style="font-family:'DM Mono',monospace;font-size:18px;font-weight:700;color:var(--accent)">${fmt(totTotal/effP)}</span>
+                <span style="font-family:'DM Mono',monospace;font-size:18px;font-weight:700;color:var(--accent-text)">${fmt(totTotal/effP)}</span>
               </div>` : ''}
             </div>
           </div>`;
@@ -1772,7 +1772,7 @@ function renderRecipeBody() {
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
       <div style="display:flex;align-items:center;gap:8px">
         <span class="section-title" style="margin:0">Combo / Sub-productos</span>
-        <span style="font-size:10px;background:rgba(242,140,0,0.12);color:var(--accent);border:1px solid rgba(242,140,0,0.3);border-radius:99px;padding:2px 8px;font-weight:600">Referencia a otro ítem del menú</span>
+        <span style="font-size:10px;background:rgba(242,140,0,0.12);color:var(--accent-text);border:1px solid rgba(242,140,0,0.3);border-radius:99px;padding:2px 8px;font-weight:600">Referencia a otro ítem del menú</span>
       </div>
       <button class="btn btn-accent" style="padding:4px 10px;font-size:11px" onclick="addRC(${i})">+ Agregar</button>
     </div>
@@ -1797,7 +1797,7 @@ function renderRecipeBody() {
                 <div style="position:absolute;inset:0;border-radius:99px;background:${row.addPackaging!==false?'var(--accent)':'#ccc'};transition:background 0.2s"></div>
                 <div style="position:absolute;top:2px;left:${row.addPackaging!==false?'14px':'2px'};width:12px;height:12px;border-radius:50%;background:white;transition:left 0.2s"></div>
               </div>
-              <span style="font-size:8px;color:${row.addPackaging!==false?'var(--accent)':'var(--muted)'};font-weight:600;white-space:nowrap">📦 env.</span>
+              <span style="font-size:8px;color:${row.addPackaging!==false?'var(--accent-text)':'var(--muted)'};font-weight:600;white-space:nowrap">📦 env.</span>
             </div>
           </div>
           <!-- Selector de producto -->
@@ -1812,7 +1812,7 @@ function renderRecipeBody() {
           <div style="display:flex;align-items:center;gap:4px">
             <input type="number" min="0" step="any" placeholder="Cant."
               value="${row.qty||''}"
-              style="width:72px;border:1.5px solid rgba(242,140,0,0.5);border-radius:6px;padding:5px 8px;font-family:'DM Mono',monospace;font-size:13px;font-weight:600;color:var(--accent);outline:none;text-align:center;background:white"
+              style="width:72px;border:1.5px solid rgba(242,140,0,0.5);border-radius:6px;padding:5px 8px;font-family:'DM Mono',monospace;font-size:13px;font-weight:600;color:var(--accent-text);outline:none;text-align:center;background:white"
               onchange="if(!PRODUCTS[${i}].combos)PRODUCTS[${i}].combos=[];PRODUCTS[${i}].combos[${j}].qty=parseFloat(this.value)||0;recalcAndRender(${i})">
             <select style="border:1.5px solid rgba(242,140,0,0.4);border-radius:6px;padding:5px 7px;font-size:12px;font-family:'DM Sans',sans-serif;background:white;outline:none;color:var(--ink);font-weight:600"
               onchange="if(!PRODUCTS[${i}].combos)PRODUCTS[${i}].combos=[];PRODUCTS[${i}].combos[${j}].unit=this.value;recalcAndRender(${i})">
@@ -1821,7 +1821,7 @@ function renderRecipeBody() {
           </div>
           <!-- Costo calculado -->
           <div style="display:flex;flex-direction:column;align-items:flex-end;min-width:90px">
-            <span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--accent);font-weight:700">${fmt(cost)}</span>
+            <span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--accent-text);font-weight:700">${fmt(cost)}</span>
             ${ctx?`<span style="font-size:9px;color:var(--muted)">${ctx}</span>`:''}
           </div>
           <button class="remove-row-btn" onclick="PRODUCTS[${i}].combos.splice(${j},1);recalcAndRender(${i})">✕</button>
@@ -1993,7 +1993,7 @@ function renderProjChannelDist() {
         <span style="font-size:11px;color:var(--muted);min-width:100px">Total</span>
         <span class="ch-dist-total-pct" style="font-family:'DM Mono',monospace;font-size:14px;font-weight:700;color:${allOk?'var(--green)':'var(--red)'}">${total}%</span>
         <span class="ch-dist-total-status" style="font-size:11px;color:${allOk?'var(--green)':'var(--red)'}">${allOk?'✓ OK':'⚠ No suma 100%'}</span>
-        ${!allOk?`<button onclick="normalizeProjDist()" style="font-size:10px;padding:2px 8px;border-radius:5px;border:1px solid var(--accent);background:var(--secondary);color:var(--accent);cursor:pointer;font-family:'DM Sans',sans-serif">Normalizar</button>`:''}
+        ${!allOk?`<button onclick="normalizeProjDist()" style="font-size:10px;padding:2px 8px;border-radius:5px;border:1px solid var(--accent);background:var(--secondary);color:var(--accent-text);cursor:pointer;font-family:'DM Sans',sans-serif">Normalizar</button>`:''}
       </div>
       <div style="height:5px;background:var(--sand2);border-radius:3px;overflow:hidden">
         ${active.map(c=>{
@@ -2032,7 +2032,7 @@ function renderProyeccion() {
   const thead = document.getElementById('proj-thead-row');
   if(thead) thead.innerHTML = `
     <th><span class="tip-wrap" style="color:rgba(255,255,255,0.65)">Producto<span class="tip-box">Nombre del producto. ⭐ = estrella destacada.</span></span></th>
-    <th style="${projManualMode ? 'background:var(--accent);' : ''}"><span class="tip-wrap" style="color:${projManualMode ? 'white' : 'rgba(255,255,255,0.65)'}">Unidades/mes${projManualMode ? ' ✏' : ''}<span class="tip-box">${projManualMode ? 'Modo manual activo — editá las unidades directamente en esta columna.' : 'Promedio mensual desde Ventas + GF. Activá el switch "Manual" para editar aquí.'}</span></span></th>` +
+    <th style="${projManualMode ? 'background:var(--accent);' : ''}"><span class="tip-wrap" style="color:${projManualMode ? 'var(--on-accent)' : 'rgba(255,255,255,0.65)'}">Unidades/mes${projManualMode ? ' ✏' : ''}<span class="tip-box">${projManualMode ? 'Modo manual activo — editá las unidades directamente en esta columna.' : 'Promedio mensual desde Ventas + GF. Activá el switch "Manual" para editar aquí.'}</span></span></th>` +
     activeChs.map(c=>{
       const comm = Math.round((c.commission||0)*100);
       const sur  = Math.round((c.surcharge||0)*100);
@@ -2369,16 +2369,16 @@ function renderVentasGrilla() {
       <div class="venta-header"><div class="venta-name">${p.star?'⭐ ':''}${p.name}${SAHTEN.pricing.badge(p)}</div><span class="gf-pct-badge">${p.avgMes||0} u/mes</span></div>
       <div class="venta-row"><label>Promedio mensual (u.)</label><input class="venta-input" type="number" value="${p.avgMes||0}" min="0" step="1" onchange="PRODUCTS[${i}].avgMes=parseInt(this.value)||0;renderVentas()"></div>
       <div class="venta-row"><label>Absorbe GF</label><label class="toggle" title="Si está activo, este producto absorbe parte del gasto fijo en su precio"><input type="checkbox" ${absorbsGF(p)?'checked':''} onchange="PRODUCTS[${i}].absorbeGF=this.checked;recalcAll();renderVentas();scheduleSave()"><span class="toggle-slider"></span></label></div>
-      <div class="venta-row"><label>GF / unidad vendida</label><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--accent)">${fmt(gfPU)}</span></div>
+      <div class="venta-row"><label>GF / unidad vendida</label><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--accent-text)">${fmt(gfPU)}</span></div>
       <div class="venta-row"><label>Precio mostrador</label><span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--primary)">${fmt(mp)}<button class="why-btn" onclick="event.stopPropagation();window.sahtenWhy&&sahtenWhy('${p.id}')" title="Ver y ajustar precio por canal" aria-label="Ver y ajustar precio por canal">?</button></span></div>
       <div class="venta-row"><label>Ingreso est./mes</label><span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--green)">${fmt(ingMes)}</span></div>
-      <div class="venta-row"><label>GF asignado (mes)</label><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--accent)">${fmt(gfa)}</span></div>
+      <div class="venta-row"><label>GF asignado (mes)</label><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--accent-text)">${fmt(gfa)}</span></div>
       <div class="venta-row"><label>Margen neto est./mes</label><span style="font-family:'DM Mono',monospace;font-size:13px;font-weight:600;color:${margenMes>=0?'var(--green)':'var(--red)'}">${fmt(margenMes)}</span></div>
       <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px">
         <div style="font-size:10px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.3px">Precios por canal</div>
         <div style="display:flex;flex-wrap:wrap;gap:4px">${CHANNELS.filter(c=>c.enabled).map(c=>{const cp=channelPrice(p,c.id)||mp;const col=chColor(c.id);return`<div style="background:${col.bg};color:${col.text};border-radius:6px;padding:3px 8px;font-size:11px"><span style="opacity:0.8;font-size:9px">${c.name} </span><strong>${fmt(cp)}</strong>${SAHTEN.pricing.badge(p,c.id)}</div>`;}).join('')}</div>
       </div>
-      <button class="btn" style="width:100%;margin-top:10px;font-size:11px;border-color:var(--accent);color:var(--accent)" onclick="openRecipe(${i})">✏ Editar receta</button>`;
+      <button class="btn" style="width:100%;margin-top:10px;font-size:11px;border-color:var(--accent);color:var(--accent-text)" onclick="openRecipe(${i})">✏ Editar receta</button>`;
     g.appendChild(div);
   });
 }
@@ -2397,7 +2397,7 @@ function renderVentasLista() {
         <div style="display:flex;align-items:center;gap:4px">
           <input class="stock-input" type="number" value="${p.gfPctOverride!=null?p.gfPctOverride.toFixed(0):'100'}" min="0" max="500" step="5" style="width:52px" title="% del GF base. 100% = ${fmt(gfPerUnit())}" onchange="const v=parseFloat(this.value);PRODUCTS[${i}].gfPctOverride=(isNaN(v)||v===100)?null:v;renderVentas();renderDashboard()">
           <span style="font-size:11px;color:var(--muted)">%</span>
-          <span class="vl-val" style="color:var(--accent)">${fmt(gfPU)}</span>
+          <span class="vl-val" style="color:var(--accent-text)">${fmt(gfPU)}</span>
         </div>
       </div>
       <div class="vl-field"><span class="vl-label">Ajuste precio</span><div style="display:flex;align-items:center;gap:4px"><input class="stock-input" type="number" step="1" style="width:56px" title="Ajuste sobre el precio del tier (lo usa el asistente de estrategia). 0 = sin ajuste" value="${Math.round(((p.priceAdj||1)-1)*1000)/10}" onchange="PRODUCTS[${i}].priceAdj=1+(parseFloat(this.value)||0)/100;recalcAll();renderVentas();scheduleSave()"><span style="font-size:11px;color:var(--muted)">%</span></div></div>
@@ -2405,7 +2405,7 @@ function renderVentasLista() {
       <div class="vl-field"><span class="vl-label">Ingreso/mes</span><span class="vl-val" style="color:var(--green)">${fmt(ingMes)}</span></div>
       <div class="vl-field"><span class="vl-label">Margen neto</span><span class="vl-val" style="color:${margenMes>=0?'var(--green)':'var(--red)'};font-weight:600">${fmt(margenMes)}</span></div>
       <div class="vl-field"><span class="vl-label">%</span><span class="margin-badge" style="background:${mc.bg};color:${mc.text}">${(m*100).toFixed(1)}%</span></div>
-      <button class="btn" style="padding:4px 8px;font-size:11px;border-color:var(--accent);color:var(--accent)" onclick="openRecipe(${i})">Receta</button>
+      <button class="btn" style="padding:4px 8px;font-size:11px;border-color:var(--accent);color:var(--accent-text)" onclick="openRecipe(${i})">Receta</button>
     </div>`;
   }).join('');
 }
@@ -2479,7 +2479,7 @@ function renderStock() {
   document.getElementById('stock-kpis').innerHTML = `
     <div class="kpi"><div class="kpi-label">Total ${catLabel.toLowerCase()}</div><div class="kpi-value gold">${sourceList.length}</div></div>
     <div class="kpi"><div class="kpi-label">Stock OK</div><div class="kpi-value good">${sourceList.length - outN - lowN}</div></div>
-    <div class="kpi"><div class="kpi-label">Stock bajo</div><div class="kpi-value" style="color:#d68910">${lowN}</div></div>
+    <div class="kpi"><div class="kpi-label">Stock bajo</div><div class="kpi-value" style="color:var(--accent-text)">${lowN}</div></div>
     <div class="kpi"><div class="kpi-label">Sin stock</div><div class="kpi-value bad">${outN}</div></div>
     <div class="kpi"><div class="kpi-label">Valor del stock</div><div class="kpi-value gold">${fmt(valor)}</div></div>
     <div class="kpi"><div class="kpi-label">Movimientos</div><div class="kpi-value">${MOVIMIENTOS.length}</div>`;
@@ -2526,7 +2526,7 @@ function renderStock() {
         <div class="stock-row"><label>Unidad de medida</label><select style="border:1px solid var(--border);border-radius:5px;padding:3px 6px;font-size:12px;background:var(--card,white);color:var(--ink);outline:none" onchange="STOCK['${item.id}'].unit=this.value;renderStock()"><option value="g" ${u==='g'?'selected':''}>gramos (g)</option><option value="kg" ${u==='kg'?'selected':''}>kilos (kg)</option><option value="L" ${u==='L'?'selected':''}>litros (L)</option><option value="u" ${u==='u'?'selected':''}>unidades (u)</option></select></div>
         <div class="stock-row"><label>Stock actual (${u})</label><input class="stock-input" type="number" value="${s.actual}" min="0" step="1" onchange="STOCK['${item.id}'].actual=parseFloat(this.value)||0;renderStock()"></div>
         <div class="stock-row"><label>Mínimo (${u})</label><input class="stock-input" type="number" value="${s.minimo}" min="0" step="1" onchange="STOCK['${item.id}'].minimo=parseFloat(this.value)||0;renderStock()"></div>
-        <div class="stock-row"><label>Valor</label><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--accent)">${fmt(val)}</span></div>
+        <div class="stock-row"><label>Valor</label><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--accent-text)">${fmt(val)}</span></div>
         <div style="display:flex;gap:6px;margin-top:10px">
           <button class="btn" style="flex:1;padding:5px;font-size:11px" onclick="quickMov('${item.id}','','ingreso')">+ Ingreso</button>
           <button class="btn btn-danger" style="flex:1;padding:5px;font-size:11px" onclick="quickMov('${item.id}','','egreso')">- Egreso</button>
@@ -2544,7 +2544,7 @@ function renderStock() {
   const ingFilterVal = ingFilterSel?.value || '';
 
   const mcolors={ingreso:'#d6eed7',egreso:'#fde8e6',ajuste:'#d6eaf8',merma:'#fff8e1'};
-  const mtexts={ingreso:'#235328',egreso:'#c0392b',ajuste:'#2980b9',merma:'#d68910'};
+  const mtexts={ingreso:'#235328',egreso:'#c0392b',ajuste:'#2980b9',merma:'var(--warn-text)'};
   const now = new Date();
   const todayStr = now.toLocaleDateString('es-AR');
   const filtered = [...MOVIMIENTOS].reverse().filter(m=>{
@@ -2593,7 +2593,7 @@ function renderStock() {
     sumEl.innerHTML=`
       <span style="color:var(--green);font-weight:600">↑ Ingresos: ${totIn.toLocaleString('es-AR')}</span>
       <span style="color:var(--red);font-weight:600">↓ Egresos: ${totEg.toLocaleString('es-AR')}</span>
-      <span style="color:#d68910;font-weight:600">⚠ Mermas: ${totMer.toLocaleString('es-AR')}</span>
+      <span style="color:var(--accent-text);font-weight:600">⚠ Mermas: ${totMer.toLocaleString('es-AR')}</span>
       <span style="color:var(--muted)">${filtered.length} movimientos · ${Object.keys(byDate).length} días</span>`;
   }
 }
@@ -3178,7 +3178,7 @@ function gfRenderPage(pageObj, pageIndex, totalPages, forPrint = false) {
         <div>
           <div style="font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','DM Sans',sans-serif;font-size:15pt;font-weight:700;color:#235328;line-height:1.1">${pageLabel}</div>
           <div style="font-size:8.5pt;color:#6b7c6c;margin-top:3px;text-transform:uppercase;letter-spacing:0.5px">Control de Stock · Planilla de Inventario Físico</div>
-          ${totalPages > 1 ? `<div style="display:inline-flex;align-items:center;background:var(--accent);color:white;border-radius:5px;padding:2px 8px;font-size:7.5pt;font-weight:700;letter-spacing:0.3px;margin-top:4px">Hoja ${pageIndex+1} de ${totalPages}</div>` : ''}
+          ${totalPages > 1 ? `<div style="display:inline-flex;align-items:center;background:var(--accent);color:var(--on-accent);border-radius:5px;padding:2px 8px;font-size:7.5pt;font-weight:700;letter-spacing:0.3px;margin-top:4px">Hoja ${pageIndex+1} de ${totalPages}</div>` : ''}
         </div>
       </div>
       <div style="text-align:right">
@@ -3572,7 +3572,7 @@ function renderIngredientes() {
           <input class="ing-input" type="number" value="${ing.cantidad}" min="0.001" step="any" style="width:70px" onchange="INGREDIENTES[${i}].cantidad=parseFloat(this.value)||1;ingNormalize(INGREDIENTES[${i}]);renderIngredientes()">
           <select style="border:1px solid var(--border);border-radius:5px;padding:3px 6px;font-size:12px;background:var(--card,white);color:var(--ink);outline:none;color:var(--ink)" onchange="INGREDIENTES[${i}].unit=this.value;ingNormalize(INGREDIENTES[${i}]);renderIngredientes()">${unitSel(i,u)}</select>
         </div></div>
-        <div class="ing-row" style="margin-top:6px;font-size:11px;color:var(--accent);font-family:'DM Mono',monospace"><span>${lbl.a}</span><span>${lbl.b}</span></div>
+        <div class="ing-row" style="margin-top:6px;font-size:11px;color:var(--accent-text);font-family:'DM Mono',monospace"><span>${lbl.a}</span><span>${lbl.b}</span></div>
         ${u==='u'?`<button class="btn" onclick="SAHTEN.merchandise.moveIngredient(INGREDIENTES[${i}].id)">Mover a Mercadería</button>`:''}
         <button class="remove-row-btn" style="margin-top:6px;font-size:12px" onclick="confirmIngDel(${i})">✕ Eliminar</button>`;
       grid.appendChild(d);
@@ -3730,7 +3730,7 @@ function _ajNavTab(tabId) {
 function renderChannels() {
   const commPct = Math.round(globalComm() * 100);
   const commLabel = commPct > 0
-    ? `<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(242,140,0,0.1);border:1px solid rgba(242,140,0,0.35);border-radius:5px;padding:2px 7px;font-size:10px;font-weight:700;color:var(--accent)">✦ Incluye ${commPct}% com. venta global</span>`
+    ? `<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(242,140,0,0.1);border:1px solid rgba(242,140,0,0.35);border-radius:5px;padding:2px 7px;font-size:10px;font-weight:700;color:var(--accent-text)">✦ Incluye ${commPct}% com. venta global</span>`
     : '';
 
   // Render mostrador separately
@@ -3753,7 +3753,7 @@ function renderChannels() {
       <div class="channel-row"><label>Comisión de la plataforma (%)</label><input class="channel-input" type="number" value="${Math.round(mostradorCh.commission*100)}" min="0" max="100" step="1" onchange="CHANNELS[${i}].commission=parseFloat(this.value)/100;recalcAll();renderChannels()"></div>
       <div class="channel-row" style="border-top:1px dashed var(--border);margin-top:8px;padding-top:8px">
         <label style="display:flex;align-items:center;gap:6px">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.5"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" stroke-width="2.5"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
           Descuento global del canal (%)
         </label>
         <input class="channel-input" type="number" value="${Math.round(mostradorCh.channelDisc||0)}" min="0" max="100" step="1"
@@ -3771,7 +3771,7 @@ function renderChannels() {
           </div>
         </div>` : ''}
         <div style="font-size:11px;color:var(--muted);margin-top:4px">↳ Los demás canales calculan sobre este valor</div>
-        <div style="margin-top:8px;padding:8px 12px;background:rgba(242,140,0,0.08);border:1px solid rgba(242,140,0,0.2);border-radius:8px;font-size:11px;color:var(--accent);font-weight:600">📌 Este precio es el que se muestra en la página del Menú Online.</div>
+        <div style="margin-top:8px;padding:8px 12px;background:rgba(242,140,0,0.08);border:1px solid rgba(242,140,0,0.2);border-radius:8px;font-size:11px;color:var(--accent-text);font-weight:600">📌 Este precio es el que se muestra en la página del Menú Online.</div>
       </div>
     </div>`;
   }
@@ -3801,7 +3801,7 @@ function renderChannels() {
       <div class="channel-row"><label>Comisión de la plataforma (%)</label><input class="channel-input" type="number" value="${Math.round(c.commission*100)}" min="0" max="100" step="1" onchange="CHANNELS[${i}].commission=parseFloat(this.value)/100;recalcAll();renderChannels()"></div>
       <div class="channel-row" style="border-top:1px dashed var(--border);margin-top:8px;padding-top:8px">
         <label style="display:flex;align-items:center;gap:6px">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.5"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" stroke-width="2.5"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
           Descuento global del canal (%)
         </label>
         <input class="channel-input" type="number" value="${Math.round(c.channelDisc||0)}" min="0" max="100" step="1"
@@ -4007,7 +4007,7 @@ function renderGFMonthly(){
       return `<tr><td>${nameCell}</td><td style="color:var(--muted);font-size:11px;white-space:nowrap">${typeCell}</td><td style="text-align:right;font-family:'DM Mono',monospace">${fmt(it.budget||0)}</td><td style="text-align:right"><input class="stock-input" type="number" min="0" step="1" style="width:110px;text-align:right" value="${has?it.real:''}" placeholder="—" ${dis} onchange="gfmSetReal(${i},this.value)"></td><td style="text-align:right;font-family:'DM Mono',monospace;color:${col}">${d==null?'—':(d>0?'+':'')+fmt(d)}${pct!=null?' <span style="font-size:10px">('+(pct>0?'+':'')+pct.toFixed(0)+'%)</span>':''}</td></tr>`; };
     const dT=t.real-t.budget, colT=!t.hasReal?'var(--muted)':(dT>0?'var(--red)':'var(--green)');
     const status = m.closed ? '<span style="font-size:12px;font-weight:600;color:var(--green)">✓ Cerrado'+(m.autoClosed?' automáticamente':'')+'</span>'
-      : (gfmMonth<nowK ? '<span style="font-size:12px;font-weight:600;color:var(--accent)">Reabierto para corregir</span>'
+      : (gfmMonth<nowK ? '<span style="font-size:12px;font-weight:600;color:var(--accent-text)">Reabierto para corregir</span>'
       : '<span style="font-size:12px;color:var(--muted)">Abierto · se cierra solo el 1 de '+gfmLabel(gfmShift(gfmMonth,1)).split(' ')[0].toLowerCase()+'</span>');
     body.innerHTML=remHtml+`
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
@@ -4283,7 +4283,7 @@ function showNameModal(title, label, defaultVal, callback) {
         onblur="this.style.borderColor='var(--border)';this.style.background='var(--sand)';this.style.boxShadow='none'">
       <div style="display:flex;gap:10px;justify-content:flex-end">
         <button id="name-modal-cancel" style="border:1px solid var(--border);background:transparent;border-radius:12px;padding:10px 20px;font-size:14px;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','DM Sans',sans-serif;color:var(--muted);font-weight:500">Cancelar</button>
-        <button id="name-modal-ok" style="background:var(--accent);color:white;border:none;border-radius:12px;padding:10px 24px;font-size:14px;font-weight:700;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','DM Sans',sans-serif;box-shadow:0 2px 8px rgba(242,140,0,0.25)">Guardar</button>
+        <button id="name-modal-ok" style="background:var(--accent);color:var(--on-accent);border:none;border-radius:12px;padding:10px 24px;font-size:14px;font-weight:700;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','DM Sans',sans-serif;box-shadow:0 2px 8px rgba(242,140,0,0.25)">Guardar</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);

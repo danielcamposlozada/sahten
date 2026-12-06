@@ -15,11 +15,11 @@ const css = `
 .sw-in{width:100%;box-sizing:border-box;border:1.5px solid var(--border);border-radius:11px;padding:10px 12px;font-size:14px;font-family:inherit;background:var(--sand);color:var(--ink);outline:none}
 .sw-in:focus{border-color:var(--accent)}
 .sw-chips{display:flex;flex-wrap:wrap;gap:6px}.sw-chip{padding:7px 13px;border-radius:99px;border:1.5px solid var(--border);background:transparent;color:var(--ink);font-size:13px;cursor:pointer;font-family:inherit}
-.sw-chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.sw-chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
 .sw-row{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;align-items:center}
 .sw-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sw-btn{border:1.5px solid var(--border);background:transparent;color:var(--ink);border-radius:11px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
-.sw-btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.sw-btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .sw-link{background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer;font-family:inherit;text-decoration:underline}
 .sw-card{border:1.5px solid var(--border);border-radius:14px;padding:16px;cursor:pointer;display:flex;flex-direction:column;gap:4px;text-align:left;background:transparent;color:var(--ink);font-family:inherit}
 .sw-card:hover{border-color:var(--accent)}.sw-card b{font-size:15px}.sw-card span{font-size:12px;color:var(--muted);line-height:1.45}
