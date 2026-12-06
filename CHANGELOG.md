@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 0.4.58
 
 - App, Mostrador en pantallas medianas (por ejemplo una tablet de 769 a 900 px de ancho, o una ventana angosta en la computadora, donde el pedido se abre con «Ver pedido»): los avisos breves aparecen por encima de «Ver pedido» y ya no tapan ese botón ni «Cobrar» con el pedido abierto, igual que en el celular. En las pestañas Pedidos, Historial y Clientes, que no tienen «Ver pedido», el aviso queda a la altura de siempre (antes, en el celular, subía 64 px de más). Con el pedido en columna, en la computadora, no cambia nada.
 - App: los avisos de confirmación («Cliente … creado y asignado», «Stock descontado», «Orden … creada», «Proyecto guardado», «Respaldo restaurado», etc.) se ordenan con los demás avisos: en el celular ya no tapan la barra inferior ni «Ver pedido», varios seguidos se apilan en lugar de encimarse y se anuncian a lectores de pantalla. Conservan su texto, su duración (2,8 s) y su aspecto verde con tilde; toman el color de texto que la app calcula por contraste con el color de la tienda (antes siempre blanco) y su ancho máximo pasa a 440 px, como los demás avisos. En la computadora aparecen 10 px más abajo que antes (a 20 px del borde, en el mismo lugar que los demás avisos) y, si llegan varios, se apilan en lugar de encimarse.
