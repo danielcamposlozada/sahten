@@ -123,22 +123,104 @@ describe('reglas de color de acento en las hojas tratadas', () => {
   });
 });
 
-describe('ámbar de semáforo (#d68910) que app.js escribe en línea', () => {
-  // No es el naranja de marca: son los márgenes medios (marginColor), la insignia de stock «Bajo» y la merma.
-  // Llegan por variable, así que las reglas estáticas no los ven. En oscuro los aclara un parche de CSS.
-  const patch = '[data-theme="dark"] [style*="color:#d68910"] { color: #f0a830 !important; }';
-  it('mientras app.js los genere, el parche de modo oscuro sigue en la hoja', () => {
+describe('ámbar de semáforo como letra: --warn-text (decisión del dueño, 29/11/2026)', () => {
+  // No es el naranja de marca: márgenes del 30 al 45 % (marginColor), stock «Bajo» y merma. Tiene variable propia
+  // (no --accent-text) para seguir siendo ámbar con cualquier paleta.
+  const ws = read('src/styles/sahten-workspace.css'), enh = read('src/styles/sahten-enhancements.css');
+  const varValue = (css, name) => (css.match(new RegExp(name + ':\\s*(#[\\da-f]{6})', 'i')) || [])[1];
+  const LIGHT = varValue(ws, '--warn-text-light'), DARK = varValue(ws, '--warn-text-dark');
+  const over = (rgb, a, base) => '#' + [1, 3, 5].map((i, k) => Math.round(rgb[k] * a + parseInt(base.slice(i, i + 2), 16) * (1 - a)).toString(16).padStart(2, '0')).join('');
+  // Fondos reales en claro: insignias de margen (#fef9e7), stock y merma (#fff8e1), tablas y tarjetas (blanco, #f1f4f1),
+  // caja del indicador de stock (#f9f6ee) con la píldora #d6891022 encima. Esa caja queda crema también en modo oscuro.
+  const LIGHT_BGS = ['#fef9e7', '#fff8e1', '#ffffff', '#f1f4f1', '#f9f6ee', over([214, 137, 16], 0x22 / 255, '#f9f6ee')];
+  // En oscuro: superficies de la paleta de fábrica y las fijas, sin tinte y con los tintes que el modo oscuro pone
+  // a #fef9e7 (rgba(242,140,0,.12)) y a #fff8e1 (rgba(242,140,0,.10)).
+  const DARK_BASES = [...new Set(paletteSurfaces('#235328').dark.concat(['#0e1610', '#162019', '#1e2b22', '#273830']))];
+  const DARK_BGS = DARK_BASES.flatMap(b => [b, over([242, 140, 0], 0.12, b), over([242, 140, 0], 0.10, b)]);
+  const worst = (c, bgs) => Math.min(...bgs.map(b => contrastRatio(c, b)));
+
+  it('--warn-text vale #9C5300 en claro y #f0a830 en oscuro, y no depende de la paleta', () => {
+    expect(LIGHT).toBe('#9C5300');
+    expect(DARK).toBe('#f0a830');
+    expect(ws).toMatch(/:root \{[^}]*--warn-text: var\(--warn-text-light\)/);
+    expect(ws).toMatch(/\[data-theme="dark"\] \{ --warn-text: var\(--warn-text-dark\); \}/);
+    // applyPaletteColors no la toca: con otra paleta sigue siendo ámbar.
+    expect(read('src/legacy/sahten-enhancements.js')).not.toContain('--warn-text');
+  });
+
+  it('se lee (4,5:1) sobre sus fondos reales en claro y en oscuro; el ámbar anterior no', () => {
+    expect(worst(LIGHT, LIGHT_BGS)).toBeGreaterThanOrEqual(4.5);
+    expect(worst(DARK, DARK_BGS)).toBeGreaterThanOrEqual(4.5);
+    // Control positivo: con #d68910 como letra en claro la comprobación falla en todos los fondos claros.
+    for (const bg of LIGHT_BGS) expect(contrastRatio('#d68910', bg), bg).toBeLessThan(4.5);
+    expect(worst('#d68910', LIGHT_BGS)).toBeLessThan(3);
+    // y el valor oscuro sobre la caja crema del indicador tampoco: por eso ahí va -light.
+    expect(worst(DARK, LIGHT_BGS.slice(-2))).toBeLessThan(4.5);
+  });
+
+  it('app.js: margen medio y merma usan la variable; umbrales y demás colores sin cambios', () => {
     const app = read('src/legacy/app.js');
-    expect(app).toMatch(/text:'#d68910'/);
-    expect(app).toMatch(/st = '#d68910'/);
-    expect(read('src/styles/sahten-enhancements.css')).toContain(patch);
+    expect(app).toContain("if(pct>=0.30) return {bg:'#fef9e7',text:'var(--warn-text)'};");
+    expect(app).toContain("if(pct>=0.45) return {bg:'#d6eed7',text:'#235328'};");
+    expect(app).toContain("const mtexts={ingreso:'#235328',egreso:'#c0392b',ajuste:'#2980b9',merma:'var(--warn-text)'};");
+    expect(app).toContain("const mcolors={ingreso:'#d6eed7',egreso:'#fde8e6',ajuste:'#d6eaf8',merma:'#fff8e1'};");
+    // Stock «Bajo»: #d68910 sigue siendo color de la barra y del borde; la letra la cambia una regla de CSS.
+    expect(app).toMatch(/sb = '#fff8e1'; st = '#d68910'; sl = 'Bajo'/);
+    expect(enh).toContain('.stock-alert[style*="color:#d68910"] { color: var(--warn-text) !important; }');
+    expect(enh).toContain('#sm-stock-indicator [style*="color:#d68910"] { color: var(--warn-text-light) !important; }');
+  });
+
+  it('el parche oscuro de #d68910 sigue mientras queden letras con ese literal (tiers, informes)', () => {
+    const patch = '[data-theme="dark"] [style*="color:#d68910"] { color: #f0a830 !important; }';
+    expect(read('src/legacy/app.js')).toMatch(/\{ id:'T2'[^}]*color:'#d68910'/);
+    expect(enh).toContain(patch);
     // Control positivo: sin el parche, la comprobación falla.
-    expect(read('src/styles/sahten-enhancements.css').replace(patch, '')).not.toContain(patch);
+    expect(enh.replace(patch, '')).not.toContain(patch);
   });
-  it('el color del parche se lee sobre las superficies oscuras; el original queda pendiente en claro', () => {
-    for (const bg of ['#1c1c1e', '#2c2c2e']) expect(contrastRatio('#f0a830', bg)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#d68910', '#fef9e7')).toBeLessThan(4.5); // pendiente declarado, sin decidir
-  });
+});
+
+describe('la app pinta el ámbar de semáforo con --warn-text', () => {
+  beforeAll(() => buildTestBundle(), 120000);
+
+  it('margen del 30 al 45 % en Tabla y Grilla, merma en el historial e indicador «Bajo»', async () => {
+    const a = await openApp(), w = a.window, d = w.document;
+    try {
+      await w.SAHTEN.project.openDemo();
+      // Umbrales intactos.
+      expect(w.eval('marginColor(0.2999).text')).toBe('#c0392b');
+      expect(w.eval('marginColor(0.30).text')).toBe('var(--warn-text)');
+      expect(w.eval('marginColor(0.4499).text')).toBe('var(--warn-text)');
+      expect(w.eval('marginColor(0.45).text')).toBe('#235328');
+      // Caso armado: un producto propio con margen del 38 % (no se depende de los datos de ejemplo).
+      w.INGREDIENTES.push({ id: 'warn_ing', name: 'Insumo ámbar', unit: 'g', cantidad: 1000, grPaquete: 1000, precioPkg: 1000 });
+      w.PRODUCTS.push({ id: 'warn_prod', name: 'Producto ámbar', tier: 'T3', ingredients: [{ ingId: 'warn_ing', qty: 1000, unit: 'g' }], packaging: [], combos: [], porciones: 1 });
+      w.initStock();
+      const p = w.PRODUCTS.at(-1), cost = w.costPerUnit(p) + w.gfAssigned(p);
+      p.precioMostrador = Math.round(cost / 0.62);
+      const m = w.marginPct(w.mostradorFinalPrice(p), cost);
+      expect(m).toBeGreaterThanOrEqual(0.30); expect(m).toBeLessThan(0.45);
+      w.showPanel('productos');
+      const pct = (m * 100).toFixed(1) + '%';
+      w.setProdView('tabla');
+      const row = [...d.querySelectorAll('#prod-tbody .margin-badge')].find(e => e.textContent === pct);
+      expect(row?.getAttribute('style')).toContain('color:var(--warn-text)');
+      w.setProdView('grilla');
+      const card = [...d.querySelectorAll('#prod-grid-container .prod-card-margin')].find(e => e.textContent === pct);
+      expect(card?.getAttribute('style')).toContain('color:var(--warn-text)');
+      expect(card?.getAttribute('style')).toContain('background:#fef9e7');
+      // Merma de hoy en el historial de Stock.
+      w.MOVIMIENTOS.push({ fecha: new Date().toLocaleDateString('es-AR') + ' 10:00', ing: 'Insumo ámbar', tipo: 'merma', qty: 5, nota: 'prueba', categoria: 'ingrediente', unit: 'g' });
+      w.showPanel('stock');
+      const merma = [...d.querySelectorAll('#stock-movs .mov-badge')].find(e => e.textContent === 'merma');
+      expect(merma?.getAttribute('style')).toBe('background:#fff8e1;color:var(--warn-text)');
+      // Indicador del movimiento con stock bajo: mantiene el literal (la píldora usa #d6891022 de fondo) y la regla lo toma.
+      w.STOCK.warn_ing.actual = 10; w.STOCK.warn_ing.minimo = 100;
+      w.showStockModal(); d.getElementById('sm-ing').value = 'warn_ing'; w.updateStockIndicator();
+      const pill = [...d.querySelectorAll('#sm-stock-indicator span')].find(e => e.textContent === 'Bajo');
+      expect(pill?.getAttribute('style')).toContain('background:#d6891022;color:#d68910');
+      expect(pill?.matches('#sm-stock-indicator [style*="color:#d68910"]')).toBe(true);
+    } finally { w.close(); }
+  }, 60000);
 });
 
 describe('la app aplica el texto de acento de cada paleta', () => {
