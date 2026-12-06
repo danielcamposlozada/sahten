@@ -1,5 +1,9 @@
 # Changelog
 
+## Sin publicar
+
+- App, pedidos de la tienda: «Guardar tiempo», «Guardar y abrir WhatsApp», «Cancelar pedido» y «Confirmar cobro» ya no fallan con «El pedido o el proyecto cambió» cuando la sincronización automática llega con la ventana abierta y el pedido sigue igual. Si cambió algo que va en el mensaje (productos, total, entrega), se muestra el texto actualizado antes de abrir WhatsApp. «Confirmar cobro» no llama a la tienda si el importe cambió mientras se confirmaba, y si la tienda ya confirmó el pago lo anota en el pedido aunque haya llegado una sincronización (antes podía quedar sin anotar en este equipo y sin aviso). Si el pedido desapareció, ya no está activo o cambió el proyecto, sigue frenando como antes.
+
 ## 0.4.57
 
 - App, nube: al sincronizar dos equipos que cargaron ventas por separado ya no se pierde el costo guardado de cada pedido, que es el que usa la ganancia del mes. Antes los pedidos se juntaban, pero los costos quedaban los de un solo lado: los pedidos del otro equipo pasaban a «sin costo auditado» y la ganancia daba de menos en todos los equipos. Por ejemplo, en un caso de prueba con datos inventados (no son cifras del negocio), con 5 ventas de Mostrador sin subir en la computadora del local y 3 pedidos online en la nube, la ganancia quedaba en $28.770,00 o en $35.301,75 (según quién sincronizara primero y qué se eligiera), en lugar de $64.071,75. Ahora se conservan los costos de los dos lados, también con «Quedarme con la mía» y con «Usar la de la nube». Si los dos equipos tienen un costo para el mismo pedido, queda el registrado al vender antes que el recreado con el precio publicado y, entre dos iguales, el más antiguo. Ningún costo se borra. Atención: ante un aviso de conflicto, el resto del proyecto (stock y movimientos, precios, gastos, promociones, metas y cotizaciones de precios) se sigue tomando de un solo lado según el botón elegido; conviene exportar una copia en cada equipo antes de reconectar.

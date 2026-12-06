@@ -5,7 +5,10 @@ export function installOrderActions(w = window) {
   const find = id => w.sahtenOrders().find(o => String(o.id) === String(id));
   const save = () => { w._saveOrders(); w.SAHTEN.project.markDirty(); };
   const refresh = () => { if (w.currentPanel === 'mostrador') w.renderMostrador(); };
-  const same = (o, project) => !!w.document && find(o.id) === o && w.SAHTEN.project.session.id === project;
+  // La sincronización automática (cada 30 s) vuelve a aplicar el proyecto y reemplaza los objetos de pedido por
+  // copias nuevas con el mismo contenido (applyData). Por eso, al confirmar una acción, el pedido se vuelve a buscar
+  // por su id en el mismo proyecto, en vez de exigir el mismo objeto que había al abrir la ventana.
+  const live = (o, project) => (!!w.document && w.SAHTEN.project.session.id === project && find(o.id)) || null;
   const number = o => '#' + String(o.num || 0).padStart(4, '0');
   function store() { try { return w.SAHTEN.online.publish.currentMenu().store || {}; } catch { return {}; } }
   const el = (tag, text) => { const node = w.document.createElement(tag); if (text) node.textContent = text; return node; };
@@ -13,7 +16,7 @@ export function installOrderActions(w = window) {
     const wrapper = el('label', label), input = el('input'); input.type = type; input.value = value; wrapper.append(input); body.append(wrapper); return input;
   }
   async function confirm(id) {
-    const order = find(id); if (!active(order) || w.SAHTEN.project.session.readOnly) return;
+    let order = find(id); if (!active(order) || w.SAHTEN.project.session.readOnly) return;
     const project = w.SAHTEN.project.session.id, business = store();
     const body = el('div'); body.className = 'order-contact-form';
     body.append(el('p', 'Prepará la confirmación para el cliente. El tiempo de retiro o entrega se cuenta desde este nuevo aviso.'));
@@ -32,7 +35,14 @@ export function installOrderActions(w = window) {
     }
     minutes.oninput = update; update();
     async function commit(open, api) {
-      if (!same(order, project) || (!active(order) || w.SAHTEN.project.session.readOnly)) { api.setError('El pedido o el proyecto cambió. Cerrá esta ventana y revisalo.'); return false; }
+      const current = live(order, project);
+      if (!current || !active(current) || w.SAHTEN.project.session.readOnly) { api.setError('El pedido o el proyecto cambió. Cerrá esta ventana y revisalo.'); return false; }
+      if (current !== order) {
+        // Si cambió algo que va en el mensaje (productos, total, entrega…), se muestra el texto nuevo antes de abrir WhatsApp.
+        const changed = confirmationMessage(current, { store: business, minutes: minutes.value }) !== confirmationMessage(order, { store: business, minutes: minutes.value });
+        order = current; update();
+        if (open && changed) { api.setError('El pedido cambió mientras la ventana estaba abierta. Revisá el mensaje actualizado y volvé a tocar el botón.'); return false; }
+      }
       const estimate = estimateSnapshot(minutes.value);
       if (!estimate) { api.setError('Indicá un tiempo de 1 a 1440 minutos, sin decimales.'); return false; }
       const rawPhone = phone.value.trim(), normalized = whatsappPhone(rawPhone, business.whatsapp);
@@ -48,7 +58,7 @@ export function installOrderActions(w = window) {
         api.busy(false);
         if (!opened) { api.setError('No se pudo abrir WhatsApp. Permití la apertura de esa ventana o guardá el tiempo y reintentá.'); return false; }
       }
-      if (!same(order, project) || !active(order)) return false;
+      if (live(order, project) !== order || !active(order)) return false;
       const history = order.fulfillmentEstimateHistory || (order.fulfillmentEstimate ? [{ ...order.fulfillmentEstimate }] : []);
       order.fulfillmentEstimate = estimate;
       order.fulfillmentEstimateHistory = [...history, { ...estimate }];
@@ -65,7 +75,7 @@ export function installOrderActions(w = window) {
     });
   }
   async function cancel(id) {
-    const order = find(id); if (!active(order) || w.SAHTEN.project.session.readOnly) return;
+    let order = find(id); if (!active(order) || w.SAHTEN.project.session.readOnly) return;
     const project = w.SAHTEN.project.session.id, body = el('div'); body.className = 'order-contact-form';
     body.append(el('p', 'El pedido saldrá de la cola activa y quedará en Historial como Cancelado.'));
     if (order.paymentProvider === 'mercadopago' || ['paid', 'partial', 'overpaid'].includes(order.paymentStatus)) body.append(el('p', 'Cancelar el pedido no anula ni reembolsa el pago. Revisá el cobro por separado.'));
@@ -76,7 +86,9 @@ export function installOrderActions(w = window) {
       onOpen: api => api.box.classList.add('order-actions-dialog'),
       actions: [{ label: 'Conservar pedido', value: false }, { label: 'Cancelar pedido', primary: true, danger: true, value: true }],
       validate(value, api) {
-        if (!same(order, project) || (!active(order) || w.SAHTEN.project.session.readOnly)) { api.setError('El pedido o el proyecto cambió. Revisalo antes de continuar.'); return false; }
+        const current = live(order, project);
+        if (!current || !active(current) || w.SAHTEN.project.session.readOnly) { api.setError('El pedido o el proyecto cambió. Revisalo antes de continuar.'); return false; }
+        order = current;
         const restored = !!restore?.checked && !!order.stockDeducted;
         if (restored) w.orderRestoreStock(order.id, true);
         order.cancellation = { at: new Date().toISOString(), reason: reason.value.trim(), stockRestored: restored };
@@ -89,15 +101,23 @@ export function installOrderActions(w = window) {
   w.document.addEventListener('click', event => { const b = event.target.closest('[data-order-command]'); if (!b) return; if (b.dataset.orderCommand === 'confirm') confirm(b.dataset.id); else if (b.dataset.orderCommand === 'cancel') cancel(b.dataset.id); else if(b.dataset.orderCommand==='collect')collect(b.dataset.id); });
   w.document.addEventListener('change', event => { const select = event.target.closest('[data-order-status]'); if (!select) return; const o = find(select.dataset.orderStatus); if (!o || w.SAHTEN.project.session.readOnly) return; if (select.value === 'cancelado') { select.value = o.status; cancel(o.id); } else { w.orderSetStatus(o.id, select.value); w.openOrderDetail(o.id); } });
   async function collect(id){
-    const order=find(id),project=w.SAHTEN.project.session.id;
+    let order=find(id);const project=w.SAHTEN.project.session.id;
     if(!order?.remoteId||order.status==='cancelado'||w.SAHTEN.project.session.readOnly||!['efectivo','transferencia'].includes(order.paymentMethod))return;
     const amount='$'+Number(order.total).toLocaleString('es-AR');
     const accepted=await w.sahtenConfirm('¿Confirmás que recibiste el pago completo de '+amount+' por '+(order.paymentMethod==='efectivo'?'efectivo':'transferencia')+'?'+(order.paymentMethod==='transferencia'?' Verificá el ingreso en tu cuenta, no solo el comprobante.':'')+' Se registra el cobro del pedido existente, sin duplicar la venta. Si corresponde, se emite el beneficio de segunda compra.',{title:'Confirmar cobro '+number(order),okLabel:'Confirmar cobro'});
-    if(accepted!==true||!same(order,project))return;
+    if(accepted!==true)return;
+    const shown=order.total,current=live(order,project);
+    // Se cobra lo que se confirmó: si el pedido ya no está, se canceló o cambió el importe, no se llama al servidor.
+    if(!current||current.status==='cancelado'||Number(current.total)!==Number(shown)||current.remoteId!==order.remoteId){if(current&&Number(current.total)!==Number(shown))w.sahtenAlert('El importe del pedido cambió mientras confirmabas. Revisalo y volvé a confirmar el cobro.');return;}
+    order=current;
     try{
       const result=await w.SAHTEN.online.controller.confirmOrderCollection(order.remoteId,order.total);
-      if(!same(order,project))return;
       if(result?.paid!==true)throw Error('No se confirmó el cobro en el servidor.');
+      const after=live(order,project);
+      // El servidor ya lo confirmó: si mientras tanto llegó una sincronización, se anota en el pedido vigente;
+      // si cambió el proyecto abierto, se avisa en vez de callar.
+      if(!after){if(w.document)w.sahtenAlert('El cobro quedó confirmado en la tienda, pero el pedido ya no está en el proyecto abierto. Revisalo al volver a ese proyecto.');return;}
+      order=after;
       Object.assign(order,{paymentProvider:'manual',paymentStatus:'paid',paymentStatusLabel:'Pago acreditado',paymentConfirmedAt:result.confirmedAt});
       save();refresh();if(w.document.getElementById('order-detail-overlay'))w.openOrderDetail(order.id);
       w.sahtenToast(result.reward?'Cobro confirmado. El beneficio de segunda compra está listo para el ticket.':'Cobro confirmado, sin duplicar la venta.');

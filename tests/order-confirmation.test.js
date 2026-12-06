@@ -99,3 +99,64 @@ it('un pedido reemplazado mientras el diálogo está abierto no recibe datos ni 
     action(w, 'Guardar y abrir WhatsApp'); await tick(); expect(w.open).not.toHaveBeenCalled(); expect(w.document.querySelector('.sd-error').textContent).toContain('cambió');
   } finally { w.close(); }
 });
+
+// La sincronización automática vuelve a aplicar el proyecto (applyData) y deja los pedidos como copias nuevas.
+const resync = (w, change = '') => w.eval('(function(){const c=JSON.parse(JSON.stringify(SAHTEN_ORDERS));' + change + 'SAHTEN_ORDERS.length=0;c.forEach(x=>SAHTEN_ORDERS.push(x));})()');
+it('si una sincronización recarga los pedidos con la confirmación abierta, guarda el tiempo en el pedido vigente', async () => {
+  const { window: w } = await openApp(); try {
+    const o = seed(w); w.SAHTEN.orderActions.confirm(o.id); input(w, 'Tiempo estimado (minutos)', '30');
+    resync(w); const vigente = w.sahtenOrders()[0]; expect(vigente).not.toBe(o);   // control: el objeto sí cambió
+    action(w, 'Guardar tiempo'); await tick();
+    expect(w.document.querySelector('.sd-error')).toBeNull();
+    expect(vigente.fulfillmentEstimate.minutes).toBe(30); expect(o.fulfillmentEstimate).toBeUndefined();
+    expect(w.SAHTEN.project.collect().sales.orders[0].fulfillmentEstimate.minutes).toBe(30);
+  } finally { w.close(); }
+});
+it('si la sincronización trae el pedido con otro total, muestra el mensaje nuevo antes de abrir WhatsApp', async () => {
+  const { window: w } = await openApp(); try {
+    const o = seed(w); w.open = vi.fn(() => ({})); w.SAHTEN.orderActions.confirm(o.id); input(w, 'Tiempo estimado (minutos)', '30');
+    resync(w, 'c[0].total=99999;');
+    action(w, 'Guardar y abrir WhatsApp'); await tick();
+    expect(w.open).not.toHaveBeenCalled(); expect(w.document.querySelector('.sd-error').textContent).toContain('Revisá el mensaje actualizado');
+    expect(w.document.querySelector('.order-contact-form textarea').value).toContain('$99.999');
+    action(w, 'Guardar y abrir WhatsApp'); await tick();
+    expect(w.open).toHaveBeenCalledOnce(); expect(decodeURIComponent(w.open.mock.calls[0][0])).toContain('$99.999');
+    expect(w.sahtenOrders()[0].whatsappConfirmation.minutes).toBe(30);
+  } finally { w.close(); }
+});
+it('si la sincronización trae el pedido ya entregado, no guarda nada', async () => {
+  const { window: w } = await openApp(); try {
+    const o = seed(w); w.SAHTEN.orderActions.confirm(o.id); input(w, 'Tiempo estimado (minutos)', '30');
+    resync(w, "c[0].status='retirado';");
+    action(w, 'Guardar tiempo'); await tick();
+    expect(w.document.querySelector('.sd-error').textContent).toContain('cambió'); expect(w.sahtenOrders()[0].fulfillmentEstimate).toBeUndefined();
+  } finally { w.close(); }
+});
+it('cancelar después de una sincronización cancela el pedido vigente y conserva el motivo', async () => {
+  const { window: w } = await openApp(); try {
+    const o = seed(w); w.SAHTEN.orderActions.cancel(o.id); input(w, 'Motivo (opcional)', 'Sin stock');
+    resync(w); action(w, 'Cancelar pedido'); await tick();
+    expect(w.document.querySelector('.sd-error')).toBeNull();
+    expect(w.sahtenOrders()[0]).toMatchObject({ status: 'cancelado', cancellation: { reason: 'Sin stock' } });
+  } finally { w.close(); }
+});
+it('confirmar cobro: si llega una sincronización mientras responde el servidor, el pago se anota en el pedido vigente', async () => {
+  const { window: w } = await openApp(); try {
+    const o = seed(w, { paymentMethod: 'efectivo', paymentStatus: 'pending' });
+    w.sahtenConfirm = vi.fn(async () => true);
+    w.SAHTEN.online.controller.confirmOrderCollection = vi.fn(async () => { resync(w); return { paid: true, confirmedAt: '2026-12-05T22:00:00Z' }; });
+    await w.SAHTEN.orderActions.collect(o.id);
+    expect(w.SAHTEN.online.controller.confirmOrderCollection).toHaveBeenCalledOnce();
+    expect(w.sahtenOrders()[0]).toMatchObject({ paymentStatus: 'paid', paymentProvider: 'manual', paymentConfirmedAt: '2026-12-05T22:00:00Z' });
+  } finally { w.close(); }
+});
+it('confirmar cobro: si el importe cambió mientras se confirmaba, no llama al servidor y avisa', async () => {
+  const { window: w } = await openApp(); try {
+    const o = seed(w, { paymentMethod: 'efectivo', paymentStatus: 'pending' });
+    w.sahtenConfirm = vi.fn(async () => { resync(w, 'c[0].total=12345;'); return true; });
+    w.sahtenAlert = vi.fn(); w.SAHTEN.online.controller.confirmOrderCollection = vi.fn();
+    await w.SAHTEN.orderActions.collect(o.id);
+    expect(w.SAHTEN.online.controller.confirmOrderCollection).not.toHaveBeenCalled();
+    expect(w.sahtenAlert).toHaveBeenCalledOnce(); expect(w.sahtenOrders()[0].paymentStatus).toBe('pending');
+  } finally { w.close(); }
+});
