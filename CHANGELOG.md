@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 0.4.59
 
 - Tienda y app: si el buscador de direcciones del Gobierno (Georef) no responde, las sugerencias salen solas de OpenStreetMap, solo dentro de la zona del local y con altura, con su crédito. Antes aparecía «Failed to fetch» en la app o «No pudimos consultar el buscador de direcciones» en la tienda y el cliente tenía que usar «Buscar de otra forma». Mientras Georef sigue caído no se lo vuelve a esperar en cada búsqueda durante 5 minutos.
 
