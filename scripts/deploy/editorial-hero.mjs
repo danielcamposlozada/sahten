@@ -16,6 +16,9 @@ export const HERO_BARRIOS=['vicente-lopez','florida','olivos','la-lucila','marti
 export const HERO_TABLES=['tabla_compartir','tabla_celebrar'];
 // Fotos que el dueño reservó para otras secciones: nunca van en el hero.
 export const HERO_PROTECTED_PHOTOS=['banner-tortas','banner-plato','catering-mesa'];
+// Mismo criterio que eligió el dueño para las páginas de barrio (ADDRESS_NOTE en barrios-pages.mjs, 08/12/2026):
+// botón «Pedí ahora» y, en letra chica, que el envío y el mínimo se ven al poner la dirección. Sin cifras.
+export const HERO_ADDRESS_NOTE='Al pedir ponés tu dirección y ves el envío y el mínimo antes de confirmar.';
 
 const points=poly=>poly.trim().split(/\s+/).map(p=>p.split(',').map(Number));
 /** Centro de masa del polígono (para la etiqueta del barrio). */
@@ -56,13 +59,14 @@ export function heroMapMarkup(barrios=heroBarrios()){
 }
 const slideAttrs=(id,label,surface)=>' role="group" aria-roledescription="placa" aria-label="'+esc(label)+'" data-hero-slide="'+id+'" data-surface="'+surface+'"';
 /** Placa de delivery: los barrios por nombre, cada uno enlazado a su página, y el mapa. */
-export function heroDeliverySlide(coverageText,barrios=heroBarrios()){
+export function heroDeliverySlide(barrios=heroBarrios()){
  const n=barrios.length;
  return '<div class="hero-slide hero-delivery"'+slideAttrs('delivery','Delivery en '+n+' barrios','green')+'>'
   +'<div class="hero-slide-copy"><p class="eyebrow hero-anim">DELIVERY DESDE VICENTE LÓPEZ</p>'
   +'<h2 class="hero-anim">LLEGAMOS A <span class="type-accent">'+n+' barrios.</span></h2>'
   +'<ul class="hero-barrios" aria-label="Barrios con delivery">'+barrios.map((b,i)=>'<li style="--i:'+i+'"><a href="'+b.href+'" data-barrio-link="'+b.slug+'">'+esc(b.name)+'</a></li>').join('')+'</ul>'
-  +'<p class="hero-note hero-anim">'+esc(coverageText)+' <a href="pedir/">Ir a la tienda <span aria-hidden="true">↗</span></a></p></div>'
+  +'<p class="hero-actions hero-anim"><a class="button primary" href="pedir/">Pedí ahora <span aria-hidden="true">↗</span></a></p>'
+  +'<p class="hero-note hero-note-small hero-anim">'+esc(HERO_ADDRESS_NOTE)+'</p></div>'
   +heroMapMarkup(barrios)+'</div>';
 }
 /** Placa de las tablas: nombre, foto y precio del menú publicado. Sin tablas disponibles, no hay placa. */
@@ -98,8 +102,7 @@ const controlsMarkup=names=>'<div class="hero-controls" data-hero-controls><span
  * Convierte el hero de la maqueta en la primera placa del carrusel, sin tocar su contenido ni su imagen (LCP).
  * Sin JavaScript se ven la primera placa y, debajo, delivery y tablas como contenido normal.
  */
-export function buildHeroRotator(d,menu,{coverageText}){
- if(!coverageText)throw new Error('Hero: falta el texto de cobertura');
+export function buildHeroRotator(d,menu){
  const hero=d.querySelector('section.hero#inicio');
  if(!hero)throw new Error('Hero: falta la sección #inicio de la maqueta');
  const rotator=d.createElement('section');
@@ -112,7 +115,7 @@ export function buildHeroRotator(d,menu,{coverageText}){
  // Antes de pintar: con JavaScript las placas se superponen (sin salto de diseño); sin JavaScript quedan apiladas.
  rotator.innerHTML='<script>document.documentElement.classList.add(\'hero-js\')</script>';
  rotator.append(slides);slides.append(hero);
- slides.insertAdjacentHTML('beforeend',(menu.delivery?.enabled===false?'':heroDeliverySlide(coverageText))+heroTablesSlide(menu)+heroPromoSlot(menu));
+ slides.insertAdjacentHTML('beforeend',(menu.delivery?.enabled===false?'':heroDeliverySlide())+heroTablesSlide(menu)+heroPromoSlot(menu));
  rotator.insertAdjacentHTML('beforeend',controlsMarkup([...slides.querySelectorAll('[data-hero-slide]:not([hidden])')].map(x=>x.getAttribute('aria-label'))));
  return rotator;
 }

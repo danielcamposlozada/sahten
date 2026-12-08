@@ -29,6 +29,23 @@
 
 ---
 
+## 2026-12-08 — Hero rotativo: «Pedí ahora» en la placa de delivery y `paths` del workflow — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Ajuste del dueño transmitido por el director para el PR #171, en la misma rama `feat/home-hero-rotativo`.
+- **Objetivo solicitado:** en la placa «Delivery en 7 barrios», reemplazar «Validá tu dirección en la tienda para consultar la cobertura disponible. Ir a la tienda» por un botón principal «Pedí ahora» (a `pedir/`) y, debajo, en letra chica: «Al pedir ponés tu dirección y ves el envío y el mínimo antes de confirmar.» (el criterio de las páginas de barrio cercanas). Sumar `scripts/deploy/editorial-hero.mjs` y `scripts/deploy/barrios-geo.json` a los `paths` del workflow solo si no genera conflicto con `feat/seo-barrios`.
+- **Estado inicial observado:** rama en `7e9966a`, sin cambios pendientes salvo `.sahten-cuenta-deploy/` (lo crea la suite). `feat/seo-barrios` (PR #170) en `c05332a`, sobre la misma base `3de4948`; agrega `barrios-pages.mjs`, `barrios-data.mjs` y `barrios-geo.json` a los `paths` **después de `editorial-shell.mjs`** y usa el mismo texto (`ADDRESS_NOTE` en `barrios-pages.mjs`).
+- **Archivos modificados:** `scripts/deploy/editorial-hero.mjs` (`HERO_ADDRESS_NOTE`, botón `.button.primary` «Pedí ahora» y aviso `.hero-note-small`; `buildHeroRotator(d,menu)` ya no recibe el texto de cobertura), `scripts/deploy/editorial-home.mjs` (la llamada sin ese parámetro), `media/sahten-editorial/production.css` (`.hero-actions`, `.hero-note-small` y el retraso de la 5.ª pieza de la animación), `tests/home-hero.test.js`, `.github/workflows/sahten-promo-checkout.yml`, `CHANGELOG.md` y esta entrada.
+- **Decisiones tomadas y motivos:** en el workflow, las dos rutas van **después de `src/online/editorial-state.js`** en las dos listas (`pull_request` y `push`). Así no tocan el mismo lugar que la rama de barrios. Al integrar las dos ramas, `scripts/deploy/barrios-geo.json` queda **dos veces** en cada lista. Es inofensivo, pero conviene borrar una al integrar la segunda. La prueba de la placa ya no prohíbe la palabra «mínimo» (el aviso la nombra sin cifra); sigue prohibiendo `$`, km, «tarifa», «envío gratis/sin cargo», «costo» y `publishedAmount`.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Control positivo: `tests/home-hero.test.js` actualizado contra la placa anterior (cambios de código guardados con `git stash` y restaurados): 2 fallan («…el botón «Pedí ahora»» y el control del chequeo de importes, que usa el aviso nuevo) y 20 pasan. Con el cambio: 22/22.
+  - Área (`home-hero`, `editorial-web`, `deployment-catalog-integrity`, `editorial-home-schema`, `delivery-page-deploy`, `seo`): 6 archivos, 92/92. No se corrió la suite completa: no cambió código fuera de la portada.
+  - Mezcla simulada con `git merge-tree --write-tree` contra `c05332a` (`feat/seo-barrios`): el workflow, `editorial-home.mjs` y `barrios-geo.json` se mezclan sin conflicto. Hay conflicto en `CHANGELOG.md`, `docs/AI_CONTEXT.md`, `docs/AI_HANDOFF.md` y `docs/SEO-GEO-AEO.md`; ya existía con `7e9966a` porque las dos ramas agregan entradas en los mismos lugares.
+  - Chrome sin interfaz (vista previa): las 4 placas sin desbordes a 390 px (666 px) y 1366 px (496 px). CLS 0,0007 / 0,0003, solo por la carga de fuentes, como antes. Sin JS: placas 1 a 3 visibles.
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR #171 en borrador. **No publicado.**
+- **Resumen:** Implementado: «Pedí ahora» + aviso chico; rutas del hero en el workflow · Probado: 22/22, área 92/92, mezcla simulada · Publicado: no · Pendiente: lo mismo de la entrada siguiente (páginas de barrio primero, OK del dueño), y quitar el `barrios-geo.json` duplicado de los `paths` al integrar.
+- **Instrucciones para continuar:** al integrar #170 y #171, revisar `paths` en `sahten-promo-checkout.yml` y dejar una sola línea `scripts/deploy/barrios-geo.json` en cada lista.
+
 ## 2026-12-08 — Portada: hero rotativo (delivery en 7 barrios, tablas, promo de tablas) — Claude (Claude Code)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador por encargo del director. Brief aprobado por el dueño (audio del 08/12/2026).

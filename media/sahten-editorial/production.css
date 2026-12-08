@@ -95,6 +95,9 @@ body[data-editorial-shell="home"] .extra-reel .reel[data-surface="orange"] :is(.
 body[data-revision="pulida"] :is(.hero-delivery,.hero-promo) h2 .type-accent{color:var(--orange)}
 .hero-note{font-size:16px;line-height:1.55;max-width:44ch}
 .hero-note a{font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.hero-actions{margin:4px 0 12px}
+.hero-actions .button{border-radius:0;gap:18px}
+.hero-note-small{font-size:14px;line-height:1.5;max-width:46ch}
 :is(.hero-delivery,.hero-promo,.hero-controls) :focus-visible{outline:3px solid #FFF4D6;outline-offset:3px}
 .hero-tables :focus-visible{outline:3px solid #235328;outline-offset:3px}
 /* Barrios: cada nombre es un enlace a su página. */
@@ -173,7 +176,7 @@ body[data-revision="pulida"] .hero-tables .hero-table-meta h3{grid-column:1/-1;m
  .hero.is-active .hero-image>img{animation:hero-up 1s .05s cubic-bezier(.2,.8,.2,1) both}
  .hero.is-active .image-note{animation:hero-note .8s .45s cubic-bezier(.3,1.4,.5,1) both}
  .hero-slide.is-active .hero-anim{animation:hero-rise .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d,0)*90ms + 120ms)}
- .hero-slide-copy>.hero-anim:nth-child(2){--d:1}.hero-slide-copy>.hero-anim:nth-child(3){--d:2}.hero-slide-copy>.hero-anim:nth-child(4){--d:3}
+ .hero-slide-copy>.hero-anim:nth-child(2){--d:1}.hero-slide-copy>.hero-anim:nth-child(3){--d:2}.hero-slide-copy>.hero-anim:nth-child(4){--d:3}.hero-slide-copy>.hero-anim:nth-child(5){--d:4}
  .hero-slide.is-active .hero-barrios li{animation:hero-rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*60ms + 260ms)}
  .hero-slide.is-active .hero-map-plane{animation:hero-map-in 1.3s cubic-bezier(.2,.8,.2,1) both,hero-map-sway 10s 1.3s ease-in-out infinite alternate}
  .hero-slide.is-active .hero-map-top a{animation:hero-barrio .6s cubic-bezier(.3,1.3,.5,1) both;animation-delay:calc(var(--i)*110ms + 450ms)}
@@ -203,6 +206,8 @@ body[data-revision="pulida"] .hero-tables .hero-table-meta h3{grid-column:1/-1;m
  .hero-slide .eyebrow{font-size:11px;margin-bottom:10px}
  .hero-slide h2{font-size:clamp(40px,11.5vw,50px);margin-bottom:16px}
  .hero-note{font-size:15px}
+ .hero-actions{margin:0 0 10px}
+ .hero-note-small{font-size:13px}
  .hero-barrios{gap:7px;margin-bottom:12px}
  .hero-barrios a{min-height:36px;padding:7px 12px;font-size:14px}
  .hero-map{flex:1;min-height:0;padding:0 20px 8px}

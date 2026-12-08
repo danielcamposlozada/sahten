@@ -91,7 +91,7 @@ describe('hero rotativo: carrusel accesible',()=>{
 });
 
 describe('hero rotativo: delivery en los 7 barrios',()=>{
- it('los 7 barrios por nombre, cada uno enlazado a /delivery-y-retiro/<slug>/, el mapa con el local y «validá tu dirección»',async()=>{
+ it('los 7 barrios por nombre, cada uno enlazado a /delivery-y-retiro/<slug>/, el mapa con el local y el botón «Pedí ahora»',async()=>{
   const d=docOf(await home()),slide=d.querySelector('[data-hero-slide="delivery"]');
   const links=[...slide.querySelectorAll('.hero-barrios a')];
   expect(links.map(a=>a.textContent)).toEqual(NAMES);
@@ -105,7 +105,12 @@ describe('hero rotativo: delivery en los 7 barrios',()=>{
   expect(map.querySelector('.hero-map-pin').textContent).toBe('SAHTEN');
   expect(map.querySelector('.is-home').dataset.barrio).toBe('vicente-lopez');
   expect(slide.querySelectorAll('.hero-map-layer').length).toBeGreaterThan(1);
-  expect(slide.textContent).toContain('Validá tu dirección en la tienda');
+  // Criterio del dueño (08/12/2026), igual que las páginas de barrio: botón «Pedí ahora» y aviso en letra chica.
+  const cta=slide.querySelector('.hero-actions a.button');
+  expect(cta.textContent.trim()).toBe('Pedí ahora ↗');
+  expect(cta.getAttribute('href')).toBe('pedir/');
+  expect(slide.querySelector('.hero-note-small').textContent).toBe('Al pedir ponés tu dirección y ves el envío y el mínimo antes de confirmar.');
+  expect(slide.textContent).not.toContain('Validá tu dirección');
   expect(slide.querySelector('h2').textContent).toBe('LLEGAMOS A 7 barrios.');
   // Sin librerías ni WebGL.
   expect(slide.querySelector('canvas,script')).toBeNull();
@@ -114,14 +119,15 @@ describe('hero rotativo: delivery en los 7 barrios',()=>{
   const d=docOf(await home());
   const text=d.querySelector('[data-hero-slide="delivery"]').textContent;
   expect(text).not.toMatch(publishedAmount);
-  expect(text).not.toMatch(/\$|\d+\s?km|m[ií]nimo|tarifa|env[ií]os?\s+(gratis|sin cargo)|costo/i);
+  // «el mínimo» se nombra (sin cifra) en el aviso chico; lo que no puede haber es un importe o una condición general.
+  expect(text).not.toMatch(/\$|\d+\s?km|tarifa|env[ií]os?\s+(gratis|sin cargo)|costo/i);
   const promo=editorialHeroPromoMarkup(menuFor(),ba('2026-12-11T20:00:00'));
   expect(promo).not.toMatch(publishedAmount);
   expect(promo).not.toMatch(/m[ií]nimo|tarifa|env[ií]os?\s+gratis/i);
  });
  it('control positivo del chequeo de importes: la misma expresión detecta una tarifa escrita en la placa',async()=>{
   const d=docOf(await home()),slide=d.querySelector('[data-hero-slide="delivery"]');
-  slide.querySelector('.hero-note').textContent='Envío $1.500 · pedido mínimo $15.000';
+  slide.querySelector('.hero-note-small').textContent='Envío $1.500 · pedido mínimo $15.000';
   expect(slide.textContent).toMatch(publishedAmount);
  });
  it('si el delivery está apagado en el menú, no hay placa de delivery',async()=>{
