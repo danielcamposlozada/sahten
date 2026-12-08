@@ -95,13 +95,15 @@
     - Sin los módulos nuevos, el archivo no carga.
     - Con el generador pero sin los cambios de `editorial-shell.mjs` y del script de deploy, fallan 3 (raíz de la cabecera, 404 y armado del deploy) y pasan 27.
     - Cada `describe` tiene además su caso que debe fallar: copia con nombre cambiado (similitud mayor a 0,5), montos, «vegana», «sin TACC» y LocalBusiness con dirección en Olivos.
-  - Área: `barrios-pages`, `seo`, `editorial-home-schema`, `delivery-page-deploy`, `editorial-web`, `deployment-catalog-integrity` y `web-nav`: 7 archivos, 98/98.
-  - `npx vitest run` (suite completa): 171 archivos, 170 pasan y 1 falla; 1.381 pruebas, 1.379 pasan y 2 fallan. Las 2 son las conocidas de `tests/pricing-import-app.test.js` (`xlsx` ausente).
+  - Área: `barrios-pages`, `seo`, `editorial-home-schema`, `delivery-page-deploy`, `editorial-web`, `deployment-catalog-integrity` y `web-nav`: 7 archivos, 98/98 antes del rebase y 103/103 después (la base sumó pruebas de FAQPage).
+  - `npx vitest run` (suite completa), antes del rebase: 171 archivos, 170 pasan y 1 falla; 1.381 pruebas, 1.379 pasan y 2 fallan.
+  - `npx vitest run` (suite completa), sobre el commit rebasado: 171 archivos, 170 pasan y 1 falla; 1.386 pruebas, 1.384 pasan y 2 fallan.
+  - En las dos corridas, las 2 fallas son las conocidas de `tests/pricing-import-app.test.js` (`xlsx` ausente).
   - `npm run check:versions`: 0.4.59 en orden.
   - `npm run build`: correcto.
   - `SAHTEN_ONLINE=false npm run build`: no se corrió, porque no se tocó código de la app.
   - **Script de deploy de punta a punta sin red:** `node --import <fetch simulado> scripts/deploy/sahten-safe-promo-checkout.mjs`, con un deploy fijado y un menú en vivo armados desde el menú de prueba.
-    - Terminó bien: salen 7 páginas de barrio, `404.html` y `_redirects`, y el sitemap tiene 12 URLs.
+    - Terminó bien antes y después del rebase: salen 7 páginas de barrio, `404.html` y `_redirects`, y el sitemap tiene 12 URLs.
     - El bloque de aserciones del paquete del workflow, extraído y corrido sobre esa salida, pasó: «Safe checkout verified: 43 products».
   - Similitud máxima entre pares: 0,26 (Vicente López / Florida).
   - **Revisión visual:** capturas a 390 y 1366 px con Chrome headless. Sin desborde horizontal (`scrollWidth` = ancho). Contraste AA de los pares usados: mínimo 4,75.
@@ -119,7 +121,7 @@
     - Validar en Rich Results Test.
     - Enviar el sitemap en Search Console.
 - **Estado de publicación o despliegue:** no publicado.
-  - Rama `feat/seo-barrios`, PR en borrador contra `feat/seo-portada-restaurant`.
+  - Rama `feat/seo-barrios`, PR #170 en borrador contra `feat/seo-portada-restaurant` (PR #169).
   - **El merge a `main` dispara `sahten-promo-checkout.yml`** (rutas `scripts/deploy/**` y `media/sahten-editorial/**`), es decir, el deploy.
   - El pin ya apunta a `f78b49e0…` (entrada siguiente, del director); esta rama no lo toca. Si la producción cambia antes de publicar, hay que volver a leer `canonical_deployment` y actualizar `SOURCE_DEPLOYMENT_ID`, `PINNED_URL` y la aserción del workflow.
 - **Resumen:** Implementado: 7 páginas de barrio, madre, sitemap, 404 y `_redirects` · Probado: 30 pruebas nuevas, suite completa (solo las 2 fallas conocidas), deploy sin red de punta a punta · Publicado: no · Pendiente: OK del dueño, confirmar el pin, verificación en vivo, reseñas y fotos por barrio.
