@@ -29,6 +29,28 @@
 
 ---
 
+## 2026-12-08 — Portada: control real de la ficha Restaurant y verificación en vivo (observaciones del revisor, PR #169) — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Encargo del director tras la revisión del PR #169.
+- **Objetivo solicitado:** (1) la aserción «una sola ficha Restaurant» de `editorial-home.mjs` no podía fallar, porque contaba después de quitar los demás scripts y comparaba contra lo que había apartado el mismo DOM; (2) que la verificación posterior a publicar del workflow exija exactamente un `id="restaurant-schema"` en la portada, sin sumar todavía controles de páginas de barrio (los trae `feat/seo-barrios`); (3) quitar del CHANGELOG lo de reconciliar el deploy fijado (resuelto en `3de4948`).
+- **Estado inicial observado:** rama `feat/seo-portada-restaurant` en `3de4948` (pin a `f78b49e0…`, commit del director), sincronizada con el remoto.
+- **Archivos modificados:** `scripts/deploy/editorial-home.mjs`, `scripts/deploy/sahten-safe-promo-checkout.mjs`, `.github/workflows/sahten-promo-checkout.yml` (solo la verificación posterior a publicar; pin sin tocar), `tests/editorial-home-schema.test.js` (+4, total 14), `CHANGELOG.md`, `docs/SEO-GEO-AEO.md` §5, esta entrada.
+- **Implementación:** `assertHomeStructuredData(seoHead, html)` (exportada) vuelve a parsear el `seoHead` y el HTML final por separado y falla si el `seoHead` traía ficha y la portada no la tiene, si hay más de una ficha Restaurant, si la ficha no está en el `<head>` con `id="restaurant-schema"` o si hay más de un FAQPage (el FAQPage puede faltar a propósito). La llama `buildEditorialHome` sobre su resultado (reemplaza las dos aserciones tautológicas) y el deploy sobre la portada final, después de `applyEditorialShell`, que es el HTML que se escribe a disco. El workflow, en el paso «Verificar producción», cuenta `id="restaurant-schema"` en la portada publicada y exige exactamente 1. Si no da, ese paso falla y corre el rollback de emergencia ya existente.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Control positivo 1 (control sin efecto, `if(false&&…)`): fallan 2 de las 4 nuevas («se perdió la ficha», «dos fichas / fuera del head / sin id / dos FAQPage»).
+  - Control positivo 2 (sin la línea nueva del workflow): falla 1 («la verificación posterior… exige exactamente un id»). Después de cada control se restauró el archivo y se revisó el diff.
+  - `tests/editorial-home-schema.test.js` 14/14. Área (`editorial-home-schema`, `editorial-web`, `delivery-page-deploy`, `seo`, `deployment-catalog-integrity`, `release-config`): 6 archivos, 86/86. `node --check` del script de deploy: bien. YAML del workflow: válido. `npm run check:versions`: 0.4.59. `npm run build`: compila.
+  - Suite completa no corrida en este commit (pedido: tests del área). La última corrida completa, en `d4a21f7`, dio 1354/1356 (las 2 conocidas de `pricing-import-app`).
+  - No probado: el paso del workflow contra producción (corre solo al publicar).
+- **Problemas encontrados:** ninguno nuevo. Las entradas anteriores de esta rama todavía dicen que el pin estaba pendiente; ya no lo está (`3de4948`).
+- **Funcionalidades pendientes:** OK del dueño para publicar; después, Rich Results Test de la portada. `feat/seo-barrios` se rebasa encima de esta rama.
+- **Estado de publicación o despliegue:** PR #169 en borrador. **No publicado.** Mergear dispara `deploy` (rutas del workflow).
+- **Resumen:** Implementado: control real de las fichas de la portada (armado y deploy) y verificación en vivo del `id` · Probado: 14 pruebas del archivo con 2 controles positivos, área 86/86, build y versiones · Publicado: no · Pendiente: OK del dueño, publicar, Rich Results Test.
+- **Instrucciones para continuar:** rebasar `feat/seo-barrios` sobre `feat/seo-portada-restaurant`. Las páginas de barrio agregan sus propios controles en el mismo bloque de verificación del workflow (junto a la línea `page==='home'&&…restaurant-schema`).
+
+---
+
 ## 2026-12-08 — Pin del deploy web a la producción vigente (f78b49e0) — Claude (Claude Code, director)
 
 - **Fecha y agente:** 08/12/2026, Claude (director de la sesión).
