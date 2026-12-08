@@ -10,8 +10,9 @@
    a.hidden=!p;if(!p)return;
    a.classList.toggle('product-paused',salesPaused(p));
    a.querySelector('h3').textContent=p.name+(salesPaused(p)?' · No disponible':'');
-   var image=a.querySelector('img');if(p.image&&image.getAttribute('src')!==p.image)image.src=p.image;
+   var image=a.querySelector('img');if(image&&p.image&&image.getAttribute('src')!==p.image)image.src=p.image;
   });
+  document.dispatchEvent(new CustomEvent('sahten:menu',{detail:menu}));
  }
  async function refresh(){
   if(busy||document.visibilityState==='hidden'||!menu.supabase?.url)return;
@@ -53,4 +54,82 @@
   }catch(e){message.textContent='No pudimos cargar el mapa. Usá Cómo llegar para abrirlo.';button.hidden=true;}
  }
  if(mapEl){if('IntersectionObserver' in window){var observer=new IntersectionObserver(function(entries){if(entries.some(function(x){return x.isIntersecting;})){observer.disconnect();startMap();}},{rootMargin:'300px'});observer.observe(mapEl);}else startMap();}
+})();
+// Hero rotativo (08/12/2026): carrusel accesible, sin dependencias. Avanza solo, despacio, y se detiene con el mouse
+// encima, con el foco del teclado, con la pestaña oculta o con «Pausar». Con «reducir movimiento» no rota solo ni anima.
+(function(){
+ 'use strict';
+ var root=document.querySelector('[data-hero-rotator]');if(!root)return;
+ var box=root.querySelector('.hero-slides'),dots=root.querySelector('[data-hero-dots]'),toggle=root.querySelector('[data-hero-toggle]'),toggleLabel=root.querySelector('[data-hero-toggle-label]');
+ var bar=root.querySelector('.hero-progress>span'),promo=root.querySelector('[data-hero-promo]');
+ var reduced=window.matchMedia('(prefers-reduced-motion: reduce)'),hover=window.matchMedia('(hover: hover)');
+ var menu=JSON.parse(document.getElementById('editorial-menu').textContent);
+ var list=[],current=0,userPaused=reduced.matches,hovering=false,promoHtml=null;
+ root.classList.add('is-ready');
+ function slides(){return Array.prototype.filter.call(box.querySelectorAll('[data-hero-slide]'),function(s){return !s.hidden;});}
+ function names(s){return s.dataset.heroName||(s.dataset.heroName=s.getAttribute('aria-label'));}
+ function paused(){return userPaused||hovering||document.visibilityState==='hidden'||list.length<2;}
+ function sync(){
+  var stop=paused();
+  root.classList.toggle('is-paused',stop);
+  box.setAttribute('aria-live',stop?'polite':'off');
+  toggle.hidden=reduced.matches&&userPaused||list.length<2;
+  toggleLabel.textContent=userPaused?'Reanudar':'Pausar';
+  toggle.setAttribute('aria-label',userPaused?'Reanudar la rotación de placas':'Pausar la rotación de placas');
+  toggle.classList.toggle('is-play',userPaused);
+ }
+ function restart(){if(!bar)return;bar.style.animation='none';void bar.offsetWidth;bar.style.animation='';}
+ function show(i){
+  if(!list.length)return;
+  current=(i+list.length)%list.length;
+  list.forEach(function(s,k){
+   var on=k===current;
+   s.classList.toggle('is-active',on);
+   s.setAttribute('aria-label',(k+1)+' de '+list.length+': '+names(s));
+   if(on){s.removeAttribute('aria-hidden');s.removeAttribute('inert');}else{s.setAttribute('aria-hidden','true');s.setAttribute('inert','');}
+  });
+  Array.prototype.forEach.call(dots.children,function(b,k){if(k===current)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
+  restart();sync();
+ }
+ function render(){
+  var active=list[current];list=slides();
+  dots.innerHTML='';
+  // Mismo botón que arma el deploy (heroDotMarkup en scripts/deploy/editorial-hero.mjs).
+  list.forEach(function(s,k){var b=document.createElement('button');b.type='button';b.className='hero-dot';b.setAttribute('aria-controls','hero-slides');b.innerHTML='<span class="hero-dot-label"></span>';b.querySelector('span').textContent=names(s);b.setAttribute('aria-label','Placa '+(k+1)+' de '+list.length+': '+names(s));b.addEventListener('click',function(){show(k);});dots.appendChild(b);});
+  var k=list.indexOf(active);show(k<0?0:k);
+ }
+ function go(step){show(current+step);}
+ root.querySelector('[data-hero-prev]').addEventListener('click',function(){go(-1);});
+ root.querySelector('[data-hero-next]').addEventListener('click',function(){go(1);});
+ toggle.addEventListener('click',function(){userPaused=!userPaused;if(!userPaused)restart();sync();});
+ // Avanza cuando termina la barra de progreso: la pausa congela la barra y, con ella, el tiempo.
+ if(bar)bar.addEventListener('animationend',function(){if(!paused())go(1);});
+ root.addEventListener('mouseenter',function(){if(hover.matches){hovering=true;sync();}});
+ root.addEventListener('mouseleave',function(){hovering=false;sync();});
+ // El foco del teclado detiene la rotación hasta que la persona pida reanudarla (patrón de carrusel de WAI-ARIA).
+ root.addEventListener('focusin',function(e){var keyboard=false;try{keyboard=e.target.matches(':focus-visible');}catch(err){keyboard=true;}if(e.target!==toggle&&keyboard&&!userPaused){userPaused=true;sync();}});
+ root.querySelector('[data-hero-controls]').addEventListener('keydown',function(e){if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(e.key==='ArrowLeft'?-1:1);var b=dots.children[current];if(b&&e.target.classList.contains('hero-dot'))b.focus();}});
+ document.addEventListener('visibilitychange',sync);
+ reduced.addEventListener&&reduced.addEventListener('change',function(){if(reduced.matches)userPaused=true;sync();});
+ // Deslizar en el celular: horizontal y de más de 45 px; el desplazamiento vertical de la página sigue igual.
+ var start=null;
+ box.addEventListener('pointerdown',function(e){if(e.pointerType!=='mouse')start={x:e.clientX,y:e.clientY};});
+ box.addEventListener('pointerup',function(e){if(!start)return;var dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.3)go(dx<0?1:-1);});
+ box.addEventListener('pointercancel',function(){start=null;});
+ // Barrio resaltado en el mapa al pasar por su nombre (y al revés).
+ function hot(slug,on){root.querySelectorAll('[data-barrio="'+slug+'"],[data-barrio-link="'+slug+'"]').forEach(function(el){el.classList.toggle('is-hot',on);});}
+ root.querySelectorAll('[data-barrio-link],.hero-barrio').forEach(function(el){var slug=el.dataset.barrioLink||el.dataset.barrio;['mouseenter','focus'].forEach(function(t){el.addEventListener(t,function(){hot(slug,true);});});['mouseleave','blur'].forEach(function(t){el.addEventListener(t,function(){hot(slug,false);});});});
+ // Promoción de las tablas: solo cuando corresponde por calendario y anticipo, con el menú vivo si llegó.
+ function evaluate(){
+  if(!promo)return;
+  var html='';try{html=editorialHeroPromoMarkup(menu,new Date());}catch(e){html='';}
+  if(html===promoHtml)return;
+  promoHtml=html;promo.innerHTML=html;promo.hidden=!html;render();
+ }
+ document.addEventListener('sahten:menu',function(e){
+  if(e.detail)menu=e.detail;
+  root.querySelectorAll('[data-hero-price]').forEach(function(el){var p=(menu.products||[]).find(function(x){return x.id===el.dataset.heroPrice;});if(p&&Number.isFinite(Number(p.price)))el.textContent=editorialPrice(menu,p.price);});
+  evaluate();
+ });
+ render();evaluate();setInterval(evaluate,60000);
 })();

@@ -132,6 +132,13 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
 - `FAQPage` (`faq-schema`) también se conserva (ampliación aprobada por el director el 08/12/2026, dentro del pedido AEO del dueño), pero **solo si** sus preguntas y respuestas son idénticas, en orden y cantidad, a las visibles de «Unas dudas, resueltas» y ninguna respuesta trae importes, «envío gratis desde» o «pedido mínimo». Si no, se omite y el armado avisa en el log. En el deploy coincide porque `accurateEditorialMenu` reescribe las respuestas de envío (28/11/2026) antes de armar el `seoHead` y la portada.
 - Pendiente: publicar (OK del dueño) y reconciliar el pin del script de deploy con la producción vigente (`f78b49e0…`, despliegue del PR #167). Después, validar la portada en Rich Results Test.
 
+**Hero rotativo en la portada (rama `feat/home-hero-rotativo`, sobre `feat/seo-portada-restaurant`, 08/12/2026, sin publicar)**
+- Pedido del dueño (08/12/2026, audio): sumar placas de delivery en los barrios, las tablas y la promoción de las tablas sin quitar el hero actual; dinámico, con un mapa «3D» liviano.
+- El hero de siempre sigue siendo la primera placa: mismo `h1`, misma imagen (`tabla_celebrar`, `fetchpriority="high"`, LCP) y mismo botón. Se mantiene un solo `h1`; las demás placas usan `h2`. Las fotos del banner del 10 % y la de Catering no se usan en el hero (issue #41).
+- Delivery: los 7 barrios de `scripts/deploy/barrios-geo.json` (OpenStreetMap, 08/12/2026), cada uno enlazado a `/delivery-y-retiro/<slug>/`, sin tarifas ni mínimos (decisión del 28/11/2026). **Esos enlaces dependen de que se publiquen las páginas de barrio** (otra rama): no publicar el hero antes.
+- Tablas: nombre, foto y precio de `tabla_compartir` y `tabla_celebrar` del menú vivo al armar. Promoción: campaña `central-tables`, evaluada en el navegador con la hora de Buenos Aires (calendario y `advertising.advanceDays`), con el nombre y el mensaje de la configuración.
+- Sin cambios en JSON-LD, títulos ni metadatos. Pruebas: `tests/home-hero.test.js`. Vista previa local sin red: `node scripts/deploy/home-preview.mjs`.
+
 **Lo hace el dueño / una persona**
 - [ ] Importar el archivo de contenido, corregir nombre de la tienda («SAHTEN Gastronomía Árabe»), erratas del menú y sumar una línea de descripción por plato; poner `sahten` en *Kit de imágenes de marca*; **republicar y subir la carpeta** al hosting.
 - [ ] Verificar y completar la ficha de Google (datos del documento), subir logo y portada del kit, productos, 20 fotos, reseñas por WhatsApp.
