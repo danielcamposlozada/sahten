@@ -109,6 +109,7 @@ export function assertDeliveryPageClean(report){
  if(!report)throw new Error('No se corrigió /delivery-y-retiro/: el paquete no se publica.');
  if(report.leftovers.length)throw new Error('La página /delivery-y-retiro/ no se puede publicar: '+report.leftovers.join('; ')+'. Revisá el texto «Zona de reparto y envío» de la página conservada.');
 }
+const isRestaurantLd=el=>{try{return JSON.parse(el.textContent)?.['@type']==='Restaurant';}catch{return false;}};
 export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours='',videoDates={},now=new Date()}={}){
  const prototype=await fs.readFile('media/sahten-editorial/home-approved.html','utf8');
  const dom=new JSDOM(prototype),d=dom.window.document;
@@ -116,7 +117,11 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
  const byId=id=>products.find(p=>p.id===id&&!p.retired&&!p.upsellOnly);
  d.head.innerHTML='<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(S.seo?.title||menu.store.name)+'</title>'+seoHead+'<link rel="stylesheet" href="editorial/design.css"><link rel="stylesheet" href="editorial/production.css"><link rel="stylesheet" href="editorial/maplibre-gl.css">';
  d.body.dataset.editorial='sahten-c-3';
- d.querySelectorAll('script').forEach(x=>x.remove());
+ // Se quitan los scripts de la maqueta, pero se conserva una sola ficha Restaurant del seoHead
+ // (buildSeo(menu).schema, la misma de /menu/ y /delivery-y-retiro/, con areaServed y horarios).
+ const restaurant=[...d.head.querySelectorAll('script[type="application/ld+json"]')].find(isRestaurantLd);
+ if(restaurant)restaurant.id='restaurant-schema';
+ d.querySelectorAll('script').forEach(x=>{if(x!==restaurant)x.remove();});
  d.querySelectorAll('a').forEach(a=>{
   const href=a.getAttribute('href')||'';
   if(href.includes('carta-combinada.html')){
@@ -193,7 +198,9 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
  for(const el of d.querySelectorAll('link[href^="editorial/"],script[src^="editorial/"]')){
   const attr=el.tagName==='LINK'?'href':'src';el.setAttribute(attr,el.getAttribute(attr)+'?v='+encodeURIComponent(editorialAssetVersion));
  }
+ const restaurants=[...d.querySelectorAll('script[type="application/ld+json"]')].filter(isRestaurantLd).length;
  const result=dom.serialize();dom.window.close();
+ if(restaurants!==(restaurant?1:0))throw new Error('La portada debe llevar una sola ficha Restaurant (hay '+restaurants+')');
  if(result.includes('carta-combinada.html')||result.includes('../conceptos/')||result.includes('Vista conceptual')||result.includes('noindex'))throw new Error('Prototype reference remains in production home');
  return result;
 }

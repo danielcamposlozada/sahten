@@ -29,6 +29,37 @@
 
 ---
 
+## 2026-12-08 — Portada: ficha Restaurant (JSON-LD) con `areaServed` — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador por encargo del director. Brief aprobado por el dueño el 08/12/2026 («si prepara»).
+- **Objetivo solicitado:** que el HTML estático de la portada que arma el deploy incluya la ficha Restaurant de `buildSeo(menu).schema` (la misma de `/menu/` y `/delivery-y-retiro/`, con `areaServed`), en el `<head>`, una sola vez, con `<` escapado y conservando los `VideoObject`.
+- **Estado inicial observado:** worktree `/home/claude/wt/home-schema`, rama `feat/seo-portada-restaurant` desde `origin/main` = `2e25773`. En producción (verificado por el director en Chrome el 08/12): la portada solo tiene 4 `VideoObject`; `/menu/` y `/delivery-y-retiro/` tienen Restaurant con 7 `Place`.
+- **Archivos inspeccionados:** `scripts/deploy/editorial-home.mjs`, `editorial-shell.mjs`, `sahten-safe-promo-checkout.mjs`, `src/online/seo.js`, `src/online/pages.js`, `media/sahten-editorial/home-approved.html`, `.github/workflows/sahten-promo-checkout.yml`, `release-on-version.yml`, `tests/editorial-web.test.js`, `tests/delivery-page-deploy.test.js`.
+- **Archivos modificados / creados:** `scripts/deploy/editorial-home.mjs`, `tests/editorial-home-schema.test.js` (nuevo, 5 pruebas), `CHANGELOG.md`, `docs/SEO-GEO-AEO.md` (§5), esta entrada.
+- **Causa:** `buildEditorialHome` primero escribe el `<head>` con el `seoHead` (que ya trae `restaurant-schema` y `faq-schema`, de `renderSeoHead`) y después hace `d.querySelectorAll('script').forEach(x=>x.remove())` para quitar los scripts de la maqueta (MapLibre de la vista conceptual). Ese paso se llevaba también los JSON-LD del `seoHead`. Los `VideoObject` sobrevivían porque se agregan más abajo.
+- **Implementación:** antes de quitar los scripts se toma el primer JSON-LD del `<head>` cuyo `@type` es `Restaurant` y se lo excluye de la remoción (se le asegura `id="restaurant-schema"`). Queda en su lugar del `<head>` con el texto tal como lo escribió `ldScript` (`<` como `<`). Al final, si el `seoHead` traía ficha y no queda exactamente una, el armado lanza error (el deploy no publica). No cambia `sahten-safe-promo-checkout.mjs`: ya pasaba `renderSeoHead(menu)`, cuyo Restaurant es `buildSeo(menu).schema` con los horarios de `seoServiceSchema` (los mismos que `accurateDeliveryPage` pone en `/delivery-y-retiro/`). Nada se inventa: todo sale del menú (`site.seo.areaServed`, `store.openingHours`, etc.).
+- **Decisiones tomadas y motivos:** solo Restaurant, como pide el brief. `FAQPage` también se perdía en el mismo paso y sigue sin salir en la portada: **no lo agregué**; queda a decisión del dueño (las preguntas visibles en la portada son las mismas del menú, así que sería coherente, pero es otro cambio de alcance).
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Control positivo: `npx vitest run tests/editorial-home-schema.test.js` con el código de `origin/main` → 4 fallan, 1 pasa (la guarda de que los scripts de la maqueta no se publican, que debe pasar siempre). Con el cambio: 5/5.
+  - Área: `editorial-home-schema`, `editorial-web`, `delivery-page-deploy`, `seo`, `deployment-catalog-integrity` → 5 archivos, 65/65.
+  - Suite completa `npx vitest run`: 169/170 archivos, 1349/1351 pruebas; fallan las 2 conocidas de `tests/pricing-import-app.test.js` (sustituto de `xlsx`: `utils.book_new is not a function`).
+  - `npm run check:versions`: «Versiones en orden: 0.4.59». `npm run build`: compila. (`SAHTEN_ONLINE=false npm run build` no se corrió: no se tocó código de la app.)
+  - Comparación antes/después (prueba temporal, borrada): con el mismo menú, `<body>` y el resto del `<head>` de la portada quedan idénticos; JSON-LD antes `VideoObject×4`, después `Restaurant + VideoObject×4`. **Sin cambio visual**: las capturas a 390 px y 1366 px deberían coincidir.
+  - No probado: el paquete real contra el deploy fijado y Supabase (lo arma el job `package` del CI al abrir el PR); la portada publicada; Rich Results Test.
+- **Problemas encontrados:**
+  1. El pin del script (`SOURCE_DEPLOYMENT_ID='1f694224-78e8-45a6-9398-bd4722e77552'`, `PINNED_URL` y la aserción del workflow) ya no es la producción vigente: el merge del #167 publicó `https://f78b49e0.sahten-menu.pages.dev` (run 47951535667, 08/12 00:16 UTC). El log solo muestra la URL corta; **el UUID completo no aparece** y no se puede consultar sin la API de Cloudflare. Por eso no se cambió el pin en esta rama.
+  2. `FAQPage` ausente en la portada (ver Decisiones).
+- **Funcionalidades pendientes:** reconciliar el pin; publicar; validar la portada en Rich Results Test / Schema Markup Validator.
+- **Estado de publicación o despliegue:** rama `feat/seo-portada-restaurant`, PR en borrador contra `main`. **No publicado.** Atención: `scripts/deploy/editorial-home.mjs` está en los `paths` de `sahten-promo-checkout.yml`: el PR solo corre el job `package` (no publica), pero **al mergear a `main` corre `deploy`**. Con el pin actual, la guarda del deploy fallará («Cambió el deploy actual…») y producción no cambiará, salvo que antes se reconcilie el pin. `CHANGELOG.md` dispara `release-on-version.yml` al mergear, pero el tag `v0.4.59` ya existe: no publica instaladores.
+- **Resumen:** Implementado: Restaurant en la portada del deploy · Probado: 5 pruebas nuevas con control positivo, suite 1349/1351, build y versiones · Publicado: no · Pendiente: OK del dueño, reconciliar pin a `f78b49e0…`, publicar, validar en Rich Results Test, decidir FAQPage en la portada.
+- **Instrucciones para continuar:**
+  1. Obtener el UUID completo del deploy `f78b49e0` (panel de Cloudflare Pages del proyecto `sahten-menu`, o `GET /accounts/<id>/pages/projects/sahten-menu` → `canonical_deployment.id` con el token de los secretos, sin pegarlo en ningún lado).
+  2. En un commit aparte (como el #167): cambiar `SOURCE_DEPLOYMENT_ID`, `PINNED_URL` en `scripts/deploy/sahten-safe-promo-checkout.mjs` y la aserción `r.sourceDeploymentId` en `.github/workflows/sahten-promo-checkout.yml`.
+  3. Con OK del dueño, mergear; verificar en vivo que `https://sahten.online/` tenga un solo `#restaurant-schema` con 7 `Place` y los 4 `VideoObject`, y pasarlo por Rich Results Test.
+
+---
+
 ## 2026-12-07 — Envíos: respaldo en línea recta cuando no se valida la ruta (`sahten-delivery` v24) — Claude (Claude Code)
 
 - **Fecha y agente:** 07/12/2026, Claude (Claude Code), sesión principal. Urgencia de producción.

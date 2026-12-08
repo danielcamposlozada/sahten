@@ -125,6 +125,13 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
 - Validación del código: 468 pruebas en 47 archivos, compilación, scripts clásicos y versiones correctos. Recorrido de compra revisado a 1366 × 768 y 390 × 844 sin enviar pedidos; una compra acreditada nueva de Mercado Pago sigue pendiente y producción no se activa.
 - Código del editor y generador en PR #16; el campo nuevo requiere una próxima versión instalada de la app. Antes de volver a generar la web, importar `docs/brand/sahten/sitio-publicado-2026-10-23.json` para conservar este contenido y logo. Publicar desde una versión anterior puede reemplazar la carpeta nueva con el diseño anterior.
 
+**Ficha Restaurant en la portada editorial (rama `feat/seo-portada-restaurant`, 08/12/2026, sin publicar)**
+- Verificado en producción el 08/12/2026 (Chrome, por el director): la portada `https://sahten.online/` solo tenía 4 JSON-LD `VideoObject`; `/menu/` y `/delivery-y-retiro/` sí tenían Restaurant con `areaServed` (7 `Place`).
+- Causa (código): `buildEditorialHome` (`scripts/deploy/editorial-home.mjs`) borraba todos los `<script>` para quitar los de la maqueta, incluidos los JSON-LD del `seoHead` (`restaurant-schema` y `faq-schema`).
+- Cambio: la portada conserva una sola ficha Restaurant del `seoHead` (`buildSeo(menu).schema`, con horarios de `seoServiceSchema`), en el `<head>`, con `<` escapado. El armado falla si queda más de una. Pruebas en `tests/editorial-home-schema.test.js`.
+- `FAQPage` sigue sin salir en la portada (también la borraba el mismo paso); queda a decisión del dueño, fuera de este cambio.
+- Pendiente: publicar (OK del dueño) y reconciliar el pin del script de deploy con la producción vigente (`f78b49e0…`, despliegue del PR #167). Después, validar la portada en Rich Results Test.
+
 **Lo hace el dueño / una persona**
 - [ ] Importar el archivo de contenido, corregir nombre de la tienda («SAHTEN Gastronomía Árabe»), erratas del menú y sumar una línea de descripción por plato; poner `sahten` en *Kit de imágenes de marca*; **republicar y subir la carpeta** al hosting.
 - [ ] Verificar y completar la ficha de Google (datos del documento), subir logo y portada del kit, productos, 20 fotos, reseñas por WhatsApp.
