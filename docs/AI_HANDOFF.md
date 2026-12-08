@@ -29,6 +29,19 @@
 
 ---
 
+## 2026-12-08 — Pin del deploy web a la producción vigente (f78b49e0) — Claude (Claude Code, director)
+
+- **Fecha y agente:** 08/12/2026, Claude (director de la sesión).
+- **Objetivo solicitado:** dejar listo el control de seguridad del deploy web para cuando el dueño autorice publicar el PR #169 (y los que se apilen encima).
+- **Estado inicial observado:** rama `feat/seo-portada-restaurant` en `d4a21f7`; pin en `1f694224-78e8-45a6-9398-bd4722e77552`, que ya no es producción desde el merge del #167.
+- **Archivos modificados:** `scripts/deploy/sahten-safe-promo-checkout.mjs` (SOURCE_DEPLOYMENT_ID y PINNED_URL), `.github/workflows/sahten-promo-checkout.yml` (aserción de `sourceDeploymentId`).
+- **Decisiones tomadas y motivos:** el UUID completo no aparece en el log del run 47951535667. Se leyó en solo lectura desde el panel de Cloudflare del dueño (API `pages/projects/sahten-menu`, `canonical_deployment`): `f78b49e0-eeb1-4fbc-8646-d5c0b8cf59d9`, production, creado `2026-12-08T00:16:01Z`; `latest_deployment` es el mismo. Commit separado del cambio de la portada.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:** `npx vitest run tests/editorial-home-schema.test.js tests/editorial-web.test.js tests/delivery-page-deploy.test.js tests/deployment-catalog-integrity.test.js`: 4 archivos, 52/52. No se ejecutó el script de deploy completo (necesita red hacia sahten-menu.pages.dev, bloqueada por el proxy de la sesión).
+- **Estado de publicación o despliegue:** no publicado. El merge a main dispara `deploy`; requiere OK explícito del dueño.
+- **Resumen:** Implementado: pin a f78b49e0 · Probado: 52/52 del área · Publicado: no · Pendiente: OK del dueño; si antes de publicar cambia la producción (otro deploy), volver a leer `canonical_deployment` y actualizar el pin.
+- **Instrucciones para continuar:** antes de mergear, confirmar que `canonical_deployment.id` siga siendo `f78b49e0-eeb1-4fbc-8646-d5c0b8cf59d9`.
+
 ## 2026-12-08 — Portada: FAQPage solo si coincide con las preguntas visibles — Claude (Claude Code)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Ampliación aprobada por el director dentro del pedido del dueño («subir el puntaje de la auditoría», AEO), en la misma rama y PR #169.
