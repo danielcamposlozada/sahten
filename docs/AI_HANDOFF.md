@@ -29,6 +29,84 @@
 
 ---
 
+## 2026-12-08 — Páginas de barrio: ajustes del dueño (dos tandas, 18:06 y 18:10–18:15) — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Ajustes aprobados por el dueño y transmitidos por el director para el PR #170, en la misma rama `feat/seo-barrios`, con commits nuevos.
+- **Objetivo solicitado:**
+  1. **Florida:** sacar «a menos de 100 m» y usar el dato del dueño, «a metros de Av. Maipú», solo en Florida.
+  2. **Martínez:** «dos caminos» (juntada en casa / evento), con el H1 nuevo.
+  3. **La Lucila:** sin nombres de la familia; resumen propio de la historia con enlace.
+  4. **Tipografía de marca:** DM Sans, y Lora itálica solo como acento.
+  5. **Botón principal:** «Pedí ahora», salvo en Martínez y Belgrano, que dicen «Validá tu dirección y pedí». Debajo va un aviso chico de dirección, envío y mínimo.
+  6. **Imagen principal** del menú vivo, elegida por id para cada barrio.
+  7. **La Lucila:** más compacta.
+  8. **Videos e imágenes que no son de producto:** revisar y sacar.
+  9. **Vista previa** con el catálogo real, con rutas relativas.
+- **Archivos modificados:**
+  - `scripts/deploy/barrios-data.mjs`: textos de Florida, Martínez y La Lucila; `botonPrincipal`, `imagenPrincipal` y `textos['dos-caminos']`.
+  - `scripts/deploy/barrios-pages.mjs`:
+    - Sección principal con foto, en `heroImage`.
+    - `ADDRESS_NOTE`, `PROTECTED_PHOTO` y `FAMILY_NAMES`.
+    - La sección `dos-caminos` reemplaza a `catering`.
+    - La historia resumida.
+    - El rango «hasta X km» cuando el mínimo redondea a 0.
+    - La 404 con `root` configurable.
+  - `scripts/deploy/editorial-shell.mjs`: acepta `root: './'`.
+  - `media/sahten-editorial/barrios.css`.
+  - `scripts/deploy/barrios-preview.mjs`: flags `--menu`, `--catalogo` y `--salida`.
+  - `tests/barrios-fixture.js`: sin las portadas de video como fotos; agrega `withTestPhotos` y `barriosMenuFromCatalog`.
+  - `tests/barrios-pages.test.js`.
+  - `CHANGELOG.md` y `docs/SEO-GEO-AEO.md`.
+- **Implementación y decisiones:**
+  - **Florida:**
+    - Respuesta y descripción con «Gral. Julio A. Roca 1489, a metros de Av. Maipú».
+    - La pregunta de distancia solo da el máximo y la mediana.
+    - El mapa no muestra «punto más cercano»; los vecinos y la página madre dicen «hasta 2,5 km».
+    - Una prueba exige que «Maipú» no aparezca en otro barrio y que «100 m» no aparezca en ninguno.
+  - **Martínez:**
+    - H1 «Comida árabe en Martínez: tablas para compartir y catering para eventos».
+    - Respuesta de una sola línea.
+    - Dos tarjetas: «¿Una juntada en casa?» con el botón «Ver tablas», que lleva a `#tablas` (o a `/pedir/` si no hay tablas), y «¿Un evento?» con 3 pasos, «Consultar por WhatsApp» y «Más sobre el catering».
+    - Después va la grilla de tablas.
+    - **El title sigue el modelo común** «Comida árabe con delivery en Martínez | SAHTEN Gastronomía Árabe», como pedía el brief original y como prueban los tests. La descripción se reescribió.
+  - **La Lucila:**
+    - 2 oraciones propias con hechos publicados: nació en familia, recetas sirias heredadas, cocina en Vicente López.
+    - Enlace «Leé nuestra historia».
+    - La pregunta sobre las recetas va sin nombres.
+    - Foto de familia 4:5 en 240 px (200 px en celular), con alt «Foto de familia de Sahten» y sin pie.
+    - `barrioPageProblems` hace fallar el deploy si aparece Marcel, Marcelle, Wakil, María Teresa o Kamisso en el cuerpo, el `<head>` o un alt.
+  - **Tipografía:** fuera Georgia y Times. Lora itálica (`fonts/lora-latin-italic.woff2`, OFL) solo en «Recetas de familia», «Un recorrido por la carta siria» y las preguntas de las tarjetas de Martínez.
+  - **Imagen principal:**
+    - Vicente López: `site.images.historia` con su alt publicado, que no tiene nombres.
+    - Florida: `shawarma_carne`. Olivos: `p1779299917243`. La Lucila: `fatay`. Martínez: `tabla_celebrar`. Núñez: `falafel`. Belgrano: `yabra`.
+    - Medidas 800×600, `fetchpriority="high"` y sin lazy; las demás imágenes van con lazy.
+    - Si el producto no existe, no tiene foto o la foto es protegida, la sección se arma sin imagen.
+    - El plato de la portada no se repite en la grilla con fotos de su página, pero sigue nombrado en las preguntas.
+  - **Videos (punto D):**
+    - Ninguna página de barrio tiene bloques de video.
+    - Las imágenes «que no se entendían» eran de mi menú de prueba, que usaba las portadas de los videos (`editorial/celebrar.jpg`, `compartir.jpg` y `supermix.jpg`) como fotos de producto. Ya no las usa, y el deploy rechaza portadas de video, fotos protegidas y `<video>`.
+    - El enlace «Videos» del menú de la cabecera común (va a `#cocina` de la portada) está en todas las páginas del sitio. No lo saqué, porque cambiaría la cabecera común solo en los barrios; queda a decisión del dueño.
+- **Pruebas realizadas y resultados:**
+  - `tests/barrios-pages.test.js`: 38/38.
+  - **Control positivo:** el mismo archivo corrido contra `b981c03` (antes de los ajustes) da 11 fallas y 27 pasadas.
+  - **Suite completa** (`npx vitest run`): 171 archivos, 170 pasan y 1 falla; 1.394 pruebas, 1.392 pasan y 2 fallan. Las 2 son las conocidas de `tests/pricing-import-app.test.js`.
+  - Como el CHANGELOG y la documentación se editaron mientras corría la suite, repetí las pruebas que los leen (`notes`, `qa-checklist`, `release-notes`) junto con las del área: 9 archivos, 120/120.
+  - `npm run check:versions`: 0.4.59 en orden. `npm run build`: correcto.
+  - **Deploy de punta a punta sin red** (`fetch` simulado, menú armado con el catálogo real): exit 0. Las aserciones del paquete del workflow pasaron con 29 productos.
+  - **Capturas** a 390 y 1366 px con Chrome headless, con las fotos de Supabase reemplazadas en el navegador por una imagen local:
+    - Sin desborde horizontal.
+    - CLS medido entre 0,0005 y 0,025 por página. No viene de la foto principal, que tiene medidas fijas; lo atribuyo a la carga de fuentes y al estado del local en la cabecera.
+- **Vistas previas:**
+  - `node scripts/deploy/barrios-preview.mjs` deja `/tmp/sahten-barrios-preview`: menú de prueba con $1.000 ficticios, sin fotos de platos y con la franja de aviso.
+  - `node scripts/deploy/barrios-preview.mjs --catalogo /home/claude/informe-sahten/catalogo-real.txt` deja `/tmp/sahten-barrios-preview-real`:
+    - Precios y URLs reales de Supabase, sin franja.
+    - Todas las rutas internas relativas; el script falla si queda un `href` o `src` con «/» inicial.
+    - El catálogo tiene 29 productos. Las categorías son las del menú de prueba y solo afectan los enlaces `#pedido/<categoría>`.
+- **Estado de publicación:** no publicado. PR #170 en borrador. Mergear dispara el deploy; el pin sigue en `f78b49e0`.
+- **Resumen:** Implementado: ajustes 1–4 y A–E · Probado: 38 pruebas del barrio con control positivo, suite completa (2 fallas conocidas), deploy sin red · Publicado: no · Pendiente: OK del dueño; decidir si el enlace «Videos» de la cabecera común se mantiene; verificación en vivo después de publicar.
+
+---
+
 ## 2026-12-08 — Páginas de zona de servicio por barrio, 404 real y redirecciones — Claude (Claude Code)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador por encargo del director. Brief aprobado por el dueño el 08/12/2026: «Hagamos todos los barrios de una vez. No esperes a tener los datos para armar» y «que las páginas sean diferentes entre cada una, con un UX distinto, basado en la competencia y lo que necesita cada barrio».

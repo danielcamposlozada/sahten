@@ -148,10 +148,10 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
   - Platos, precios, fotos, horarios, beneficio por medio de pago, historia y catering: del menú publicado al armar.
 - Concepto por barrio, según las búsquedas del 08/12/2026:
   - Vicente López: pedido directo y retiro.
-  - Florida: cercanía, mapa grande.
+  - Florida: cercanía, mapa grande. El local está «a metros de Av. Maipú» (dato del dueño, 08/12/2026); no se publica «a menos de 100 m».
   - Olivos: grilla de shawarmas y combos.
-  - La Lucila: historia familiar y platos para llevar.
-  - Martínez: tablas y catering con 48 horas de anticipación.
+  - La Lucila: resumen propio de la historia, en 2 oraciones y sin nombres, con enlace a `/nuestra-historia/`, más platos para llevar. Ninguna página de barrio nombra a la familia: el deploy falla si aparece un nombre.
+  - Martínez: «dos caminos». Una tarjeta para la juntada en casa (tablas) y otra para el evento (catering por WhatsApp, 48 horas de anticipación), y después la grilla de tablas.
   - Núñez: platos a base de garbanzos y verduras, con «consultá ingredientes».
   - Belgrano: recorrido por recetas sirias.
 - Si falta un plato que nombra el título, la página usa un título general.
@@ -161,7 +161,15 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
 - `404.html`: Cloudflare Pages deja de servir la portada con 200 en rutas inexistentes. La página no se indexa y sus enlaces salen desde la raíz.
 - `_redirects` hace 301 de `/delivery` y `/delivery/` a `/delivery-y-retiro/`, y de `/historia` y `/historia/` a `/nuestra-historia/`.
 - El deploy falla si una página de barrio trae un importe fuera del precio de un plato, una condición general de envío, una afirmación de dieta o alérgenos, o un negocio con otra dirección (`barrioPageProblems`).
-- Vista previa sin red: `node scripts/deploy/barrios-preview.mjs`. Usa el menú de prueba con precios ficticios de $1.000.
+- Comunes a todas (ajustes del dueño, 08/12/2026):
+  - Botón principal «Pedí ahora». En Martínez y Belgrano, los más lejanos, dice «Validá tu dirección y pedí».
+  - Debajo del botón, el aviso chico «Al pedir ponés tu dirección y ves el envío y el mínimo antes de confirmar».
+  - Una foto principal del menú vivo, elegida por id; en Vicente López es la foto publicada del local. Va con `fetchpriority="high"` y medidas fijas, y no se repite en la grilla con fotos de la misma página. Sin foto, la sección se arma sin imagen.
+  - Sin fotos protegidas (banner del 10 % y Catering), sin portadas de video y sin videos.
+  - Tipografía DM Sans, con Lora itálica solo como acento. Sin Georgia ni Times.
+- Vista previa sin red, con `node scripts/deploy/barrios-preview.mjs`:
+  - Sin argumentos usa el menú de prueba: $1.000 ficticios y sin fotos de platos.
+  - Con `--catalogo <id|precio|archivo>` usa precios y fotos reales, y todas las rutas internas relativas, para una página privada de revisión.
 - Pendiente:
   - Publicar, con OK del dueño, y reconciliar el pin del deploy (ver la ficha Restaurant arriba).
   - Verificar en vivo las siete URLs con 200, una ruta inexistente con 404 y las dos redirecciones con 301.
