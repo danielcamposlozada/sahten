@@ -1,7 +1,7 @@
 // Reportes › Mostrador: días de Buenos Aires (como el bloque «Hoy»), rangos y pedidos que cuentan.
 // Los instantes van con su desfase explícito: el resultado no depende de la zona del equipo (el CI corre en UTC).
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { reportToday, reportDateRange, orderDay, ordersInRange, salesOrders } from '../src/core/report-days.js';
+import { reportToday, reportDateRange, orderDay, orderHour, ordersInRange, salesOrders } from '../src/core/report-days.js';
 import { localDayKey } from '../src/core/today-summary.js';
 
 const NIGHT = '2026-12-08T22:00:00-03:00';          // martes 8, 22:00 en Buenos Aires = 9/12 01:00 UTC
@@ -24,6 +24,15 @@ describe('día de Buenos Aires', () => {
     expect(orderDay({})).toBeNull();
     expect(orderDay({ createdAt: 'no es fecha' })).toBeNull();
     expect(orderDay(null)).toBeNull();
+  });
+
+  it('la hora del pedido es la de Buenos Aires (gráfico «Ventas por hora»)', () => {
+    expect(orderHour({ createdAt: '2026-12-09T01:30:00.000Z' })).toBe(22);
+    expect(orderHour({ createdAt: '2026-12-09T03:30:00.000Z' })).toBe(0);
+    expect(orderHour({ createdAt: '2026-12-08T16:00:00.000Z' })).toBe(13);
+    expect(orderHour({ createdAt: '2026-12-08T13:05:00-03:00' })).toBe(13);
+    expect(orderHour({})).toBeNull();
+    expect(orderHour({ createdAt: 'no es fecha' })).toBeNull();
   });
 
   it('usa el mismo cálculo que el bloque «Hoy» (localDayKey)', () => {

@@ -58,6 +58,9 @@ describe('Reportes › Mostrador', () => {
     const pago = [...w.document.querySelectorAll('#rep-content .rep-legend-row')].map(r => [r.querySelector('.rep-legend-name').textContent, r.querySelector('.rep-legend-val').textContent]);
     expect(pago).toEqual([['Efectivo', money(w, 10000)], ['Transferencia', money(w, 5000)]]);
     expect(w.__charts['rc-most-prods'].data.labels).toEqual(['Shawarma', 'Falafel']);
+    // ventas por hora, en hora de Buenos Aires: 13:00 y 22:00 (no 16:00 ni 01:00 de UTC)
+    const hora = w.__charts['rc-most-hora'].data.datasets[0].data;
+    expect(Object.fromEntries(hora.map((v, h) => [h, v]).filter(([, v]) => v))).toEqual({ 13: 10000, 22: 5000 });
     // el historial y el gráfico de estados sí muestran el cancelado
     expect(historyNums(w)).toEqual(['#0001', '#0002', '#0003']);
     expect(w.__charts['rc-most-status'].data.datasets[0].data.reduce((a, b) => a + b, 0)).toBe(3);

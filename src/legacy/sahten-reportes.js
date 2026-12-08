@@ -1015,7 +1015,7 @@ function _renderMostradorReport(){
       byFechaCount[fecha]=(byFechaCount[fecha]||0)+1;
     }
     if(o.createdAt){
-      const hour=parseInt(o.createdAt.split('T')[1]?.split(':')[0])||0;
+      const hour=sahtenReportDays.orderHour(o)??0;
       byHora[hour]=(byHora[hour]||0)+total;
     }
     const payName=o.paymentName||'Sin especificar';

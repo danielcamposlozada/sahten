@@ -15,6 +15,15 @@ export const reportToday = (now = new Date()) => localDayKey(now);
 /** Día de un pedido en Buenos Aires (por `createdAt`); null si no tiene fecha válida. */
 export const orderDay = order => localDayKey(order?.createdAt);
 
+const hourFormat = new Intl.DateTimeFormat('en-US', { timeZone: TODAY_ZONE, hour: '2-digit', hourCycle: 'h23' });
+/** Hora (0–23) de un pedido en Buenos Aires; null si no tiene fecha válida. */
+export function orderHour(order) {
+  const stamp = order?.createdAt;
+  if (stamp == null || stamp === '') return null;
+  const d = new Date(stamp);
+  return Number.isFinite(d.valueOf()) ? Number(hourFormat.format(d)) % 24 : null;
+}
+
 /** Rango {from, to} de un botón de Reportes. Mismas reglas que antes, con «hoy» de Buenos Aires. */
 export function reportDateRange(preset, now = new Date()) {
   const today = reportToday(now);
