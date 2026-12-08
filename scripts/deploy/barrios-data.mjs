@@ -23,11 +23,17 @@
 // Grupos: `ids` (en ese orden) y/o `nombre` (el nombre del producto contiene alguna de esas palabras, sin tildes).
 // `requiere`: ids que tienen que estar en la carta para usar `h1` y `descripcion`; si falta alguno se usan `h1Base` y
 // `descripcionBase`, que no nombran platos.
+// `botonPrincipal`: «Pedí ahora» en los barrios cercanos; «Validá tu dirección y pedí» en Martínez y Belgrano, los más lejanos
+// (decisión del dueño, 08/12/2026). Debajo va siempre el aviso chico de dirección, envío y mínimo, sin cifras.
+// `imagenPrincipal`: foto de la sección principal, tomada del menú al armar: `producto` (id; si no existe o no tiene foto,
+// la sección va sin imagen) o `sitio` (images.<clave> del sitio publicado). Nunca las fotos protegidas del banner ni de Catering.
 // `resenas` y `fotos`: vacíos hasta que el dueño cargue datos reales del barrio; mientras tanto, la sección no se ve.
 
 export const BARRIOS = [
   {
     slug: 'vicente-lopez',
+    botonPrincipal: 'Pedí ahora',
+    imagenPrincipal: { sitio: 'historia' },
     nombre: 'Vicente López',
     concepto: 'Pedido directo y retiro',
     acento: 'verde',
@@ -59,12 +65,15 @@ export const BARRIOS = [
   },
   {
     slug: 'florida',
+    botonPrincipal: 'Pedí ahora',
+    imagenPrincipal: { producto: 'shawarma_carne' },
     nombre: 'Florida',
     concepto: 'El barrio más cerca',
     acento: 'crema',
     h1: 'Comida árabe con delivery en Florida, el barrio vecino del local',
-    descripcion: 'SAHTEN reparte comida árabe en Florida desde Roca 1489, a menos de 100 m del límite del barrio. Mirá en el mapa tu distancia y validá tu dirección.',
-    respuesta: 'Sí, hacemos delivery de comida árabe en Florida. El local está a menos de 100 metros del límite del barrio, así que también podés pasar a retirar.',
+    descripcion: 'SAHTEN reparte comida árabe en Florida desde Gral. Julio A. Roca 1489, a metros de Av. Maipú. Mirá en el mapa tu distancia y validá tu dirección.',
+    // «A metros de Av. Maipú»: dato confirmado por el dueño el 08/12/2026. Solo se usa en Florida.
+    respuesta: 'Sí, hacemos delivery de comida árabe en Florida. Estamos en Gral. Julio A. Roca 1489, a metros de Av. Maipú, muy cerca del barrio: también podés pasar a retirar.',
     accionSecundaria: { texto: 'Ver el mapa', destino: 'mapa' },
     // Dato de la investigación del 08/12/2026 (misma grilla de puntos que barrios-geo.json).
     menosDe2KmPct: 88,
@@ -74,7 +83,7 @@ export const BARRIOS = [
       retiro: { titulo: 'Si estás cerca, pasá a buscarlo', texto: 'El local queda en {{direccion}}. Elegí «Retiro en local» en la tienda y pasá dentro del horario de apertura y retiro.' },
     },
     faq: [
-      { q: '¿A qué distancia está Florida del local?', a: 'El punto más cercano de Florida está a menos de 100 m del local y el más lejano a {{max}}, en línea recta. La mitad del barrio queda a menos de {{mediana}}.' },
+      { q: '¿A qué distancia está Florida del local?', a: 'El punto más lejano de Florida está a {{max}} en línea recta y la mitad del barrio, a menos de {{mediana}}.' },
       { q: '¿Florida es parte de Vicente López?', a: 'Sí: Florida es una localidad del partido de {{partido}}, el mismo partido donde está el local.' },
       { q: '¿Por qué la tienda me pide la dirección exacta?', a: 'Porque el costo de envío y el mínimo se calculan con el recorrido real hasta tu casa, no con la distancia en línea recta del mapa.' },
       { q: '¿Puedo pedir online y pasar a buscarlo?', a: 'Sí. Elegí «Retiro en local» en la tienda y pasá por {{direccion}} cuando el pedido esté listo, dentro del horario de retiro.' },
@@ -84,6 +93,8 @@ export const BARRIOS = [
   },
   {
     slug: 'olivos',
+    botonPrincipal: 'Pedí ahora',
+    imagenPrincipal: { producto: 'p1779299917243' },
     nombre: 'Olivos',
     concepto: 'Shawarma y combos',
     acento: 'naranja',
@@ -117,23 +128,35 @@ export const BARRIOS = [
   },
   {
     slug: 'la-lucila',
+    botonPrincipal: 'Pedí ahora',
+    imagenPrincipal: { producto: 'fatay' },
     nombre: 'La Lucila',
     concepto: 'Casera y para llevar',
     acento: 'papel',
     h1: 'Comida árabe casera para llevar en La Lucila',
     descripcion: 'Recetas familiares sirias para llevar en La Lucila: delivery desde Vicente López o retiro en Roca 1489. Conocé la historia y validá tu dirección.',
     respuesta: 'Sí, hacemos delivery de comida árabe en La Lucila. Cocinamos las recetas de nuestra familia en Vicente López y te las llevamos, o las retirás en el local.',
-    accionSecundaria: { texto: 'Conocé nuestra historia', destino: 'historia' },
+    accionSecundaria: { texto: 'Leé nuestra historia', destino: 'historia' },
     grupos: {
       'para-llevar': { ids: ['fatay', 'p1779467294622', 'kibbe_peq', 'pan_arabe', 'torta_de_chocolate'], max: 5 },
     },
     secciones: ['respuesta', 'historia', 'para-llevar', 'retiro', 'mapa', 'faq', 'vecinos', 'resenas'],
     textos: {
+      // Resumen propio, sin nombres de la familia (pedido del dueño, 08/12/2026); la historia completa está en /nuestra-historia/.
+      historia: {
+        titulo: 'Recetas de familia',
+        parrafos: [
+          'Sahten nació en familia, con las ganas de compartir recetas sirias heredadas.',
+          'Hoy las seguimos preparando en nuestra cocina de Vicente López, para que lleguen a tu mesa.',
+        ],
+        enlace: 'Leé nuestra historia',
+        fotoAlt: 'Foto de familia de Sahten',
+      },
       'para-llevar': { titulo: 'Para llevar a casa', intro: 'Algunos platos de la carta, con la descripción que publicamos en la tienda.', grupo: 'para-llevar' },
       retiro: { titulo: 'Encargá y pasá a buscarlo', texto: 'Armá el pedido online, elegí «Retiro en local» y pasá por {{direccion}} dentro del horario de apertura y retiro.' },
     },
     faq: [
-      { q: '¿De quién son las recetas?', a: 'De nuestra familia: nacen de las recetas de la Sitto, Marcelle Wakil, y hoy las prepara María Teresa en la cocina de Vicente López.' },
+      { q: '¿De quién son las recetas?', a: 'De nuestra familia: son recetas sirias heredadas que hoy preparamos en la cocina de Vicente López. La historia completa está en «Nuestra historia».' },
       { q: '¿Llegan hasta La Lucila?', a: 'Sí. La Lucila queda entre {{min}} y {{max}} del local en línea recta, dentro del radio de {{radio}}. La tienda confirma la cobertura con tu dirección y el recorrido.' },
       { q: '¿Qué platos se llevan bien para comer en casa?', a: 'En la carta hay, por ejemplo, {{lista:para-llevar}}. Los ves con su descripción en la tienda.' },
     ],
@@ -142,30 +165,36 @@ export const BARRIOS = [
   },
   {
     slug: 'martinez',
+    botonPrincipal: 'Validá tu dirección y pedí',
+    imagenPrincipal: { producto: 'tabla_celebrar' },
     nombre: 'Martínez',
     concepto: 'Para reunir',
     acento: 'verde-naranja',
-    h1: 'Comida árabe para reunirse en Martínez: tablas, delivery y catering',
-    descripcion: 'Tablas para compartir y catering de comida árabe en Martínez, con 48 horas de anticipación. Delivery desde Vicente López: validá tu dirección.',
-    h1Base: 'Comida árabe con delivery y catering en Martínez',
+    h1: 'Comida árabe en Martínez: tablas para compartir y catering para eventos',
+    descripcion: 'Tablas para compartir con delivery y catering para eventos con 48 h de anticipación: comida árabe siria en Martínez. Validá tu dirección.',
+    h1Base: 'Comida árabe en Martínez: delivery y catering para eventos',
     descripcionBase: 'Catering de comida árabe en Martínez con 48 horas de anticipación y delivery desde Vicente López. Validá tu dirección en la tienda online.',
     requiere: { grupos: ['tablas'] },
-    respuesta: 'Sí, hacemos delivery de comida árabe en Martínez, y para reuniones más grandes armamos catering con 48 horas de anticipación.',
-    accionSecundaria: { texto: 'Consultar por catering', destino: 'whatsapp-catering' },
+    respuesta: 'Sí, hacemos delivery de comida árabe en Martínez.',
     grupos: {
       tablas: { ids: ['tabla_celebrar', 'tabla_compartir', 'p1779997050112', 'p1779997171373', 'arabe_clasico'], nombre: ['tabla'], max: 6 },
     },
-    secciones: ['respuesta', 'tablas', 'catering', 'mapa', 'horarios', 'faq', 'resenas', 'vecinos'],
+    secciones: ['respuesta', 'dos-caminos', 'tablas', 'mapa', 'horarios', 'faq', 'resenas', 'vecinos'],
     textos: {
-      tablas: { titulo: 'Tablas y combos para compartir', intro: 'Para una juntada en casa: pedilos por la tienda con delivery o retiro.', grupo: 'tablas' },
-      catering: {
-        titulo: 'Catering para tu evento',
-        pasos: [
-          'Escribinos por WhatsApp con la fecha, la cantidad de personas y la dirección del evento.',
-          'Hacé la consulta con al menos 48 horas de anticipación.',
-          'Seguimos por WhatsApp para armar la mesa.',
-        ],
+      // «Dos caminos» (elegido por el dueño el 08/12/2026): juntada en casa o evento, lado a lado.
+      'dos-caminos': {
+        juntada: { pregunta: '¿Una juntada en casa?', titulo: 'Tablas y combos para compartir', texto: 'Pedilas en la tienda: delivery o retiro en Roca 1489.', boton: 'Ver tablas' },
+        evento: {
+          pregunta: '¿Un evento?', titulo: 'Catering con mesa árabe',
+          pasos: [
+            'Escribinos por WhatsApp: fecha, cantidad de personas y dirección.',
+            'Hacelo con 48 h de anticipación.',
+            'Te respondemos por WhatsApp para armar la mesa.',
+          ],
+          boton: 'Consultar por WhatsApp', enlace: 'Más sobre el catering',
+        },
       },
+      tablas: { titulo: 'Tablas y combos para compartir', intro: 'Precios de la carta online al publicar esta página. La tienda muestra siempre el precio vigente.', grupo: 'tablas' },
     },
     faq: [
       { q: '¿Hacen catering en Martínez?', a: 'Sí. El catering cubre {{catering_zona}}; Martínez está en el partido de {{partido}}, en Zona Norte. Consultanos por WhatsApp.' },
@@ -178,6 +207,8 @@ export const BARRIOS = [
   },
   {
     slug: 'nunez',
+    botonPrincipal: 'Pedí ahora',
+    imagenPrincipal: { producto: 'falafel' },
     nombre: 'Núñez',
     concepto: 'Garbanzos y verduras',
     acento: 'crema-verde',
@@ -211,6 +242,8 @@ export const BARRIOS = [
   },
   {
     slug: 'belgrano',
+    botonPrincipal: 'Validá tu dirección y pedí',
+    imagenPrincipal: { producto: 'yabra' },
     nombre: 'Belgrano',
     concepto: 'Más allá del shawarma',
     acento: 'profundo',

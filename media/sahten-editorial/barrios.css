@@ -1,6 +1,8 @@
 /* Páginas de zona de servicio por barrio y bloque «Barrios donde repartimos» de /delivery-y-retiro/.
    Solo paleta de marca: verde #235328, naranja #EF8E23, crema #FFF4D6 (+ tinta #213326, verde profundo #183d23, papel #FAF8F5).
    Contraste: el naranja nunca va como color de texto sobre crema o papel; sobre verde profundo solo en cifras grandes. */
+/* Tipografía del sitio: DM Sans (editorial-shell.css) y Lora itálica solo como acento (fuente en editorial/fonts, OFL). */
+@font-face{font-family:Lora;src:url('fonts/lora-latin-italic.woff2') format('woff2');font-style:italic;font-weight:400 700;font-display:swap}
 body[data-barrio],body.barrio-404-body{margin:0;background:#FAF8F5;color:#213326;font-family:DM,Arial,sans-serif;line-height:1.55;font-size:16px}
 main.barrio{--verde:#235328;--profundo:#183d23;--naranja:#EF8E23;--crema:#FFF4D6;--papel:#FAF8F5;--tinta:#213326;--suave:#536256;--linea:#d6d8c9;
  width:min(1160px,calc(100% - 40px));margin:0 auto;padding:18px 0 64px;color:var(--tinta)}
@@ -18,12 +20,19 @@ main.barrio p{margin:0 0 12px;max-width:68ch}
 .barrio-seccion{margin-top:56px}
 .barrio-seccion[hidden]{display:none}
 .barrio-nota{font-size:14px;color:var(--suave)}
+.barrio-oculto-visual{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* Respuesta directa (primera sección de todas las páginas) */
 .barrio-seccion--respuesta{margin-top:0;padding:clamp(24px,5vw,56px);border-radius:4px;background:var(--verde);color:var(--crema);position:relative;overflow:hidden}
 .barrio-concepto{display:inline-block;font-size:13px!important;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:16px!important}
 .barrio-respuesta{font-size:clamp(18px,2.1vw,22px);font-weight:600;margin-top:18px!important;max-width:44ch!important}
-.barrio-validar{font-size:16px;max-width:56ch!important}
+.barrio-aviso-chico{font-size:14px!important;margin:10px 0 0!important;opacity:.92;max-width:52ch!important}
+/* Sección principal con foto: medidas fijas (CLS 0); en celular la foto va debajo del texto */
+.barrio-seccion--con-imagen{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);gap:clamp(20px,4vw,48px);align-items:center}
+.barrio-portada{margin:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.barrio-portada img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:4px;background:#ffffff22}
+.barrio-portada figcaption{font-size:14px;font-weight:700;margin-top:8px}
+.barrio-portada figcaption a{text-underline-offset:3px}
 .barrio-acciones{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
 .barrio-boton{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:12px 20px;border-radius:4px;background:var(--verde);color:var(--crema)!important;font-weight:700;font-size:16px;text-decoration:none;border:2px solid var(--verde)}
 .barrio-boton--secundario{background:transparent;color:var(--verde)!important}
@@ -38,14 +47,13 @@ main.barrio p{margin:0 0 12px;max-width:68ch}
 [data-acento=naranja] .barrio-seccion--respuesta{background:var(--naranja);color:#19351f}
 [data-acento=naranja] .barrio-seccion--respuesta .barrio-boton--secundario{color:#19351f!important;border-color:#19351f}
 [data-acento=papel] .barrio-seccion--respuesta{background:var(--papel);color:var(--verde);border:1px solid var(--linea);border-top:8px solid var(--verde)}
-[data-acento=papel] :is(h1,h2){font-family:Georgia,'Times New Roman',serif;font-weight:400!important}
+[data-acento=papel] .barrio-seccion--historia h2{font-family:Lora,serif;font-style:italic;font-weight:500}
 [data-acento=verde-naranja] .barrio-seccion--respuesta{background:var(--verde);color:var(--crema);padding-bottom:calc(clamp(24px,5vw,56px) + 14px)}
 [data-acento=verde-naranja] .barrio-seccion--respuesta::after{content:'';position:absolute;left:0;right:0;bottom:0;height:14px;background:var(--naranja)}
 [data-acento=verde-naranja] .barrio-seccion--respuesta .barrio-boton{background:var(--crema);color:var(--verde)!important;border-color:var(--crema)}
 [data-acento=verde-naranja] .barrio-seccion--respuesta .barrio-boton--secundario{background:transparent;color:var(--crema)!important}
 [data-acento=crema-verde] .barrio-seccion--respuesta{background:var(--crema);color:var(--verde);outline:2px solid var(--verde);outline-offset:-10px}
 [data-acento=profundo] .barrio-seccion--respuesta{background:var(--profundo);color:var(--crema)}
-[data-acento=profundo] h1{font-family:Georgia,'Times New Roman',serif;font-weight:400!important}
 [data-acento=profundo] .barrio-seccion--respuesta .barrio-concepto{color:var(--naranja)}
 [data-acento=profundo] .barrio-seccion--respuesta .barrio-boton{background:var(--crema);color:var(--profundo)!important;border-color:var(--crema)}
 [data-acento=profundo] .barrio-seccion--respuesta .barrio-boton--secundario{background:transparent;color:var(--crema)!important}
@@ -121,24 +129,24 @@ main.barrio p{margin:0 0 12px;max-width:68ch}
 
 /* Secciones propias de cada concepto */
 .barrio-seccion--recorrido{background:var(--profundo);color:var(--crema);padding:clamp(24px,5vw,48px);border-radius:4px}
-main.barrio .barrio-seccion--recorrido h2{color:var(--crema);font-family:Georgia,'Times New Roman',serif;font-weight:400}
+main.barrio .barrio-seccion--recorrido h2{color:var(--crema);font-family:Lora,serif;font-style:italic;font-weight:500}
 main.barrio .barrio-seccion--recorrido h3{color:var(--crema);margin-top:24px;font-size:14px;letter-spacing:.12em;text-transform:uppercase}
 .barrio-seccion--recorrido :is(.plato-desc){color:#e8ecdc}
 .barrio-seccion--recorrido .plato-precio{color:var(--crema)}
-.barrio-seccion--historia{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr);gap:32px;align-items:start}
-.barrio-historia-texto p{font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:1.65}
+.barrio-seccion--historia{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:28px;align-items:center;max-width:860px}
+.barrio-historia-texto p{font-size:19px;line-height:1.6}
 .barrio-historia-foto{margin:0}
-.barrio-historia-foto img{border-radius:120px 120px 4px 4px;width:100%;object-fit:cover}
-.barrio-historia-foto figcaption{font-size:14px;color:var(--suave);margin-top:8px}
-.barrio-seccion--catering{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr);gap:28px;background:var(--verde);color:var(--crema);padding:clamp(24px,5vw,48px);border-radius:4px}
-main.barrio .barrio-seccion--catering h2{color:var(--crema)}
-.barrio-seccion--catering .barrio-pasos li::before{background:var(--verde);color:var(--crema)}
-.barrio-seccion--catering .barrio-boton{background:var(--crema);color:var(--verde)!important;border-color:var(--crema)}
-.barrio-seccion--catering .barrio-enlace{color:var(--crema)!important}
-.barrio-catering-datos{margin:0;display:grid;gap:10px;align-content:start}
-.barrio-catering-datos>div{background:var(--crema);color:var(--verde);border-radius:4px;padding:14px 16px}
-.barrio-catering-datos dt{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
-.barrio-catering-datos dd{margin:4px 0 0;font-weight:600}
+.barrio-historia-foto img{width:100%;aspect-ratio:4/5;object-fit:cover;object-position:50% 30%;border-radius:4px}
+.barrio-caminos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.barrio-camino{border-radius:4px;padding:clamp(20px,3.5vw,32px);display:flex;flex-direction:column;gap:6px}
+.barrio-camino h3{font-size:clamp(21px,2.4vw,26px)}
+.barrio-camino-pregunta{font-family:Lora,serif;font-style:italic;font-size:20px!important;margin:0!important}
+.barrio-camino--juntada{background:var(--crema);color:var(--verde);border:2px solid var(--verde)}
+.barrio-camino--evento{background:var(--verde);color:var(--crema)}
+.barrio-camino .barrio-acciones{margin-top:8px}
+.barrio-camino--evento .barrio-pasos li::before{background:var(--verde);color:var(--crema)}
+.barrio-camino--evento .barrio-boton{background:var(--crema);color:var(--verde)!important;border-color:var(--crema)}
+.barrio-camino--evento .barrio-enlace{color:var(--crema)!important}
 .barrio-columnas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
 .barrio-columna h3{color:var(--verde);border-bottom:3px solid var(--naranja);padding-bottom:6px;display:inline-block}
 .barrio-aviso{background:var(--crema);border-left:6px solid var(--naranja);padding:14px 16px;border-radius:0 4px 4px 0;margin-top:18px!important;max-width:none!important}
@@ -175,10 +183,11 @@ main.barrio .barrio-seccion--catering h2{color:var(--crema)}
 @media (max-width:760px){
  main.barrio{width:calc(100% - 32px)}
  .barrio-seccion{margin-top:40px}
- .barrio-mapa,.barrio-mapa--lateral,.barrio-seccion--retiro,.barrio-seccion--historia,.barrio-seccion--catering,.barrio-opciones,.barrio-columnas,.barrio-faq,.barrios-madre-grilla{grid-template-columns:1fr}
+ .barrio-mapa,.barrio-mapa--lateral,.barrio-seccion--retiro,.barrio-seccion--historia,.barrio-caminos,.barrio-opciones,.barrio-columnas,.barrio-faq,.barrios-madre-grilla{grid-template-columns:1fr}
  .barrio-mapa--grande .barrio-distancias{grid-template-columns:repeat(2,minmax(0,1fr))}
  .barrio-acciones .barrio-boton{width:100%}
- .barrio-historia-foto{max-width:320px}
+ .barrio-historia-foto{max-width:200px}
+ .barrio-seccion--con-imagen{grid-template-columns:1fr}
  .platos--grilla{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
  .platos--grilla .plato-nombre{font-size:16px}
  .platos--para-llevar .plato-foto{width:84px}

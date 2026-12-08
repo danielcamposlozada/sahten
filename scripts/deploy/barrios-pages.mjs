@@ -33,8 +33,14 @@ const mapsLink=address=>'https://www.google.com/maps/search/?api=1&query='+encod
 // ── Textos que no se pueden publicar en una página de barrio ──
 // Montos de envío o mínimo: decisión del dueño del 28/11/2026. Afirmaciones de dieta o alérgenos: no están confirmadas.
 export const FORBIDDEN_CLAIMS=/\bvegan[oa]s?\b|\bvegetarian[oa]s?\b|sin\s+gluten|sin\s+tacc|\bcel[ií]ac[oa]s?\b|apto\s+para\s+al[eé]rgic|libre\s+de\s+al[eé]rgenos/i;
+// Nombres de la familia: no van en las páginas de barrio (pedido del dueño, 08/12/2026); la historia vive en /nuestra-historia/.
+export const FAMILY_NAMES=/\bMarcel(?:le)?\b|\bWakil\b|Mar[ií]a\s+Teresa|\bKamisso\b/i;
 const COMMERCIAL=/env[ií]os?\s+gratis|env[ií]os?\s+sin\s+cargo|pedido\s+m[ií]nimo|m[ií]nimo\s+de\s+compra/i;
 const AMOUNT=/\$\s?\d/;
+const distanceRange=g=>g.minKm<0.1?'hasta '+km(g.maxKm):km(g.minKm)+' a '+km(g.maxKm);
+// Fotos protegidas: banner del 10 % y mesa de Catering (decisión del dueño, 31/10/2026) y portadas de los videos.
+export const PROTECTED_PHOTO=/catering-mesa|banner-tortas|banner-plato|editorial\/(?:celebrar|compartir|supermix|tutorial)\.jpg/;
+export const ADDRESS_NOTE='Al pedir ponés tu dirección y ves el envío y el mínimo antes de confirmar.';
 const sentences=text=>String(text||'').split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean);
 /** Descripción publicada sin oraciones con importes, condiciones de envío o afirmaciones de dieta y alérgenos. */
 export function safeDescription(text){
@@ -135,6 +141,19 @@ function benefitText(menu){
  return 'Sí: '+Number(b.percent)+' % de descuento pagando con '+joinList(methods,'o')+', solo sobre los productos (el envío no participa). No se suma a otros descuentos: se aplica el mayor.';
 }
 
+/** Foto principal de la página, del menú vivo (producto por id) o del sitio publicado; null si no hay. */
+function heroImage(menu,barrio){
+ const spec=barrio.imagenPrincipal||{};
+ if(spec.producto){
+  const p=visibleProducts(menu).find(x=>x.id===spec.producto);
+  return p?.image&&!PROTECTED_PHOTO.test(p.image)?{src:p.image,alt:p.name,product:p}:null;
+ }
+ if(spec.sitio){
+  const src=menu.site?.images?.[spec.sitio],alt=spec.sitio==='historia'?menu.site?.historia?.imageAlt:'';
+  return src&&!PROTECTED_PHOTO.test(src)&&alt&&!FAMILY_NAMES.test(alt)?{src,alt}:null;
+ }
+ return null;
+}
 function context(menu,barrio){
  const geo=barrioGeo(barrio.slug),groups={};
  for(const [name,spec] of Object.entries(barrio.grupos||{}))groups[name]=groupProducts(menu,spec);
@@ -142,9 +161,9 @@ function context(menu,barrio){
  const methods=Object.entries(menu.payments?.methods||{}).filter(([,on])=>on).map(([k])=>methodLabels[k]).filter(Boolean);
  const wa=phoneLabel(menu.store?.whatsapp);
  return {
-  barrio,geo,groups,
+  barrio,geo,groups,hero:heroImage(menu,barrio),
   tokens:{
-   barrio:barrio.nombre,partido:geo.partido,min:geo.minKm<0.1?'menos de 100 m':km(geo.minKm),mediana:km(geo.medianaKm),max:km(geo.maxKm),
+   barrio:barrio.nombre,partido:geo.partido,min:geo.minKm<0.1?'':km(geo.minKm),mediana:km(geo.medianaKm),max:km(geo.maxKm),
    radio:km(geo.radioKm),rumbo:barrioBearing(barrio.slug),direccion:menu.store?.address||'',whatsapp:wa,metodos:joinList(methods),
    beneficio:benefitText(menu),catering_zona:midSentence(info('cobertura')||info('zona')),
    // Dato confirmado por el dueño: 48 horas (docs/SEO-GEO-AEO.md §2). Si el sitio publicado trae el texto, se usa ese.
@@ -189,7 +208,9 @@ function productItem(menu,p,{variant,index}){
   +(description&&variant!=='grilla'?'<span class="plato-desc">'+esc(description)+'</span>':'')
   +priceTag+'</span></a></li>';
 }
-const productList=(menu,products,variant,offset=0)=>products.length?'<ul class="platos platos--'+variant+'">'+products.map((p,i)=>productItem(menu,p,{variant,index:i+offset})).join('')+'</ul>':'';
+// En las grillas con foto no se repite la foto principal de la página (el plato ya está arriba, con nombre y precio).
+const PHOTO_VARIANTS=['grilla','tablas','para-llevar'];
+const productList=(menu,products,variant,offset=0,heroId='')=>(products=PHOTO_VARIANTS.includes(variant)&&heroId?products.filter(p=>p.id!==heroId):products).length?'<ul class="platos platos--'+variant+'">'+products.map((p,i)=>productItem(menu,p,{variant,index:i+offset})).join('')+'</ul>':'';
 const sectionTag=(name,inner,{id=name,hidden=false,cls=''}={})=>'<section class="barrio-seccion barrio-seccion--'+name+(cls?' '+cls:'')+'" id="'+id+'" data-seccion="'+name+'"'+(hidden?' hidden':'')+'>'+inner+'</section>';
 
 function secondaryAction(menu,barrio,ctx){
@@ -206,10 +227,16 @@ function secondaryAction(menu,barrio,ctx){
 
 const SECTIONS={
  respuesta(menu,barrio,ctx,head){
-  return sectionTag('respuesta','<p class="barrio-concepto">'+esc(barrio.concepto)+'</p><h1>'+esc(head.h1)+'</h1>'
+  const text='<p class="barrio-concepto">'+esc(barrio.concepto)+'</p><h1>'+esc(head.h1)+'</h1>'
    +'<p class="barrio-respuesta">'+esc(barrio.respuesta)+'</p>'
-   +'<p class="barrio-validar">Validá tu dirección en la tienda: ahí ves si llegamos, el costo de envío y el mínimo para tu pedido antes de confirmarlo.</p>'
-   +'<div class="barrio-acciones">'+button(ROOT+'pedir/','Validá tu dirección y pedí')+secondaryAction(menu,barrio,ctx)+'</div>',{id:'inicio-barrio'});
+   +'<div class="barrio-acciones">'+button(ROOT+'pedir/',barrio.botonPrincipal||'Pedí ahora')+secondaryAction(menu,barrio,ctx)+'</div>'
+   +'<p class="barrio-aviso-chico">'+esc(ADDRESS_NOTE)+'</p>';
+  const hero=ctx.hero;
+  if(!hero)return sectionTag('respuesta',text,{id:'inicio-barrio'});
+  // Imagen principal: medidas fijas y prioridad alta (es la más grande de arriba); el resto de las fotos va con lazy.
+  const price=hero.product&&menu.config?.showPrices!==false?formatPrice(menu,hero.product.price):'';
+  const caption=hero.product?'<figcaption><a href="'+esc(productHref(ROOT,hero.product))+'">'+esc(hero.product.name)+(price?' · <span data-precio>'+esc(price)+'</span>':'')+' ↗</a></figcaption>':'';
+  return sectionTag('respuesta','<div class="barrio-portada-texto">'+text+'</div><figure class="barrio-portada"><img src="'+esc(assetHref(ROOT,hero.src))+'" alt="'+esc(hero.alt)+'" width="800" height="600" fetchpriority="high" decoding="async">'+caption+'</figure>',{id:'inicio-barrio',cls:'barrio-seccion--con-imagen'});
  },
  'pedido-directo'(menu,barrio,ctx){
   const t=barrio.textos['pedido-directo'];
@@ -230,13 +257,14 @@ const SECTIONS={
   const {geo,tokens}=ctx,t=barrio.textos.mapa||{},variant=t.variante||'normal';
   const where=geo.contieneLocal?'El local de SAHTEN (Roca 1489) está dentro de '+barrio.nombre:barrio.nombre+' aparece resaltado '+tokens.rumbo+' del local de SAHTEN (Roca 1489)';
   const desc=where+', con los barrios vecinos en tono suave y el radio de '+tokens.radio+' marcado con una línea punteada. '
-   +(geo.contieneLocal?'El punto más lejano del barrio está a '+tokens.max:barrio.nombre+' queda entre '+tokens.min+' y '+tokens.max)+' del local en línea recta.';
+   +(geo.contieneLocal||!tokens.min?'El punto más lejano del barrio está a '+tokens.max:barrio.nombre+' queda entre '+tokens.min+' y '+tokens.max)+' del local en línea recta.';
   const svg=barrioMapSvg({focus:barrio.slug,id:'mapa-'+barrio.slug,title:'Mapa de '+barrio.nombre+' y el local de SAHTEN',desc});
+  // Sin «punto más cercano» cuando redondea a 0 km y el local no está en el barrio (Florida).
   const facts=[
-   geo.contieneLocal?['0 km','el local está en el barrio']:[tokens.min,'punto más cercano'],
+   geo.contieneLocal?['0 km','el local está en el barrio']:tokens.min?[tokens.min,'punto más cercano']:null,
    [tokens.mediana,'la mitad del barrio, a menos de'],
    [tokens.max,'punto más lejano'],
-  ];
+  ].filter(Boolean);
   if(barrio.menosDe2KmPct)facts.push([barrio.menosDe2KmPct+' %','del barrio, a menos de 2 km']);
   return sectionTag('mapa','<h2>'+esc(t.titulo||'Dónde queda '+barrio.nombre)+'</h2>'
    +'<figure class="barrio-mapa barrio-mapa--'+variant+'">'+svg+'<figcaption>'
@@ -250,36 +278,36 @@ const SECTIONS={
  },
  grilla(menu,barrio,ctx){
   const t=barrio.textos.grilla;
-  const blocks=t.bloques.map(b=>{const list=productList(menu,ctx.groups[b.grupo]||[],'grilla');return list?'<h3>'+esc(b.titulo)+'</h3>'+list:'';}).join('');
+  const blocks=t.bloques.map(b=>{const list=productList(menu,ctx.groups[b.grupo]||[],'grilla',0,ctx.hero?.product?.id);return list?'<h3>'+esc(b.titulo)+'</h3>'+list:'';}).join('');
   if(!blocks)return '';
   return sectionTag('grilla','<h2>'+esc(t.titulo)+'</h2><p class="barrio-nota">'+esc(t.intro)+'</p>'+blocks+'<p>'+button(ROOT+'pedir/','Ver la carta completa')+'</p>');
  },
- historia(menu){
-  const h=menu.site?.historia||{};
-  if(!String(h.text||'').trim())return '';
-  const photo=menu.site?.images?.familia;
-  const paragraphs=String(h.text).split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).map(p=>'<p>'+esc(p)+'</p>').join('');
-  return sectionTag('historia','<div class="barrio-historia-texto"><h2>'+esc(h.title||h.eyebrow||'Nuestra historia')+'</h2>'+paragraphs
-   +'<p><a class="barrio-enlace" href="'+ROOT+'nuestra-historia/">Leé la historia completa ↗</a></p></div>'
-   +(photo?'<figure class="barrio-historia-foto"><img src="'+esc(assetHref(ROOT,photo))+'" alt="'+esc(h.familyAlt||'')+'" loading="lazy" decoding="async">'+(h.familyCaption?'<figcaption>'+esc(h.familyCaption)+'</figcaption>':'')+'</figure>':''));
+ historia(menu,barrio){
+  // Resumen propio y corto (sin nombres): no se copia el texto de /nuestra-historia/, solo se enlaza.
+  const t=barrio.textos.historia,photo=menu.site?.images?.familia;
+  return sectionTag('historia','<div class="barrio-historia-texto"><h2>'+esc(t.titulo)+'</h2>'+t.parrafos.map(p=>'<p>'+esc(p)+'</p>').join('')
+   +'<p><a class="barrio-enlace" href="'+ROOT+'nuestra-historia/">'+esc(t.enlace)+' ↗</a></p></div>'
+   +(photo?'<figure class="barrio-historia-foto"><img src="'+esc(assetHref(ROOT,photo))+'" alt="'+esc(t.fotoAlt)+'" loading="lazy" decoding="async"></figure>':''));
  },
  'para-llevar'(menu,barrio,ctx){
-  const t=barrio.textos['para-llevar'],list=productList(menu,ctx.groups[t.grupo]||[],'para-llevar');
+  const t=barrio.textos['para-llevar'],list=productList(menu,ctx.groups[t.grupo]||[],'para-llevar',0,ctx.hero?.product?.id);
   return list?sectionTag('para-llevar','<h2>'+esc(t.titulo)+'</h2><p>'+esc(t.intro)+'</p>'+list):'';
  },
  tablas(menu,barrio,ctx){
-  const t=barrio.textos.tablas,list=productList(menu,ctx.groups[t.grupo]||[],'tablas');
+  const t=barrio.textos.tablas,list=productList(menu,ctx.groups[t.grupo]||[],'tablas',0,ctx.hero?.product?.id);
   return list?sectionTag('tablas','<h2>'+esc(t.titulo)+'</h2><p>'+esc(t.intro)+'</p>'+list):'';
  },
- catering(menu,barrio,ctx){
-  const t=barrio.textos.catering,c=menu.site?.catering||{},wa=waNumber(menu);
-  const first=String(c.text||'').split(/\n\s*\n/)[0]?.trim();
-  const info=(c.info||[]).filter(i=>i?.label&&i?.value);
-  return sectionTag('catering','<div class="barrio-catering-texto"><h2>'+esc(t.titulo)+'</h2>'+(first?'<p>'+esc(safeDescription(first))+'</p>':'')
-   +'<ol class="barrio-pasos barrio-pasos--catering">'+t.pasos.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ol>'
-   +'<div class="barrio-acciones">'+(wa?button('https://wa.me/'+wa+'?text='+encodeURIComponent('Hola, quiero consultar por catering'),'Consultar por catering','barrio-boton'):'')
-   +'<a class="barrio-enlace" href="'+ROOT+'catering/">Más sobre el catering ↗</a></div></div>'
-   +(info.length?'<dl class="barrio-catering-datos">'+info.map(i=>'<div><dt>'+esc(i.label)+'</dt><dd>'+esc(i.value)+'</dd></div>').join('')+'</dl>':''));
+ 'dos-caminos'(menu,barrio,ctx){
+  // Martínez: juntada en casa (tablas, a la grilla de esta página) o evento (catering por WhatsApp), lado a lado.
+  const t=barrio.textos['dos-caminos'],a=t.juntada,b=t.evento,wa=waNumber(menu);
+  const hasTables=(ctx.groups[barrio.textos.tablas?.grupo]||[]).length>0;
+  return sectionTag('dos-caminos','<h2 class="barrio-oculto-visual">Dos formas de reunirse</h2><div class="barrio-caminos">'
+   +'<article class="barrio-camino barrio-camino--juntada"><p class="barrio-camino-pregunta">'+esc(a.pregunta)+'</p><h3>'+esc(a.titulo)+'</h3><p>'+esc(a.texto)+'</p>'
+   +'<div class="barrio-acciones">'+button(hasTables?'#tablas':ROOT+'pedir/',a.boton)+'</div></article>'
+   +'<article class="barrio-camino barrio-camino--evento"><p class="barrio-camino-pregunta">'+esc(b.pregunta)+'</p><h3>'+esc(b.titulo)+'</h3>'
+   +'<ol class="barrio-pasos barrio-pasos--catering">'+b.pasos.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ol>'
+   +'<div class="barrio-acciones">'+(wa?button('https://wa.me/'+wa+'?text='+encodeURIComponent('Hola, quiero consultar por catering'),b.boton):'')
+   +'<a class="barrio-enlace" href="'+ROOT+'catering/">'+esc(b.enlace)+' ↗</a></div></article></div>');
  },
  garbanzos(menu,barrio,ctx){
   const t=barrio.textos.garbanzos,wa=waNumber(menu);
@@ -307,7 +335,7 @@ const SECTIONS={
    +(photos.length?'<div class="barrio-fotos">'+photos.map(f=>'<img src="'+esc(assetHref(ROOT,f.src))+'" alt="'+esc(f.alt)+'" loading="lazy" decoding="async">').join('')+'</div>':''):'',{hidden:!has});
  },
  vecinos(menu,barrio){
-  const links=barrioNeighbours(barrio.slug).map(slug=>{const g=GEO.barrios[slug];return '<li><a href="../'+slug+'/"><strong>'+esc(g.nombre)+'</strong><span>'+esc(g.minKm<0.1?'desde el local':km(g.minKm))+' a '+esc(km(g.maxKm))+'</span></a></li>';}).join('');
+  const links=barrioNeighbours(barrio.slug).map(slug=>{const g=GEO.barrios[slug];return '<li><a href="../'+slug+'/"><strong>'+esc(g.nombre)+'</strong><span>'+esc(distanceRange(g))+'</span></a></li>';}).join('');
   return sectionTag('vecinos','<h2>Barrios vecinos</h2><ul class="barrio-vecinos">'+links+'</ul>'
    +'<p class="barrio-acciones"><a class="barrio-enlace" href="../">Todos los barrios donde repartimos ↗</a>'+button(ROOT+'pedir/','Pedir online')+'</p>');
  },
@@ -366,6 +394,10 @@ export function barrioPageProblems(html,{address='Roca 1489'}={}){
   if(COMMERCIAL.test(text))problems.push('anuncia una condición general de envío o un mínimo');
   const claim=FORBIDDEN_CLAIMS.exec(text+' '+d.title+' '+(d.querySelector('meta[name="description"]')?.content||''));
   if(claim)problems.push('afirma «'+claim[0]+'»');
+  const head=[...d.head.querySelectorAll('title,meta[content],script[type="application/ld+json"]')].map(el=>el.textContent+' '+(el.getAttribute('content')||'')).join(' ');
+  const name=FAMILY_NAMES.exec(text+' '+head+' '+[...main.querySelectorAll('img[alt]')].map(i=>i.alt).join(' '));
+  if([...d.querySelectorAll('main img')].some(i=>PROTECTED_PHOTO.test(i.getAttribute('src')||''))||main.querySelector('video'))problems.push('usa una foto protegida o un video');
+  if(name)problems.push('nombra a la familia («'+name[0]+'»); la historia va en /nuestra-historia/');
   if(!d.querySelector('link[rel="canonical"]'))problems.push('falta la URL canónica');
   const nodes=[];
   const walk=v=>{if(Array.isArray(v))v.forEach(walk);else if(v&&typeof v==='object'){nodes.push(v);Object.values(v).forEach(walk);}};
@@ -392,7 +424,7 @@ export function assertBarrioPageClean(slug,html){
 export function barriosIndexMarkup(){
  const svg=barrioMapSvg({id:'mapa-barrios',title:'Mapa de los siete barrios donde reparte SAHTEN',
   desc:'Los siete barrios alrededor del local de SAHTEN en Roca 1489, Vicente López: '+joinList(BARRIOS.map(b=>b.nombre))+'. Todos quedan dentro del radio de '+km(GEO.radioActivoKm)+', marcado con una línea punteada.'});
- const items=BARRIOS.map(b=>{const g=GEO.barrios[b.slug];return '<li><a href="'+b.slug+'/"><strong>'+esc(b.nombre)+'</strong><span>'+esc(/Ciudad Autónoma/.test(g.partido)?'CABA':'Partido de '+g.partido)+' · '+esc(g.contieneLocal?'acá está el local':(g.minKm<0.1?'desde el local':km(g.minKm))+' a '+km(g.maxKm))+'</span><em>'+esc(b.concepto)+'</em></a></li>';}).join('');
+ const items=BARRIOS.map(b=>{const g=GEO.barrios[b.slug];return '<li><a href="'+b.slug+'/"><strong>'+esc(b.nombre)+'</strong><span>'+esc(/Ciudad Autónoma/.test(g.partido)?'CABA':'Partido de '+g.partido)+' · '+esc(g.contieneLocal?'acá está el local':distanceRange(g))+'</span><em>'+esc(b.concepto)+'</em></a></li>';}).join('');
  return '<section class="barrios-madre" id="barrios" data-barrios-madre><h2>Barrios donde repartimos</h2>'
   +'<p>Repartimos en estos siete barrios alrededor del local. Cada página muestra la distancia en línea recta y lo propio del barrio; la tienda confirma la cobertura, el costo de envío y el mínimo con tu dirección.</p>'
   +'<div class="barrios-madre-grilla"><figure class="barrio-mapa barrio-mapa--conjunto">'+svg+'</figure><ul class="barrios-madre-lista">'+items+'</ul></div></section>';
@@ -419,12 +451,13 @@ export function addBarriosToDeliveryPage(html,{version=''}={}){
 }
 
 /** 404 real: Cloudflare Pages la sirve con estado 404 en cualquier ruta que no exista (antes devolvía la portada con 200). */
-export function buildNotFoundPage(menu,{version=''}={}){
+// `root`: '/' en producción (la 404 se sirve en cualquier ruta); './' solo para la vista previa con rutas relativas.
+export function buildNotFoundPage(menu,{version='',root='/'}={}){
  const v=version?'?v='+encodeURIComponent(version):'';
- const links=[['/','Inicio'],['/pedir/','Pedir online'],['/menu/','Carta'],['/delivery-y-retiro/','Delivery y retiro'],['/catering/','Catering'],['/nuestra-historia/','Nuestra historia']];
+ const links=[['','Inicio'],['pedir/','Pedir online'],['menu/','Carta'],['delivery-y-retiro/','Delivery y retiro'],['catering/','Catering'],['nuestra-historia/','Nuestra historia']].map(([href,text])=>[root+href,text]);
  return '<!DOCTYPE html>\n<html lang="es">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
   +'<title>Página no encontrada | '+BARRIO_SITE_NAME+'</title>\n<meta name="robots" content="noindex">\n'+brandHeadTags(menu)+'\n'
-  +'<link rel="stylesheet" href="/editorial/barrios.css'+v+'">\n</head>\n<body class="barrio-404-body">\n<header></header>\n'
+  +'<link rel="stylesheet" href="'+root+'editorial/barrios.css'+v+'">\n</head>\n<body class="barrio-404-body">\n<header></header>\n'
   +'<main class="barrio barrio-404" data-acento="crema"><section class="barrio-seccion barrio-seccion--respuesta" data-seccion="respuesta">'
   +'<p class="barrio-concepto">Error 404</p><h1>No encontramos esta página</h1>'
   +'<p class="barrio-respuesta">Puede que la dirección esté mal escrita o que la página ya no exista.</p>'

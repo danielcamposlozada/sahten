@@ -5,14 +5,14 @@
 import {it,expect,describe} from 'vitest';
 import {JSDOM} from 'jsdom';
 import fs from 'node:fs';
-import {barriosFixtureMenu} from './barrios-fixture.js';
+import {barriosFixtureMenu,withTestPhotos,barriosMenuFromCatalog} from './barrios-fixture.js';
 import {buildSitePages} from '../src/online/pages.js';
 import {seoServiceHoursText,seoServiceSchema,discoveryFiles} from '../src/online/seo.js';
 import {accurateEditorialMenu,correctedPreservedPage,deliveryPageDescription,assertDeliveryPageClean} from '../scripts/deploy/editorial-home.mjs';
 import {applyEditorialShell} from '../scripts/deploy/editorial-shell.mjs';
 import {BARRIOS} from '../scripts/deploy/barrios-data.mjs';
 import {BARRIO_SLUGS,REDIRECTS,buildBarrioPage,barrioPageProblems,assertBarrioPageClean,barrioNeighbours,barrioMapSvg,
- addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios,safeDescription,barrioUrl,phoneLabel} from '../scripts/deploy/barrios-pages.mjs';
+ addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios,safeDescription,barrioUrl,phoneLabel,ADDRESS_NOTE} from '../scripts/deploy/barrios-pages.mjs';
 
 const GEO=JSON.parse(fs.readFileSync('scripts/deploy/barrios-geo.json','utf8'));
 const menu=()=>accurateEditorialMenu(barriosFixtureMenu());
@@ -46,21 +46,25 @@ describe('siete páginas, cada una con contenido propio (regla anti «páginas p
   expect(sections(PAGES.olivos)).toEqual(sections(PAGES.olivos.replaceAll('Olivos','Florida')));
   for(const [a,b] of pairs(BARRIO_SLUGS))expect(sections(PAGES[a]).join(),a+'/'+b).not.toBe(sections(PAGES[b]).join());
  });
- it('cada página arranca con la respuesta directa y el aviso de validar la dirección en la tienda',()=>{
+ it('cada página arranca con la respuesta directa, el botón principal de su barrio y el aviso chico de dirección',()=>{
   for(const slug of BARRIO_SLUGS){
    const d=doc(PAGES[slug]),first=d.querySelector('main [data-seccion]'),name=GEO.barrios[slug].nombre;
    expect(first.dataset.seccion).toBe('respuesta');
    expect(first.querySelector('.barrio-respuesta').textContent).toMatch(new RegExp('^Sí, hacemos delivery de comida árabe en '+name));
-   expect(first.textContent).toContain('Validá tu dirección en la tienda');
+   const main=first.querySelector('a.barrio-boton');
+   expect(main.getAttribute('href')).toBe('../../pedir/');
+   expect(main.textContent.trim()).toBe((['martinez','belgrano'].includes(slug)?'Validá tu dirección y pedí':'Pedí ahora')+' ↗');
+   expect(first.querySelector('.barrio-aviso-chico').textContent).toBe(ADDRESS_NOTE);
+   expect(ADDRESS_NOTE).toBe('Al pedir ponés tu dirección y ves el envío y el mínimo antes de confirmar.');
+   expect(first.querySelector('.barrio-validar')).toBeNull();
    expect(d.querySelectorAll('h1')).toHaveLength(1);
   }
  });
  it('cada concepto tiene su componente principal y su acento',()=>{
-  const component={'vicente-lopez':'pedido-directo',florida:'mapa',olivos:'grilla','la-lucila':'historia',martinez:'tablas',nunez:'garbanzos',belgrano:'recorrido'};
+  const component={'vicente-lopez':'pedido-directo',florida:'mapa',olivos:'grilla','la-lucila':'historia',martinez:'dos-caminos',nunez:'garbanzos',belgrano:'recorrido'};
   for(const slug of BARRIO_SLUGS)expect(sections(PAGES[slug])[1],slug).toBe(component[slug]);
   expect(new Set(BARRIO_SLUGS.map(s=>doc(PAGES[s]).querySelector('main').dataset.acento)).size).toBe(7);
   expect(doc(PAGES.florida).querySelector('.barrio-mapa--grande')).not.toBeNull();
-  expect(doc(PAGES.martinez).querySelector('[data-seccion="catering"]')).not.toBeNull();
  });
 });
 
@@ -155,7 +159,9 @@ describe('mapa propio y distancias reales',()=>{
    for(const n of [g.minKm,g.medianaKm,g.maxKm])expect(text,slug).toContain(fmt(n));
    expect(text).toContain('en línea recta');expect(text).toContain('la tienda confirma con el recorrido');
   }
-  expect(mainText(PAGES.florida)).toContain('menos de 100 m');expect(mainText(PAGES.florida)).toContain('88 %');
+  expect(mainText(PAGES.florida)).toContain('88 %');
+  const florida=doc(PAGES.florida).querySelector('[data-seccion="mapa"]').textContent;
+  expect(florida).toContain('2,5 km');expect(florida).not.toContain('punto más cercano');
  });
 });
 
@@ -167,15 +173,18 @@ describe('contenido tomado del menú publicado',()=>{
   }
  });
  it('precios, nombres y bajas de la carta se reflejan al armar (nada escrito a mano)',()=>{
-  const m=menu();
+  const m=withTestPhotos(menu());
   m.products.find(p=>p.id==='shawarma_carne').price=12345;
   m.products.find(p=>p.id==='shawarma_pollo').retired=true;
   const d=doc(deployed(m,'olivos'));
   expect(d.querySelector('[data-producto="shawarma_carne"] [data-precio]').textContent).toBe('$12.345');
   expect(d.querySelector('[data-producto="shawarma_pollo"]')).toBeNull();
   expect(d.querySelector('[data-producto="shawarma_carne"] a').getAttribute('href')).toBe('../../pedir/#pedido/Sandwich');
-  expect(d.querySelector('[data-producto="shawarma_carne"] img')).toBeNull();
-  expect(d.querySelector('[data-producto="p1779299917243"] img').getAttribute('loading')).toBe('lazy');
+  expect(d.querySelector('[data-producto="shawarma_carne"] img').getAttribute('loading')).toBe('lazy');
+  const real=doc(deployed(accurateEditorialMenu(barriosMenuFromCatalog('# prueba\nshawarma_carne|18600|a.jpg\np1779299917243|16850|b.jpg\nfatay|5850|')),'olivos'));
+  expect(real.querySelector('[data-producto="shawarma_carne"] [data-precio]').textContent).toBe('$18.600');
+  expect(real.querySelector('[data-producto="shawarma_carne"] img').getAttribute('src')).toMatch(/^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\/sahten-photos\/.+\/a\.jpg$/);
+  expect(()=>barriosMenuFromCatalog('inventado|100|x.jpg')).toThrow('Producto sin nombre');
  });
  it('si falta un plato que nombra el título, se usa el título general (no se promete lo que no hay)',()=>{
   const m=menu();m.products=m.products.filter(p=>p.id!=='falafel');
@@ -197,15 +206,108 @@ describe('contenido tomado del menú publicado',()=>{
   const text=mainText(deployed(m,'vicente-lopez'));
   expect(text).not.toContain('10 %');expect(text).not.toContain('¿Hay algún beneficio');
  });
- it('La Lucila usa la historia publicada; Martínez, el catering publicado con 48 horas y WhatsApp',()=>{
-  const m=menu(),story=m.site.historia.text.split(/\n\s*\n/)[0].trim();
-  expect(mainText(PAGES['la-lucila'])).toContain(story);
-  const cat=doc(PAGES.martinez).querySelector('[data-seccion="catering"]');
-  expect(cat.textContent).toContain('48 horas');
-  expect(cat.querySelector('a[href^="https://wa.me/5491123937295"]')).not.toBeNull();
-  expect(cat.querySelector('a[href="../../catering/"]')).not.toBeNull();
+ it('La Lucila resume la historia con hechos publicados, sin copiarla, y enlaza a /nuestra-historia/',()=>{
+  const m=menu(),story=m.site.historia.text.split(/\n\s*\n/)[0].trim(),section=doc(PAGES['la-lucila']).querySelector('[data-seccion="historia"]');
+  expect(mainText(PAGES['la-lucila'])).not.toContain(story);
+  expect(section.querySelectorAll('p:not(:has(a))').length).toBeLessThanOrEqual(3);
+  expect(section.textContent).toContain('recetas sirias');expect(section.textContent).toContain('Vicente López');
+  expect(section.querySelector('a[href="../../nuestra-historia/"]').textContent).toContain('Leé nuestra historia');
+  expect(section.querySelector('img').alt).toBe('Foto de familia de Sahten');
+  expect(section.querySelector('figcaption')).toBeNull();
+ });
+ it('control positivo y prueba: ninguna página de barrio nombra a la familia',()=>{
+  const bad=PAGES['la-lucila'].replace('</main>','<p>Las recetas de Marcelle Wakil.</p></main>');
+  expect(barrioPageProblems(bad).join()).toContain('nombra a la familia');
+  expect(barrioPageProblems(PAGES['la-lucila'].replace('alt="Foto de familia de Sahten"','alt="María Teresa"')).join()).toContain('nombra a la familia');
+  for(const slug of BARRIO_SLUGS){
+   const d=doc(PAGES[slug]),text=mainText(PAGES[slug])+' '+d.head.textContent+' '+[...d.querySelectorAll('meta[content]')].map(x=>x.content).join(' ')+' '+[...d.querySelectorAll('main img')].map(i=>i.alt).join(' ');
+   expect(text,slug).not.toMatch(/Marcel|Wakil|Mar[ií]a Teresa|Kamisso/i);
+  }
+ });
+ it('Florida: «a metros de Av. Maipú» (dato del dueño), sin «menos de 100 m»; Av. Maipú solo en Florida',()=>{
+  const d=doc(PAGES.florida);
+  expect(d.querySelector('.barrio-respuesta').textContent).toBe('Sí, hacemos delivery de comida árabe en Florida. Estamos en Gral. Julio A. Roca 1489, a metros de Av. Maipú, muy cerca del barrio: también podés pasar a retirar.');
+  expect(d.querySelector('meta[name="description"]').content).toContain('a metros de Av. Maipú');
+  expect(mainText(PAGES.florida)).toContain('El punto más lejano de Florida está a 2,5 km en línea recta y la mitad del barrio, a menos de 1,3 km.');
+  for(const slug of BARRIO_SLUGS){
+   expect(PAGES[slug],slug).not.toMatch(/100\s*m(?:etros)?\b/);
+   if(slug!=='florida')expect(PAGES[slug],slug).not.toContain('Maipú');
+  }
+ });
+ it('Martínez: dos caminos lado a lado (juntada en casa y evento) y después la grilla de tablas',()=>{
+  const d=doc(PAGES.martinez);
+  expect(d.querySelector('h1').textContent).toBe('Comida árabe en Martínez: tablas para compartir y catering para eventos');
+  expect(d.querySelector('.barrio-respuesta').textContent).toBe('Sí, hacemos delivery de comida árabe en Martínez.');
+  expect(sections(PAGES.martinez).slice(0,3)).toEqual(['respuesta','dos-caminos','tablas']);
+  const [home,event]=d.querySelectorAll('.barrio-camino');
+  expect(home.querySelector('.barrio-camino-pregunta').textContent).toBe('¿Una juntada en casa?');
+  expect(home.querySelector('h3').textContent).toBe('Tablas y combos para compartir');
+  expect(home.textContent).toContain('Pedilas en la tienda: delivery o retiro en Roca 1489.');
+  expect(home.querySelector('a.barrio-boton').getAttribute('href')).toBe('#tablas');
+  expect(home.querySelector('a.barrio-boton').textContent).toContain('Ver tablas');
+  expect(event.querySelector('.barrio-camino-pregunta').textContent).toBe('¿Un evento?');
+  expect(event.querySelector('h3').textContent).toBe('Catering con mesa árabe');
+  expect([...event.querySelectorAll('ol li')].map(li=>li.textContent)).toEqual(['Escribinos por WhatsApp: fecha, cantidad de personas y dirección.','Hacelo con 48 h de anticipación.','Te respondemos por WhatsApp para armar la mesa.']);
+  expect(event.querySelector('a[href^="https://wa.me/5491123937295"]').textContent).toContain('Consultar por WhatsApp');
+  expect(event.querySelector('a[href="../../catering/"]').textContent).toContain('Más sobre el catering');
   expect(mainText(PAGES.martinez)).toContain('El catering cubre todo CABA y GBA Zona Norte');
   expect(phoneLabel('5491123937295')).toBe('+54 9 11 2393-7295');
+  const m=menu();m.products=m.products.filter(p=>!/tabla|^p177999|arabe_clasico/.test(p.id));
+  const empty=doc(deployed(m,'martinez'));
+  expect(empty.querySelector('.barrio-camino a.barrio-boton').getAttribute('href')).toBe('../../pedir/');
+  expect(empty.querySelector('h1').textContent).toBe('Comida árabe en Martínez: delivery y catering para eventos');
+ });
+ it('imagen principal de cada página: del menú vivo por id, alt con el nombre, prioridad alta y medidas fijas',()=>{
+  const m=withTestPhotos(menu()),hero={florida:'shawarma_carne',olivos:'p1779299917243','la-lucila':'fatay',martinez:'tabla_celebrar',nunez:'falafel',belgrano:'yabra'};
+  const seen=new Set();
+  for(const slug of BARRIO_SLUGS){
+   const d=doc(deployed(m,slug)),img=d.querySelector('[data-seccion="respuesta"] .barrio-portada img');
+   expect(img,slug).not.toBeNull();
+   expect(img.getAttribute('fetchpriority')).toBe('high');expect(img.hasAttribute('loading')).toBe(false);
+   expect([img.getAttribute('width'),img.getAttribute('height')]).toEqual(['800','600']);
+   if(slug==='vicente-lopez'){expect(img.getAttribute('src')).toBe('../../img/site_historia.jpg');expect(img.alt).toBe(m.site.historia.imageAlt);}
+   else{const p=m.products.find(x=>x.id===hero[slug]);expect(img.getAttribute('src')).toBe(p.image);expect(img.alt).toBe(p.name);}
+   seen.add(img.getAttribute('src'));
+   expect(d.querySelectorAll('main img[fetchpriority]')).toHaveLength(1);
+   for(const other of d.querySelectorAll('main img:not([fetchpriority])'))expect(other.getAttribute('loading'),slug).toBe('lazy');
+  }
+  expect(seen.size).toBe(7);
+  // No se repite en la grilla con fotos de su propia página, pero sigue nombrado en las preguntas.
+  const olivos=doc(deployed(m,'olivos')),martinez=doc(deployed(m,'martinez'));
+  expect(olivos.querySelector('[data-seccion="grilla"] [data-producto="p1779299917243"]')).toBeNull();
+  expect(olivos.querySelector('[data-seccion="faq"]').textContent).toContain('Shawarma SUPERMIX');
+  expect(martinez.querySelector('[data-seccion="tablas"] [data-producto="tabla_celebrar"]')).toBeNull();
+  expect(martinez.querySelector('[data-seccion="tablas"] [data-producto="tabla_compartir"] img').getAttribute('src')).toBe('https://example.invalid/tabla_compartir.jpg');
+ });
+ it('sin la foto del producto, o si es una foto protegida, la sección principal se arma sin imagen',()=>{
+  const plain=doc(PAGES.olivos);
+  expect(plain.querySelector('.barrio-portada')).toBeNull();
+  expect(plain.querySelector('[data-seccion="respuesta"] h1')).not.toBeNull();
+  const m=withTestPhotos(menu());m.products.find(p=>p.id==='fatay').image='https://example.invalid/editorial/catering-mesa.webp';
+  m.products=m.products.filter(p=>p.id!=='yabra');
+  expect(doc(deployed(m,'la-lucila')).querySelector('.barrio-portada')).toBeNull();
+  expect(doc(deployed(m,'belgrano')).querySelector('.barrio-portada')).toBeNull();
+ });
+ it('control positivo y prueba: sin videos ni portadas de video en las páginas de barrio',()=>{
+  expect(barrioPageProblems(PAGES.martinez.replace('</main>','<video src="x.mp4"></video></main>')).join()).toContain('video');
+  expect(barrioPageProblems(PAGES.martinez.replace('</main>','<img src="../../editorial/compartir.jpg" alt="x"></main>')).join()).toContain('foto protegida');
+  const m=withTestPhotos(menu());
+  for(const slug of BARRIO_SLUGS){const html=deployed(m,slug);expect(html,slug).not.toMatch(/<video|editorial\/(?:celebrar|compartir|supermix|tutorial)\.jpg/);expect(barrioPageProblems(html)).toEqual([]);}
+ });
+ it('La Lucila: foto de familia compacta (4:5, ancho acotado) y la 404 de revisión con rutas relativas',()=>{
+  const css=fs.readFileSync('media/sahten-editorial/barrios.css','utf8');
+  expect(css).toMatch(/\.barrio-historia-foto img\{[^}]*aspect-ratio:4\/5/);
+  expect(css).toMatch(/\.barrio-seccion--historia\{[^}]*240px/);
+  const preview=buildNotFoundPage(M,{root:'./'});
+  expect(preview).not.toMatch(/\s(?:href|src)="\//);
+  expect(buildNotFoundPage(M)).toContain('href="/pedir/"');
+ });
+ it('ninguna página de barrio usa las fotos protegidas (Catering y banner del 10 %) ni tipografías ajenas a la marca',()=>{
+  for(const slug of BARRIO_SLUGS)expect(PAGES[slug],slug).not.toMatch(/catering-mesa|banner-tortas|banner-plato/);
+  const css=fs.readFileSync('media/sahten-editorial/barrios.css','utf8');
+  expect(css).not.toMatch(/Georgia|Times/);
+  expect(css).toContain("url('fonts/lora-latin-italic.woff2')");
+  expect([...css.matchAll(/font-family:([^;}]+)/g)].map(m=>m[1].split(',')[0].trim().replace(/['"]/g,'')).every(f=>['DM','Lora','inherit'].includes(f))).toBe(true);
  });
  it('reseñas y fotos del barrio: la sección existe oculta hasta que haya datos reales',()=>{
   for(const slug of BARRIO_SLUGS){const s=doc(PAGES[slug]).querySelector('[data-seccion="resenas"]');expect(s.hidden,slug).toBe(true);expect(s.textContent).toBe('');}
