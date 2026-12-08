@@ -29,6 +29,20 @@
 
 ---
 
+## 2026-12-07 — Envíos: respaldo en línea recta cuando no se valida la ruta (`sahten-delivery` v24) — Claude (Claude Code)
+
+- **Fecha y agente:** 07/12/2026, Claude (Claude Code), sesión principal. Urgencia de producción.
+- **Objetivo solicitado:** en Mostrador apareció «La ruta todavía no está validada. Consultá al local antes de confirmar el delivery.» El dueño pidió que no haga falta validar la ruta y, consultado, eligió (textual): «si no se puede verificar la ruta, calcula línea recta… el último backup… que las confirmaciones sean rápidas».
+- **Diagnóstico (Supabase, solo lectura):** `sahten-delivery/quote` devolvió 400 entre las 21:29 y 21:30 (fallas transitorias de openrouteservice; las cotizaciones fallidas no se guardan). A las 21:32:38 la misma dirección cotizó bien (2,44 km, Zona 2, `openrouteservice`). Desactivar «Usar nuevas zonas» se descartó: las zonas viejas tienen tarifas desactualizadas (Zona A 1 km $1.500, Zona B 2 km $2.500, Zona C $6.000).
+- **Archivos modificados / creados:** `src/delivery/routing.js` (`straightLineRoute`, `routeOrStraightLine`, `timeoutMs` en `roadRoute`), `src/delivery/repository.js` (`resolveRoute` usa el respaldo y no guarda la línea recta en caché), `tests/delivery-straight-line.test.js` (5), `CHANGELOG.md`, esta entrada.
+- **Implementación:** recorrido por calle con espera máxima de 5 s (antes 10 s); ante cualquier error, ruta `provider:'linea-recta'`, `estimated:true`, `distanceMeters` = distancia en línea recta. Pasa la validación de `deliveryQuote` (distancia ≥ radial − 0,15 km) y la zona sale del radio. Fuera de cobertura (> 8,6 km) sigue siendo `routing_invalid_coordinates`. El `deliverySnapshot` del pedido guarda `provider:'linea-recta'`, así se pueden auditar.
+- **Publicación (autorizada por el dueño en esta conversación):** `sahten-delivery` **v24** desplegada por el conector de Supabase con `verify_jwt:false` (como v23). **Ojo:** el `index.ts` publicado importa el código desde `https://raw.githubusercontent.com/danielcamposlozada/sahten/f6f3786d1e222aecd00ffdc164df784145a60eca/src/delivery/repository.js` (commit fijo de esta rama; repo público) en vez de rutas relativas, para no transcribir 130 KB a mano. Antes se comprobó que v23 coincidía con `origin/main` (salvo `src/core/service-hours.js`, al que main solo agregó funciones de pantalla). Volver atrás: desplegar el mismo `index.ts` apuntando a un commit de `main`, o el despliegue normal con rutas relativas.
+- **Pruebas:** `tests/delivery-straight-line.test.js` 5/5; `tests/delivery-*.test.js` + relacionados 145/145. En vivo tras v24: `geocode` 200; cotización desde sahten.online «1200, Avenida Maipú, Florida» → Zona 1, $1.500, `openrouteservice` (camino normal). El camino de respaldo no se pudo forzar en producción: está cubierto por las pruebas (red caída, 503, 429, sin clave, timeout de 5 s).
+- **Pendiente:** mergear esta rama a `main` (con OK del dueño) para que el repositorio coincida con producción; en un despliegue futuro con CLI, `index.ts` vuelve a rutas relativas. Suite completa no corrida en esta rama (solo el área de envíos).
+- **Resumen:** Implementado: respaldo línea recta · Probado: 150 pruebas del área, cotización en vivo · Publicado: `sahten-delivery` v24 · Pendiente: merge a main.
+
+---
+
 ## 2026-12-07 — Reconciliación del despliegue web a `1f694224…` — Claude (Claude Code)
 
 - **Objetivo:** publicar en sahten.online el respaldo de direcciones (#166), autorizado por el dueño el 07/12/2026.

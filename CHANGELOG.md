@@ -1,5 +1,9 @@
 # Changelog
 
+## Sin publicar
+
+- Envíos (servidor, sin actualizar la app): si el servicio de recorridos no confirma la ruta por calle en 5 segundos o falla, la zona se elige por distancia en línea recta y el delivery se puede confirmar igual, en la web y en Mostrador. En el borde entre zonas puede cobrar la zona más barata. Fuera de cobertura sigue frenando. Publicado en `sahten-delivery` v24 el 07/12/2026.
+
 ## 0.4.59
 
 - Tienda y app: si el buscador de direcciones del Gobierno (Georef) no responde, las sugerencias salen solas de OpenStreetMap, solo dentro de la zona del local y con altura, con su crédito. Antes aparecía «Failed to fetch» en la app o «No pudimos consultar el buscador de direcciones» en la tienda y el cliente tenía que usar «Buscar de otra forma». Mientras Georef sigue caído no se lo vuelve a esperar en cada búsqueda durante 5 minutos.
