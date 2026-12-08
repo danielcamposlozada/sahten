@@ -1,0 +1,187 @@
+/* Páginas de zona de servicio por barrio y bloque «Barrios donde repartimos» de /delivery-y-retiro/.
+   Solo paleta de marca: verde #235328, naranja #EF8E23, crema #FFF4D6 (+ tinta #213326, verde profundo #183d23, papel #FAF8F5).
+   Contraste: el naranja nunca va como color de texto sobre crema o papel; sobre verde profundo solo en cifras grandes. */
+body[data-barrio],body.barrio-404-body{margin:0;background:#FAF8F5;color:#213326;font-family:DM,Arial,sans-serif;line-height:1.55;font-size:16px}
+main.barrio{--verde:#235328;--profundo:#183d23;--naranja:#EF8E23;--crema:#FFF4D6;--papel:#FAF8F5;--tinta:#213326;--suave:#536256;--linea:#d6d8c9;
+ width:min(1160px,calc(100% - 40px));margin:0 auto;padding:18px 0 64px;color:var(--tinta)}
+main.barrio *{box-sizing:border-box}
+main.barrio img{max-width:100%;height:auto;display:block}
+main.barrio a{color:inherit}
+main.barrio :is(a,summary):focus-visible{outline:3px solid var(--naranja);outline-offset:3px;border-radius:2px}
+main.barrio h1,main.barrio h2,main.barrio h3{margin:0;line-height:1.12;letter-spacing:-.02em}
+main.barrio h1{font-size:clamp(30px,4.6vw,52px);font-weight:900;max-width:22ch}
+main.barrio h2{font-size:clamp(24px,3vw,34px);font-weight:700;margin-bottom:14px;color:var(--verde)}
+main.barrio h3{font-size:19px;font-weight:700}
+main.barrio p{margin:0 0 12px;max-width:68ch}
+.barrio-migas{font-size:14px;color:var(--suave);margin-bottom:14px}
+.barrio-migas a{color:var(--verde);text-underline-offset:3px}
+.barrio-seccion{margin-top:56px}
+.barrio-seccion[hidden]{display:none}
+.barrio-nota{font-size:14px;color:var(--suave)}
+
+/* Respuesta directa (primera sección de todas las páginas) */
+.barrio-seccion--respuesta{margin-top:0;padding:clamp(24px,5vw,56px);border-radius:4px;background:var(--verde);color:var(--crema);position:relative;overflow:hidden}
+.barrio-concepto{display:inline-block;font-size:13px!important;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:16px!important}
+.barrio-respuesta{font-size:clamp(18px,2.1vw,22px);font-weight:600;margin-top:18px!important;max-width:44ch!important}
+.barrio-validar{font-size:16px;max-width:56ch!important}
+.barrio-acciones{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
+.barrio-boton{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:12px 20px;border-radius:4px;background:var(--verde);color:var(--crema)!important;font-weight:700;font-size:16px;text-decoration:none;border:2px solid var(--verde)}
+.barrio-boton--secundario{background:transparent;color:var(--verde)!important}
+.barrio-enlace{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--verde)!important;text-underline-offset:4px}
+
+/* Acentos: cada barrio tiene su propia portada dentro de la paleta */
+[data-acento=verde] .barrio-seccion--respuesta{background:var(--verde);color:var(--crema);border-left:10px solid var(--naranja)}
+[data-acento=verde] .barrio-seccion--respuesta .barrio-boton{background:var(--crema);color:var(--verde)!important;border-color:var(--crema)}
+[data-acento=verde] .barrio-seccion--respuesta .barrio-boton--secundario{background:transparent;color:var(--crema)!important}
+[data-acento=crema] .barrio-seccion--respuesta{background:var(--crema);color:var(--verde)}
+[data-acento=crema] .barrio-concepto::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--naranja);margin-right:8px;vertical-align:1px}
+[data-acento=naranja] .barrio-seccion--respuesta{background:var(--naranja);color:#19351f}
+[data-acento=naranja] .barrio-seccion--respuesta .barrio-boton--secundario{color:#19351f!important;border-color:#19351f}
+[data-acento=papel] .barrio-seccion--respuesta{background:var(--papel);color:var(--verde);border:1px solid var(--linea);border-top:8px solid var(--verde)}
+[data-acento=papel] :is(h1,h2){font-family:Georgia,'Times New Roman',serif;font-weight:400!important}
+[data-acento=verde-naranja] .barrio-seccion--respuesta{background:var(--verde);color:var(--crema);padding-bottom:calc(clamp(24px,5vw,56px) + 14px)}
+[data-acento=verde-naranja] .barrio-seccion--respuesta::after{content:'';position:absolute;left:0;right:0;bottom:0;height:14px;background:var(--naranja)}
+[data-acento=verde-naranja] .barrio-seccion--respuesta .barrio-boton{background:var(--crema);color:var(--verde)!important;border-color:var(--crema)}
+[data-acento=verde-naranja] .barrio-seccion--respuesta .barrio-boton--secundario{background:transparent;color:var(--crema)!important}
+[data-acento=crema-verde] .barrio-seccion--respuesta{background:var(--crema);color:var(--verde);outline:2px solid var(--verde);outline-offset:-10px}
+[data-acento=profundo] .barrio-seccion--respuesta{background:var(--profundo);color:var(--crema)}
+[data-acento=profundo] h1{font-family:Georgia,'Times New Roman',serif;font-weight:400!important}
+[data-acento=profundo] .barrio-seccion--respuesta .barrio-concepto{color:var(--naranja)}
+[data-acento=profundo] .barrio-seccion--respuesta .barrio-boton{background:var(--crema);color:var(--profundo)!important;border-color:var(--crema)}
+[data-acento=profundo] .barrio-seccion--respuesta .barrio-boton--secundario{background:transparent;color:var(--crema)!important}
+
+/* Mapa propio del barrio */
+.barrio-mapa{margin:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
+.barrio-mapa svg{width:100%;height:auto;max-height:560px;border:1px solid var(--linea);border-radius:4px;background:var(--crema)}
+.barrio-mapa--grande{grid-template-columns:1fr}
+.barrio-mapa--grande svg{max-height:680px}
+.barrio-mapa--grande .barrio-distancias{grid-template-columns:repeat(4,minmax(0,1fr))}
+.barrio-mapa--lateral{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.mapa-fondo{fill:#FFF4D6}
+.mapa-vecino{fill:#235328;fill-opacity:.07;stroke:#235328;stroke-opacity:.35;stroke-width:1.2;vector-effect:non-scaling-stroke}
+.mapa-foco{fill:#EF8E23;fill-opacity:.5;stroke:#235328;stroke-width:2.5;vector-effect:non-scaling-stroke}
+.mapa-radio{fill:none;stroke:#235328;stroke-opacity:.6}
+.mapa-local{fill:#235328;stroke:#FFF4D6}
+.mapa-barrio text{font-family:DM,Arial,sans-serif;fill:#213326;paint-order:stroke;stroke:#FFF4D6;stroke-width:.22em;stroke-linejoin:round}
+.mapa-nombre{font-weight:700;fill:#183d23!important}
+.mapa-nombre-vecino{fill:#536256!important}
+.mapa-local-nombre{font-weight:700}
+.mapa-escala path{stroke:#213326}
+.mapa-norte{font-weight:700}
+.barrio-distancias{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 14px}
+.barrio-distancias>div{background:#fff;border:1px solid var(--linea);border-radius:4px;padding:12px 14px}
+.barrio-distancias dt{font-size:13px;color:var(--suave)}
+.barrio-distancias dd{margin:2px 0 0;font-size:26px;font-weight:900;color:var(--verde);letter-spacing:-.02em}
+.barrio-mapa figcaption>p{font-size:14px;color:var(--suave)}
+
+/* Horarios y retiro */
+.barrio-horarios{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.barrio-horario{background:#f1f6eb;border:1px solid var(--linea);border-radius:4px;padding:18px}
+.barrio-horario h3{margin-bottom:8px}
+.barrio-horario p{margin:0}
+.barrio-seccion--retiro{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
+
+/* Pedido directo (Vicente López) */
+.barrio-opciones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
+.barrio-opcion{border:2px solid var(--verde);border-radius:4px;padding:20px;background:#fff}
+.barrio-opcion h3{color:var(--verde);margin-bottom:8px}
+.barrio-pasos{list-style:none;counter-reset:paso;padding:0;margin:18px 0;display:grid;gap:10px}
+.barrio-pasos li{counter-increment:paso;display:flex;gap:14px;align-items:center;font-weight:600}
+.barrio-pasos li::before{content:counter(paso);flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--crema);border:2px solid var(--naranja);color:var(--verde);font-weight:900}
+.barrio-beneficio{background:var(--crema);border-left:6px solid var(--naranja);padding:14px 16px;border-radius:0 4px 4px 0}
+
+/* Platos (siempre desde la carta publicada) */
+.platos{list-style:none;margin:12px 0 24px;padding:0;display:grid;gap:16px}
+.plato>a{display:flex;flex-direction:column;height:100%;text-decoration:none;color:inherit}
+.plato-foto{display:block;aspect-ratio:4/3;overflow:hidden;background:var(--crema);border-radius:4px}
+.plato-foto img{width:100%;height:100%;object-fit:cover}
+.plato-sin-foto{display:grid;place-items:center;height:100%;font-size:48px;font-weight:900;color:var(--verde)}
+.plato-texto{display:flex;flex-direction:column;gap:4px;padding-top:10px}
+.plato-nombre{font-weight:700;font-size:18px}
+.plato-desc{font-size:15px;color:var(--suave)}
+.plato-precio{font-weight:800;color:var(--verde)}
+.platos--grilla{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.platos--tablas{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.platos--tablas .plato>a{background:#fff;border:1px solid var(--linea);border-radius:4px;overflow:hidden}
+.platos--tablas .plato-foto{aspect-ratio:16/10;border-radius:0}
+.platos--tablas .plato-texto{padding:14px 16px 18px}
+.platos--para-llevar{gap:0}
+.platos--para-llevar .plato>a{flex-direction:row;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--linea)}
+.platos--para-llevar .plato-foto{flex:none;width:112px;aspect-ratio:1}
+.platos--para-llevar .plato-texto{padding:0}
+.platos--lista{gap:0}
+.platos--lista .plato>a{padding:14px 0;border-bottom:1px solid var(--linea)}
+.platos--lista .plato-texto{padding:0}
+.platos--recorrido{gap:0;counter-reset:none}
+.platos--recorrido .plato>a{padding:16px 0;border-bottom:1px solid #ffffff30}
+.platos--recorrido .plato-texto{display:grid;grid-template-columns:64px minmax(0,1fr) auto;column-gap:16px;padding:0}
+.platos--recorrido .plato-numero{grid-row:1/3;font-size:40px;font-weight:900;line-height:1;color:var(--naranja)}
+.platos--recorrido .plato-desc{grid-column:2/4}
+.platos--recorrido .plato-precio{grid-column:3;grid-row:1}
+
+/* Secciones propias de cada concepto */
+.barrio-seccion--recorrido{background:var(--profundo);color:var(--crema);padding:clamp(24px,5vw,48px);border-radius:4px}
+main.barrio .barrio-seccion--recorrido h2{color:var(--crema);font-family:Georgia,'Times New Roman',serif;font-weight:400}
+main.barrio .barrio-seccion--recorrido h3{color:var(--crema);margin-top:24px;font-size:14px;letter-spacing:.12em;text-transform:uppercase}
+.barrio-seccion--recorrido :is(.plato-desc){color:#e8ecdc}
+.barrio-seccion--recorrido .plato-precio{color:var(--crema)}
+.barrio-seccion--historia{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr);gap:32px;align-items:start}
+.barrio-historia-texto p{font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:1.65}
+.barrio-historia-foto{margin:0}
+.barrio-historia-foto img{border-radius:120px 120px 4px 4px;width:100%;object-fit:cover}
+.barrio-historia-foto figcaption{font-size:14px;color:var(--suave);margin-top:8px}
+.barrio-seccion--catering{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr);gap:28px;background:var(--verde);color:var(--crema);padding:clamp(24px,5vw,48px);border-radius:4px}
+main.barrio .barrio-seccion--catering h2{color:var(--crema)}
+.barrio-seccion--catering .barrio-pasos li::before{background:var(--verde);color:var(--crema)}
+.barrio-seccion--catering .barrio-boton{background:var(--crema);color:var(--verde)!important;border-color:var(--crema)}
+.barrio-seccion--catering .barrio-enlace{color:var(--crema)!important}
+.barrio-catering-datos{margin:0;display:grid;gap:10px;align-content:start}
+.barrio-catering-datos>div{background:var(--crema);color:var(--verde);border-radius:4px;padding:14px 16px}
+.barrio-catering-datos dt{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.barrio-catering-datos dd{margin:4px 0 0;font-weight:600}
+.barrio-columnas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.barrio-columna h3{color:var(--verde);border-bottom:3px solid var(--naranja);padding-bottom:6px;display:inline-block}
+.barrio-aviso{background:var(--crema);border-left:6px solid var(--naranja);padding:14px 16px;border-radius:0 4px 4px 0;margin-top:18px!important;max-width:none!important}
+
+/* Preguntas frecuentes visibles */
+.barrio-faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px}
+.barrio-pregunta{border-top:2px solid var(--verde);padding-top:14px}
+.barrio-pregunta h3{margin-bottom:8px}
+
+/* Reseñas y fotos del barrio (ocultas hasta que haya datos reales) */
+.barrio-resena{margin:0 0 16px;padding:16px;border-left:4px solid var(--naranja);background:#fff}
+.barrio-resena cite{font-style:normal;font-size:14px;color:var(--suave)}
+.barrio-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+
+/* Barrios vecinos y página madre */
+.barrio-vecinos,.barrios-madre-lista{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.barrio-vecinos a,.barrios-madre-lista a{display:flex;flex-direction:column;gap:2px;min-height:44px;padding:14px 16px;border:1px solid var(--linea,#d6d8c9);border-radius:4px;background:#fff;text-decoration:none;color:#213326}
+.barrio-vecinos strong,.barrios-madre-lista strong{color:#235328;font-size:18px}
+.barrio-vecinos span,.barrios-madre-lista span{font-size:14px;color:#536256}
+.barrios-madre-lista em{font-style:normal;font-size:14px;font-weight:700;color:#213326}
+.barrio-vecinos a:hover,.barrios-madre-lista a:hover{border-color:#235328}
+.barrios-madre{margin:40px 0}
+.barrios-madre h2{color:#235328}
+.barrios-madre-grilla{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.barrios-madre .barrio-mapa{display:block}
+.barrios-madre .barrio-mapa svg{width:100%;height:auto;max-height:560px;border:1px solid #d6d8c9;border-radius:4px;background:#FFF4D6}
+.barrios-madre-lista{grid-template-columns:1fr}
+.barrios-madre a:focus-visible{outline:3px solid #EF8E23;outline-offset:3px}
+
+/* 404 */
+.barrio-404-enlaces{list-style:none;padding:0;margin:20px 0 0;display:flex;flex-wrap:wrap;gap:10px}
+.barrio-404-enlaces a{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:2px solid var(--verde);border-radius:4px;font-weight:700;text-decoration:none;background:#fff}
+
+@media (max-width:760px){
+ main.barrio{width:calc(100% - 32px)}
+ .barrio-seccion{margin-top:40px}
+ .barrio-mapa,.barrio-mapa--lateral,.barrio-seccion--retiro,.barrio-seccion--historia,.barrio-seccion--catering,.barrio-opciones,.barrio-columnas,.barrio-faq,.barrios-madre-grilla{grid-template-columns:1fr}
+ .barrio-mapa--grande .barrio-distancias{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .barrio-acciones .barrio-boton{width:100%}
+ .barrio-historia-foto{max-width:320px}
+ .platos--grilla{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .platos--grilla .plato-nombre{font-size:16px}
+ .platos--para-llevar .plato-foto{width:84px}
+ .platos--recorrido .plato-texto{grid-template-columns:48px minmax(0,1fr) auto}
+ .platos--recorrido .plato-numero{font-size:30px}
+}

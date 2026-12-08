@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import {createHash} from 'node:crypto';
 const versionHash=createHash('sha256');
-for(const file of ['design.css','production.css','checkout.css','home-runtime.js','editorial-shell.css','editorial-shell.js','editorial-pages.css'])versionHash.update(await fs.readFile('media/sahten-editorial/'+file));
+for(const file of ['design.css','production.css','checkout.css','home-runtime.js','editorial-shell.css','editorial-shell.js','editorial-pages.css','barrios.css'])versionHash.update(await fs.readFile('media/sahten-editorial/'+file));
 for(const file of ['editorial-state.js','storefront.js'])versionHash.update(await fs.readFile('src/online/'+file));
 export const editorialAssetVersion=process.env.GITHUB_SHA||versionHash.digest('hex').slice(0,16);
 

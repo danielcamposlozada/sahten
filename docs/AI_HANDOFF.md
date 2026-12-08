@@ -29,6 +29,107 @@
 
 ---
 
+## 2026-12-08 — Páginas de zona de servicio por barrio, 404 real y redirecciones — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador por encargo del director. Brief aprobado por el dueño el 08/12/2026: «Hagamos todos los barrios de una vez. No esperes a tener los datos para armar» y «que las páginas sean diferentes entre cada una, con un UX distinto, basado en la competencia y lo que necesita cada barrio».
+- **Objetivo solicitado:**
+  - Siete páginas en `/delivery-y-retiro/<slug>/`, cada una con su concepto, su orden de secciones y su acento de marca.
+  - La página madre con «Barrios donde repartimos».
+  - Las siete URLs en el sitemap.
+  - `404.html` real y `_redirects` 301 para `/delivery/` y `/historia/`.
+  - Todo dentro del deploy (`scripts/deploy/`), con la cabecera y el pie comunes.
+- **Estado inicial observado:**
+  - Worktree `/home/claude/wt/barrios`, rama `feat/seo-barrios` creada desde `feat/seo-portada-restaurant` (`9c86190`, PR #169 en borrador) y rebasada al final sobre `3de4948` (FAQPage condicionado y pin a `f78b49e0`, del director). No se tocó `/home/claude/wt/home-schema`.
+  - Insumos fuera del repo, en `/home/claude/informe-sahten/`: `investigacion-barrios.md`, `barrios-geo.json` y el informe SEO del 08/12/2026 (secciones 3 y 4).
+  - Sin red hacia `sahten.online` ni `*.pages.dev`: el proxy los bloquea.
+- **Archivos creados:**
+  - `scripts/deploy/barrios-geo.json`: copia textual del insumo, con fuente OSM.
+  - `scripts/deploy/barrios-data.mjs`: contenido editorial en JSON puro, con marcadores `{{…}}`.
+  - `scripts/deploy/barrios-pages.mjs`: generador, mapa SVG, chequeo `barrioPageProblems`, página madre, 404, `_redirects` y sitemap.
+  - `scripts/deploy/barrios-preview.mjs`: vista previa sin red.
+  - `media/sahten-editorial/barrios.css`.
+  - `tests/barrios-fixture.js`: menú de prueba con ids, nombres y descripciones reales; precios ficticios de $1.000.
+  - `tests/barrios-pages.test.js`: 30 pruebas.
+- **Archivos modificados:**
+  - `scripts/deploy/sahten-safe-promo-checkout.mjs`: arma barrios, 404 y `_redirects`, suma el bloque de barrios a la madre y el sitemap, e informa en el reporte.
+  - `scripts/deploy/editorial-shell.mjs`: opción `root` validada para páginas a dos niveles (`'../../'`) y para la 404 (`'/'`). Sin ella, el comportamiento anterior no cambia.
+  - `scripts/deploy/editorial-home.mjs`: `barrios.css` entra en el hash de versión de recursos.
+  - `.github/workflows/sahten-promo-checkout.yml`: rutas nuevas en `on:` y aserciones del paquete para barrios, madre, 404 y `_redirects`. `preserved.length` sigue en 11.
+  - `CHANGELOG.md`, `docs/SEO-GEO-AEO.md` (regla y estado), `docs/AI_CONTEXT.md` (lista de `scripts/deploy/`) y esta entrada.
+- **Implementación:**
+  - **Contenido común:**
+    - Respuesta directa arriba y aviso de validar la dirección.
+    - Mapa SVG propio: polígono del barrio resaltado, vecinos tenues, local marcado, anillo de 6,5 km, escala, norte, `<title>` y `<desc>`.
+    - Distancias mínima, mediana y máxima del JSON, «en línea recta; la tienda confirma con el recorrido».
+    - 3 o 4 preguntas visibles por barrio.
+    - Vecinos calculados por límite compartido de los polígonos.
+    - Botón a `../../pedir/` sin UTM.
+    - Sección `resenas` oculta mientras no haya datos.
+  - **Conceptos:**
+    - Vicente López: pedido directo, retiro y beneficio solo si `editorialBenefitEnabled`.
+    - Florida: mapa grande, «88 %» de la investigación.
+    - Olivos: grilla de shawarmas y combos de la carta.
+    - La Lucila: `site.historia` publicada, foto de familia y platos para llevar.
+    - Martínez: tablas y catering de `site.catering`, con 48 horas y WhatsApp.
+    - Núñez: garbanzos y verduras, con «Consultá ingredientes».
+    - Belgrano: recorrido numerado por recetas del catálogo.
+  - **SEO:**
+    - Título «Comida árabe con delivery en <Barrio> | SAHTEN Gastronomía Árabe», descripción única, canonical y Open Graph.
+    - `BreadcrumbList` y `WebPage` con `about` = `https://sahten.online/#restaurant` y `spatialCoverage` = `Place` dentro de `AdministrativeArea`.
+    - Sin Restaurant ni LocalBusiness en las páginas de barrio.
+  - **Controles del deploy:** falla si aparece un importe fuera de `[data-precio]`, «envío gratis» o «pedido mínimo», vegano, vegetariano, sin gluten, sin TACC, celíaco o alérgenos, o un negocio con otra dirección. Las descripciones del menú pierden las oraciones con esos textos antes de publicarse.
+- **Decisiones tomadas y motivos:**
+  - Los textos editoriales los escribí yo con datos confirmados:
+    - Dirección, Sitto Marcelle Wakil y María Teresa, catering con 48 horas: `docs/SEO-GEO-AEO.md` §2.
+    - Distancias: del JSON.
+    - «88 %» de Florida: de `investigacion-barrios.md`.
+    - Que Florida es localidad del partido de Vicente López y Martínez del de San Isidro: del JSON (OSM).
+  - Florida dice «a menos de 100 m del límite» porque `minKm` = 0 se redondea a 0,1 km.
+  - Si un plato que nombra el título sale de la carta, se usa `h1Base` en lugar de publicar algo falso.
+  - La 404 lleva la cabecera común con GA4, como el resto de las páginas; las llamadas de GA4 no se tocaron.
+  - `barrios-data.mjs` quedó en `scripts/deploy/` por ahora; la migración al editor está anotada en su encabezado.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - `npx vitest run tests/barrios-pages.test.js`: 30/30.
+  - Control positivo contra la base (`feat/seo-portada-restaurant`):
+    - Sin los módulos nuevos, el archivo no carga.
+    - Con el generador pero sin los cambios de `editorial-shell.mjs` y del script de deploy, fallan 3 (raíz de la cabecera, 404 y armado del deploy) y pasan 27.
+    - Cada `describe` tiene además su caso que debe fallar: copia con nombre cambiado (similitud mayor a 0,5), montos, «vegana», «sin TACC» y LocalBusiness con dirección en Olivos.
+  - Área: `barrios-pages`, `seo`, `editorial-home-schema`, `delivery-page-deploy`, `editorial-web`, `deployment-catalog-integrity` y `web-nav`: 7 archivos, 98/98.
+  - `npx vitest run` (suite completa): 171 archivos, 170 pasan y 1 falla; 1.381 pruebas, 1.379 pasan y 2 fallan. Las 2 son las conocidas de `tests/pricing-import-app.test.js` (`xlsx` ausente).
+  - `npm run check:versions`: 0.4.59 en orden.
+  - `npm run build`: correcto.
+  - `SAHTEN_ONLINE=false npm run build`: no se corrió, porque no se tocó código de la app.
+  - **Script de deploy de punta a punta sin red:** `node --import <fetch simulado> scripts/deploy/sahten-safe-promo-checkout.mjs`, con un deploy fijado y un menú en vivo armados desde el menú de prueba.
+    - Terminó bien: salen 7 páginas de barrio, `404.html` y `_redirects`, y el sitemap tiene 12 URLs.
+    - El bloque de aserciones del paquete del workflow, extraído y corrido sobre esa salida, pasó: «Safe checkout verified: 43 products».
+  - Similitud máxima entre pares: 0,26 (Vicente López / Florida).
+  - **Revisión visual:** capturas a 390 y 1366 px con Chrome headless. Sin desborde horizontal (`scrollWidth` = ancho). Contraste AA de los pares usados: mínimo 4,75.
+  - **NO se pudo:**
+    - Correr contra el deploy fijado real ni contra el menú en vivo: no hay red.
+    - Verificar el comportamiento de `404.html` y `_redirects` en Cloudflare Pages: requiere publicar.
+- **Problemas encontrados:**
+  - El nombre de producto «Arabe Clásico» sin tilde y «Aristelos/Aristilos» vienen de la carta. No se corrigieron; Aristilos se dejó afuera de Belgrano.
+  - `.sahten-cuenta-deploy/` aparece sin seguimiento después de la suite; lo genera una prueba existente y no se incluyó.
+- **Funcionalidades pendientes:**
+  - El dueño carga reseñas y fotos reales por barrio (`resenas` y `fotos` en `barrios-data.mjs`; hoy vacías y ocultas).
+  - Migrar `barrios-data.mjs` al editor (`site.barrios`).
+  - Después de publicar:
+    - Verificar en vivo las 7 URLs con 200, `/no-existe/` con 404, y `/delivery/` y `/historia/` con 301.
+    - Validar en Rich Results Test.
+    - Enviar el sitemap en Search Console.
+- **Estado de publicación o despliegue:** no publicado.
+  - Rama `feat/seo-barrios`, PR en borrador contra `feat/seo-portada-restaurant`.
+  - **El merge a `main` dispara `sahten-promo-checkout.yml`** (rutas `scripts/deploy/**` y `media/sahten-editorial/**`), es decir, el deploy.
+  - El pin ya apunta a `f78b49e0…` (entrada siguiente, del director); esta rama no lo toca. Si la producción cambia antes de publicar, hay que volver a leer `canonical_deployment` y actualizar `SOURCE_DEPLOYMENT_ID`, `PINNED_URL` y la aserción del workflow.
+- **Resumen:** Implementado: 7 páginas de barrio, madre, sitemap, 404 y `_redirects` · Probado: 30 pruebas nuevas, suite completa (solo las 2 fallas conocidas), deploy sin red de punta a punta · Publicado: no · Pendiente: OK del dueño, confirmar el pin, verificación en vivo, reseñas y fotos por barrio.
+- **Instrucciones para continuar:**
+  - Vista previa: `node scripts/deploy/barrios-preview.mjs [menu.json] [carpeta]`. Sin `menu.json` usa el menú de prueba; la salida por defecto es `/tmp/sahten-barrios-preview`.
+  - Para verla: `python3 -m http.server 4173 -d /tmp/sahten-barrios-preview` y abrir `http://localhost:4173/delivery-y-retiro/<slug>/`.
+  - Para cambiar textos: editar `scripts/deploy/barrios-data.mjs` y correr `npx vitest run tests/barrios-pages.test.js`. El umbral de similitud y los términos prohibidos están ahí.
+
+---
+
 ## 2026-12-08 — Pin del deploy web a la producción vigente (f78b49e0) — Claude (Claude Code, director)
 
 - **Fecha y agente:** 08/12/2026, Claude (director de la sesión).

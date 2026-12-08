@@ -9,6 +9,7 @@ import {INDEXNOW_KEY} from './indexnow.mjs';
 import {assertCatalogPreserved,catalogFingerprint} from './catalog-integrity.mjs';
 import {buildEditorialHome,accurateEditorialMenu,correctedPreservedPage,assertDeliveryPageClean,deliveryPageDescription,editorialAssetVersion,editorialSitemap} from './editorial-home.mjs';
 import {applyEditorialShell} from './editorial-shell.mjs';
+import {BARRIO_SLUGS,REDIRECTS,buildBarrioPage,assertBarrioPageClean,addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios} from './barrios-pages.mjs';
 import {localDateParts,scheduleMatches,activeCampaigns} from '../../src/core/promotions.js';
 import {salesPaused} from '../../src/core/sales-availability.js';
 import {parseStorefrontCart,storefrontCartKey,storefrontCartLabel} from '../../src/online/storefront.js';
@@ -25,6 +26,8 @@ const FILES=[
  '/pedir/index.html','/robots.txt','/site.webmanifest','/sitemap.xml'
 ];
 const output=path.resolve(process.env.SAHTEN_DEPLOY_OUTPUT||'sahten-promo-export');
+// Archivos que arma el deploy sin estar en el deploy fijado: páginas de barrio, 404 real y redirecciones.
+const barrioFile=slug=>'delivery-y-retiro/'+slug+'/index.html';
 const measurementId='G-FD337Z2743';
 async function get(url,options){
  const r=await fetch(url,{...options,signal:AbortSignal.timeout(25000)});
@@ -56,6 +59,8 @@ async function run(){
  const vite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
  let storefront,menu,homepage,descriptions,deliveryPage;
  const infoPages=new Map();
+ const barrioPages=new Map();
+ let notFoundPage;
  try{
   const [{buildIndexHtml},{publishedMenuWithLiveCatalog},seo,{serviceHoursPageScript},{buildSitePages}]=await Promise.all([
    vite.ssrLoadModule('/src/online/publish.js'),
@@ -91,10 +96,19 @@ async function run(){
      if(deliveryPage.warnings.length)console.warn('Revisar /delivery-y-retiro/: '+deliveryPage.warnings.join('; '));
      // La página sale de un deploy fijado: si quedan cifras o se perdió la zona del dueño, el paquete no se arma y producción no cambia.
      assertDeliveryPageClean(deliveryPage);
+     // Página madre: bloque «Barrios donde repartimos» con el mapa de conjunto y los siete enlaces.
+     raw=addBarriosToDeliveryPage(raw,{version:editorialAssetVersion});
     }
    }
    infoPages.set(page+'/index.html',applyEditorialShell(raw,{...shell,page,hoursScript}));
   }
+  // Páginas de zona de servicio por barrio: platos, precios y horarios del menú vigente; sin cifras de envío.
+  for(const slug of BARRIO_SLUGS){
+   const raw=buildBarrioPage(menu,slug,{version:editorialAssetVersion});
+   assertBarrioPageClean(slug,raw);
+   barrioPages.set(barrioFile(slug),applyEditorialShell(raw,{...shell,page:'barrio',root:'../../',hoursScript}));
+  }
+  notFoundPage=applyEditorialShell(buildNotFoundPage(menu,{version:editorialAssetVersion}),{...shell,page:'404',root:'/',hoursScript});
   descriptions=menu.products.filter(p=>seo.publicProductDescription(menu,p)).length;
   if(descriptions!==menu.products.length)throw Error('A published product has no description');
   for(const required of ['function fatayUpgradePanel()','function couponSection()',
@@ -126,11 +140,15 @@ async function run(){
  await fs.writeFile(path.join(output,'editorial','home.js'),helpers+'\n'+state.replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')+'\n'+runtime);
  await fs.writeFile(path.join(output,INDEXNOW_KEY+'.txt'),INDEXNOW_KEY);
  await fs.writeFile(path.join(output,'index.html'),homepage);
- await fs.writeFile(path.join(output,'sitemap.xml'),editorialSitemap(assets.get('/sitemap.xml').toString('utf8'),menu.site.seo.url));
+ await fs.writeFile(path.join(output,'sitemap.xml'),sitemapWithBarrios(editorialSitemap(assets.get('/sitemap.xml').toString('utf8'),menu.site.seo.url),menu.site.seo.url));
  await fs.writeFile(path.join(output,'pedir/index.html'),storefront);
  for(const [file,html] of infoPages)await fs.writeFile(path.join(output,file),html);
+ for(const [file,html] of barrioPages){await fs.mkdir(path.dirname(path.join(output,file)),{recursive:true});await fs.writeFile(path.join(output,file),html);}
+ // 404 real: con este archivo, Cloudflare Pages deja de servir la portada con 200 en rutas inexistentes.
+ await fs.writeFile(path.join(output,'404.html'),notFoundPage);
+ await fs.writeFile(path.join(output,'_redirects'),redirectsFile());
  await fs.writeFile(path.join(output,'menu.json'),JSON.stringify(menu,null,1));
- const generated=['/index.html','/pedir/index.html','/menu.json',...[...infoPages.keys()].map(p=>'/'+p),'/sitemap.xml'];
+ const generated=['/index.html','/pedir/index.html','/menu.json',...[...infoPages.keys()].map(p=>'/'+p),'/sitemap.xml',...[...barrioPages.keys()].map(p=>'/'+p),'/404.html','/_redirects'];
  const report={
   status:'ready-for-safe-checkout-review',sourceDeploymentId:SOURCE_DEPLOYMENT_ID,
   analyticsMeasurementId:measurementId,
@@ -147,7 +165,8 @@ async function run(){
   homepageLayoutPreserved:false,approvedEditorialDesign:true,
   homepageCatalogGuarded:true,editorialAssets:'editorial/',videos:4,
   // seoPreserved describe la cabecera común; en /delivery-y-retiro/ la descripción y los horarios del schema se actualizan a propósito (metadataUpdated).
-  deliveryPage:{...deliveryPage,status:deliveryPage.warnings.length?'revisar':'ok'}
+  deliveryPage:{...deliveryPage,status:deliveryPage.warnings.length?'revisar':'ok'},
+  barrioPages:BARRIO_SLUGS,notFoundPage:true,redirects:REDIRECTS.map(([from,to])=>from+' → '+to)
  };
  await fs.writeFile(path.join(output,'_deployment-report.json'),JSON.stringify(report,null,2));
  console.log(JSON.stringify(report,null,2));

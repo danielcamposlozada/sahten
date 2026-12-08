@@ -85,6 +85,14 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
 - Solo logos con letras sólidas, colores `#235328` / `#EF8E23` / `#FFF4D6`, tipografía AUDREY solo dentro de los vectores. Detalle en [brand/sahten/README.md](brand/sahten/README.md).
 - «Sahten» puede ir con tilde en «Gastronomía Árabe»; nombres de platos sin errores de tipeo (Google y las IA copian los nombres tal cual): *Núñez*, *Árabe Clásico*, *tabulé* (una sola grafía).
 - No crear una página por barrio con el mismo texto cambiando el nombre. No comprar reseñas ni menciones. No sembrar preguntas en Google (Q&A retirado; lo reemplaza Ask Maps).
+- **Páginas de barrio: permitidas solo con contenido propio** (decisión del dueño, 08/12/2026). Cada una cumple todo esto:
+  - Tiene su concepto, su componente principal y su orden de secciones.
+  - Muestra datos reales: distancias, mapa del barrio, preguntas del barrio y platos de la carta vigente.
+  - Su texto principal se parece menos de 0,5 al de cualquier otra (Jaccard de trigramas, `tests/barrios-pages.test.js`).
+  - No publica tarifas ni mínimos de envío.
+  - No dice vegano, vegetariano, sin gluten, sin TACC ni apto para alérgicos.
+  - Sus datos estructurados son solo `BreadcrumbList` + `WebPage` con `about` = `@id` del Restaurant de la portada. Nunca un negocio con dirección en el barrio.
+  - Un barrio nuevo entra solo si cumple lo mismo. Si no, queda nombrado en la página madre `/delivery-y-retiro/`.
 
 ## 4. Cómo funciona la web (fuente de verdad)
 - `sahten.online` es una **carpeta estática** que genera «Publicar menú» (`src/online/publish.js`) y el dueño sube al hosting. Lo publicado = lo que haya en la app al generar.
@@ -131,6 +139,36 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
 - Cambio: la portada conserva una sola ficha Restaurant del `seoHead` (`buildSeo(menu).schema`, con horarios de `seoServiceSchema`), en el `<head>`, con `<` escapado. El armado falla si queda más de una. Pruebas en `tests/editorial-home-schema.test.js`.
 - `FAQPage` (`faq-schema`) también se conserva (ampliación aprobada por el director el 08/12/2026, dentro del pedido AEO del dueño), pero **solo si** sus preguntas y respuestas son idénticas, en orden y cantidad, a las visibles de «Unas dudas, resueltas» y ninguna respuesta trae importes, «envío gratis desde» o «pedido mínimo». Si no, se omite y el armado avisa en el log. En el deploy coincide porque `accurateEditorialMenu` reescribe las respuestas de envío (28/11/2026) antes de armar el `seoHead` y la portada.
 - Pendiente: publicar (OK del dueño) y reconciliar el pin del script de deploy con la producción vigente (`f78b49e0…`, despliegue del PR #167). Después, validar la portada en Rich Results Test.
+
+**Páginas de zona de servicio por barrio, 404 real y redirecciones (rama `feat/seo-barrios`, 08/12/2026, sin publicar)**
+- Pedido del dueño (08/12/2026): «Hagamos todos los barrios de una vez. No esperes a tener los datos para armar» y «que las páginas sean diferentes entre cada una, con un UX distinto, basado en la competencia y lo que necesita cada barrio».
+- Siete páginas en `/delivery-y-retiro/<slug>/`: `vicente-lopez`, `florida`, `olivos`, `la-lucila`, `martinez`, `nunez` y `belgrano`. Las arma el deploy (`scripts/deploy/barrios-pages.mjs`) con la cabecera y el pie comunes:
+  - Contenido editorial (concepto, textos, preguntas, orden de secciones): `scripts/deploy/barrios-data.mjs`. Es JSON puro, pensado para pasar después al editor de la app como `site.barrios`.
+  - Geografía: `scripts/deploy/barrios-geo.json`. Son los límites de OpenStreetMap consultados el 08/12/2026, con distancias en línea recta y 100 % de cada barrio dentro del radio de 6,5 km.
+  - Platos, precios, fotos, horarios, beneficio por medio de pago, historia y catering: del menú publicado al armar.
+- Concepto por barrio, según las búsquedas del 08/12/2026:
+  - Vicente López: pedido directo y retiro.
+  - Florida: cercanía, mapa grande.
+  - Olivos: grilla de shawarmas y combos.
+  - La Lucila: historia familiar y platos para llevar.
+  - Martínez: tablas y catering con 48 horas de anticipación.
+  - Núñez: platos a base de garbanzos y verduras, con «consultá ingredientes».
+  - Belgrano: recorrido por recetas sirias.
+- Si falta un plato que nombra el título, la página usa un título general.
+- La sección de reseñas y fotos del barrio existe, pero queda oculta hasta que el dueño cargue datos reales (`resenas` y `fotos` en `barrios-data.mjs`).
+- `/delivery-y-retiro/` suma «Barrios donde repartimos», con mapa de conjunto y los siete enlaces, después de la corrección de cifras de `accurateDeliveryPage`.
+- El sitemap suma las siete URLs.
+- `404.html`: Cloudflare Pages deja de servir la portada con 200 en rutas inexistentes. La página no se indexa y sus enlaces salen desde la raíz.
+- `_redirects` hace 301 de `/delivery` y `/delivery/` a `/delivery-y-retiro/`, y de `/historia` y `/historia/` a `/nuestra-historia/`.
+- El deploy falla si una página de barrio trae un importe fuera del precio de un plato, una condición general de envío, una afirmación de dieta o alérgenos, o un negocio con otra dirección (`barrioPageProblems`).
+- Vista previa sin red: `node scripts/deploy/barrios-preview.mjs`. Usa el menú de prueba con precios ficticios de $1.000.
+- Pendiente:
+  - Publicar, con OK del dueño, y reconciliar el pin del deploy (ver la ficha Restaurant arriba).
+  - Verificar en vivo las siete URLs con 200, una ruta inexistente con 404 y las dos redirecciones con 301.
+  - Validar en Rich Results Test.
+  - Enviar el sitemap en Search Console.
+  - El dueño carga reseñas y fotos por barrio.
+  - Medir 8 a 12 semanas.
 
 **Lo hace el dueño / una persona**
 - [ ] Importar el archivo de contenido, corregir nombre de la tienda («SAHTEN Gastronomía Árabe»), erratas del menú y sumar una línea de descripción por plato; poner `sahten` en *Kit de imágenes de marca*; **republicar y subir la carpeta** al hosting.
