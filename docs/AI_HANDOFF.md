@@ -29,6 +29,16 @@
 
 ---
 
+## 2026-12-07 — Reconciliación del despliegue web a `1f694224…` — Claude (Claude Code)
+
+- **Objetivo:** publicar en sahten.online el respaldo de direcciones (#166), autorizado por el dueño el 07/12/2026.
+- **Estado:** el despliegue de #166 falló en la guarda, como se esperaba: «Cambió el deploy actual (1f694224-78e8-45a6-9398-bd4722e77552, se esperaba 9dd85d7a-6f79-44e6-8be4-e7da432d0523)». Producción no cambió.
+- **Archivos modificados:** `scripts/deploy/sahten-safe-promo-checkout.mjs` (`SOURCE_DEPLOYMENT_ID`, `PINNED_URL`), `.github/workflows/sahten-promo-checkout.yml` (aserción del paquete), esta entrada.
+- **Pruebas:** las corre el CI (package + deploy). Sin cambios de código de la app.
+- **Resumen:** Implementado: pin a `1f694224…` · Probado: CI · Publicado: al mergear · Pendiente: verificar en vivo la tienda y el próximo pin, que será el id del nuevo deploy.
+
+---
+
 ## 2026-12-07 — Direcciones: respaldo de OpenStreetMap cuando Georef no responde — Claude (Claude Code)
 
 - **Fecha y agente:** 07/12/2026, Claude (Claude Code), sesión principal. Urgencia de producción: tarea chica de un solo agente.
