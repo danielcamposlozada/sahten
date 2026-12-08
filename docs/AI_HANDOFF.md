@@ -29,6 +29,29 @@
 
 ---
 
+## 2026-12-08 — Portada: FAQPage solo si coincide con las preguntas visibles — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Ampliación aprobada por el director dentro del pedido del dueño («subir el puntaje de la auditoría», AEO), en la misma rama y PR #169.
+- **Objetivo solicitado:** conservar también el `FAQPage` (`faq-schema`) del `seoHead` en la portada (uno solo), **solo si** sus preguntas y respuestas coinciden con las visibles de «Unas dudas, resueltas», reflejando el texto final (con las respuestas de envío reescritas el 28/11/2026). Si no se puede garantizar, no agregarlo.
+- **Estado inicial observado:** rama `feat/seo-portada-restaurant` en `9c86190` (entrada siguiente), PR #169 en borrador.
+- **Archivos modificados / creados:** `scripts/deploy/editorial-home.mjs`, `tests/editorial-home-schema.test.js` (+5 pruebas, total 10), `CHANGELOG.md`, `docs/SEO-GEO-AEO.md` §5, esta entrada.
+- **Implementación:** se aparta el primer `FAQPage` del `<head>` junto con el Restaurant (con `id="faq-schema"`). Al final de `buildEditorialHome`, ya con la portada armada, `faqLdMatchesVisible` compara cada `mainEntity` (`name`, `acceptedAnswer.text`) con cada `.faq details` visible (texto del `summary` sin el «+» y del `<p>`, recortando los espacios de los extremos): misma cantidad, mismo orden, mismo texto, y ninguna respuesta con `publishedAmount` (`$` y dígitos, «envío gratis desde», «pedido mínimo»). Si algo no coincide, se quita el FAQPage y se avisa con `console.warn`. El armado da error si queda más de un FAQPage. Las respuestas visibles y las del JSON-LD salen del mismo `menu.site.faq.items`, ya corregido por `accurateEditorialMenu` antes de `renderSeoHead(menu)` en el deploy. Por eso en el camino real coinciden, y la validación cubre cualquier desvío.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Control positivo 1 (código de `9c86190`, sin FAQ): fallan 2 de las 4 nuevas de ese momento («lleva un solo FAQPage…» y «no se duplica…»). Las de «no se publica» pasaban porque el FAQ se borraba siempre.
+  - Control positivo 2 (validación reemplazada por `if(false)`): fallan 3 («no coincide», «con cifras aunque coincida», «cambia una respuesta»). Control 3 (sin el chequeo de cifras): falla 1 («con cifras aunque coincida»). Después de cada control se restauró el código y se revisó el diff.
+  - `tests/editorial-home-schema.test.js`: 10/10. Área (`editorial-home-schema`, `editorial-web`, `delivery-page-deploy`, `seo`, `deployment-catalog-integrity`): 5 archivos, 70/70.
+  - Suite completa `npx vitest run`: 169/170 archivos, 1354/1356 pruebas. Fallan las 2 conocidas de `tests/pricing-import-app.test.js` (sustituto de `xlsx`).
+  - `npm run check:versions`: «Versiones en orden: 0.4.59». `npm run build`: compila.
+  - No probado: el paquete real del CI (el artefacto no se puede bajar desde este entorno: el proxy bloquea el almacenamiento de GitHub) y la portada publicada.
+- **Problemas encontrados:** `sahten.online` no responde desde este entorno (proxy 403), así que no pude leer las preguntas del `menu.json` publicado. La referencia fue `docs/brand/sahten/sitio-publicado-2026-10-30.json`, cuyas respuestas de mínimo y envío traen `$15.000` / `$45.000` y las reescribe `accurateEditorialMenu`. Si alguna **otra** pregunta del menú vivo tuviera un importe, el FAQPage entero se omitiría en la portada; el log del CI lo mostraría («Portada: FAQPage omitido…»).
+- **Funcionalidades pendientes:** las mismas de la entrada siguiente (pin `f78b49e0…`, OK del dueño, publicar, Rich Results Test). Además, después de publicar, comprobar en vivo que `#faq-schema` exista y tenga tantas preguntas como «Unas dudas, resueltas».
+- **Estado de publicación o despliegue:** rama `feat/seo-portada-restaurant`, PR #169 en borrador. **No publicado.** Mismo aviso: mergear dispara `deploy` (`editorial-home.mjs` está en los `paths`) y con el pin actual la guarda va a fallar.
+- **Resumen:** Implementado: FAQPage condicionado a lo visible y sin cifras · Probado: 10 pruebas del archivo con 3 controles positivos, suite 1354/1356, build y versiones · Publicado: no · Pendiente: pin, OK del dueño, publicar, validar en vivo.
+- **Instrucciones para continuar:** las de la entrada siguiente. Si en el CI aparece «Portada: FAQPage omitido…», comparar `menu.site.faq.items` del paquete con lo visible y decidir con el dueño qué respuesta corregir; no forzar el FAQPage.
+
+---
+
 ## 2026-12-08 — Portada: ficha Restaurant (JSON-LD) con `areaServed` — Claude (Claude Code)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador por encargo del director. Brief aprobado por el dueño el 08/12/2026 («si prepara»).

@@ -129,7 +129,7 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
 - Verificado en producción el 08/12/2026 (Chrome, por el director): la portada `https://sahten.online/` solo tenía 4 JSON-LD `VideoObject`; `/menu/` y `/delivery-y-retiro/` sí tenían Restaurant con `areaServed` (7 `Place`).
 - Causa (código): `buildEditorialHome` (`scripts/deploy/editorial-home.mjs`) borraba todos los `<script>` para quitar los de la maqueta, incluidos los JSON-LD del `seoHead` (`restaurant-schema` y `faq-schema`).
 - Cambio: la portada conserva una sola ficha Restaurant del `seoHead` (`buildSeo(menu).schema`, con horarios de `seoServiceSchema`), en el `<head>`, con `<` escapado. El armado falla si queda más de una. Pruebas en `tests/editorial-home-schema.test.js`.
-- `FAQPage` sigue sin salir en la portada (también la borraba el mismo paso); queda a decisión del dueño, fuera de este cambio.
+- `FAQPage` (`faq-schema`) también se conserva (ampliación aprobada por el director el 08/12/2026, dentro del pedido AEO del dueño), pero **solo si** sus preguntas y respuestas son idénticas, en orden y cantidad, a las visibles de «Unas dudas, resueltas» y ninguna respuesta trae importes, «envío gratis desde» o «pedido mínimo». Si no, se omite y el armado avisa en el log. En el deploy coincide porque `accurateEditorialMenu` reescribe las respuestas de envío (28/11/2026) antes de armar el `seoHead` y la portada.
 - Pendiente: publicar (OK del dueño) y reconciliar el pin del script de deploy con la producción vigente (`f78b49e0…`, despliegue del PR #167). Después, validar la portada en Rich Results Test.
 
 **Lo hace el dueño / una persona**

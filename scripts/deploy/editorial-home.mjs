@@ -109,7 +109,17 @@ export function assertDeliveryPageClean(report){
  if(!report)throw new Error('No se corrigió /delivery-y-retiro/: el paquete no se publica.');
  if(report.leftovers.length)throw new Error('La página /delivery-y-retiro/ no se puede publicar: '+report.leftovers.join('; ')+'. Revisá el texto «Zona de reparto y envío» de la página conservada.');
 }
-const isRestaurantLd=el=>{try{return JSON.parse(el.textContent)?.['@type']==='Restaurant';}catch{return false;}};
+const ldOfType=type=>el=>{try{return JSON.parse(el.textContent)?.['@type']===type;}catch{return false;}};
+const isRestaurantLd=ldOfType('Restaurant'),isFaqLd=ldOfType('FAQPage');
+/** Preguntas visibles de la portada (texto final, sin el «+» decorativo). */
+const visibleHomeFaq=d=>[...d.querySelectorAll('.faq details')].map(det=>{const s=det.querySelector('summary')?.cloneNode(true);s?.querySelectorAll('span').forEach(x=>x.remove());return {q:(s?.textContent||'').trim(),a:(det.querySelector('p')?.textContent||'').trim()};});
+/** El FAQPage solo se publica si repite exactamente lo visible y ninguna respuesta trae cifras de envío o mínimo. */
+function faqLdMatchesVisible(el,d){
+ let data;try{data=JSON.parse(el.textContent);}catch{return false;}
+ const visible=visibleHomeFaq(d),items=Array.isArray(data?.mainEntity)?data.mainEntity:[];
+ if(!visible.length||items.length!==visible.length)return false;
+ return items.every((x,i)=>String(x?.name??'').trim()===visible[i].q&&String(x?.acceptedAnswer?.text??'').trim()===visible[i].a&&!publishedAmount.test(visible[i].a));
+}
 export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours='',videoDates={},now=new Date()}={}){
  const prototype=await fs.readFile('media/sahten-editorial/home-approved.html','utf8');
  const dom=new JSDOM(prototype),d=dom.window.document;
@@ -118,10 +128,14 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
  d.head.innerHTML='<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(S.seo?.title||menu.store.name)+'</title>'+seoHead+'<link rel="stylesheet" href="editorial/design.css"><link rel="stylesheet" href="editorial/production.css"><link rel="stylesheet" href="editorial/maplibre-gl.css">';
  d.body.dataset.editorial='sahten-c-3';
  // Se quitan los scripts de la maqueta, pero se conserva una sola ficha Restaurant del seoHead
- // (buildSeo(menu).schema, la misma de /menu/ y /delivery-y-retiro/, con areaServed y horarios).
- const restaurant=[...d.head.querySelectorAll('script[type="application/ld+json"]')].find(isRestaurantLd);
+ // (buildSeo(menu).schema, la misma de /menu/ y /delivery-y-retiro/, con areaServed y horarios)
+ // y un solo FAQPage, que más abajo se valida contra las preguntas visibles.
+ const headLd=[...d.head.querySelectorAll('script[type="application/ld+json"]')];
+ const restaurant=headLd.find(isRestaurantLd);
+ let faqLd=headLd.find(isFaqLd)||null;
  if(restaurant)restaurant.id='restaurant-schema';
- d.querySelectorAll('script').forEach(x=>{if(x!==restaurant)x.remove();});
+ if(faqLd)faqLd.id='faq-schema';
+ d.querySelectorAll('script').forEach(x=>{if(x!==restaurant&&x!==faqLd)x.remove();});
  d.querySelectorAll('a').forEach(a=>{
   const href=a.getAttribute('href')||'';
   if(href.includes('carta-combinada.html')){
@@ -198,9 +212,13 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
  for(const el of d.querySelectorAll('link[href^="editorial/"],script[src^="editorial/"]')){
   const attr=el.tagName==='LINK'?'href':'src';el.setAttribute(attr,el.getAttribute(attr)+'?v='+encodeURIComponent(editorialAssetVersion));
  }
- const restaurants=[...d.querySelectorAll('script[type="application/ld+json"]')].filter(isRestaurantLd).length;
+ // Si las respuestas visibles no son las del seoHead (por ejemplo, las de envío reescritas el 28/11/2026), no se publica el FAQPage.
+ if(faqLd&&!faqLdMatchesVisible(faqLd,d)){faqLd.remove();faqLd=null;console.warn('Portada: FAQPage omitido porque no coincide con las preguntas visibles o trae cifras de envío.');}
+ const ld=[...d.querySelectorAll('script[type="application/ld+json"]')];
+ const restaurants=ld.filter(isRestaurantLd).length,faqs=ld.filter(isFaqLd).length;
  const result=dom.serialize();dom.window.close();
  if(restaurants!==(restaurant?1:0))throw new Error('La portada debe llevar una sola ficha Restaurant (hay '+restaurants+')');
+ if(faqs!==(faqLd?1:0))throw new Error('La portada debe llevar a lo sumo un FAQPage (hay '+faqs+')');
  if(result.includes('carta-combinada.html')||result.includes('../conceptos/')||result.includes('Vista conceptual')||result.includes('noindex'))throw new Error('Prototype reference remains in production home');
  return result;
 }
