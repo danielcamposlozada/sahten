@@ -29,6 +29,26 @@
 
 ---
 
+## 2026-12-07 — Direcciones: respaldo de OpenStreetMap cuando Georef no responde — Claude (Claude Code)
+
+- **Fecha y agente:** 07/12/2026, Claude (Claude Code), sesión principal. Urgencia de producción: tarea chica de un solo agente.
+- **Objetivo solicitado:** el dueño mandó capturas: en la app (Mostrador) la sugerencia de direcciones mostraba «Failed to fetch»; en sahten.online, «No pudimos consultar el buscador de direcciones». Pidió «una opción urgente».
+- **Estado inicial observado:** `origin/main` = `202df8b` (0.4.58). Producción web: deploy `1f694224…` del 28/11 (pin del script en `9dd85d7a…`, hay que reconciliar).
+- **Causa (verificado en Chrome sobre sahten.online):** `https://apis.datos.gob.ar/georef/api/v2.0/*` responde `TypeError: Failed to fetch` (servicio externo caído o inaccesible); WebFetch también falla. Nominatim responde 200. El camino automático (`createAddressSuggestions`, `src/delivery/address-suggestions.js`) solo usaba Georef. La app mostraba el `e.message` crudo (`src/legacy/sahten-mostrador.js:~524`).
+- **Salida inmediata comunicada al dueño (probada en producción, sin enviar pedido):** escribir la dirección con localidad («Guillermo Rawson 2580, Olivos») y tocar «Buscar de otra forma» (geocodificador del servidor, Pelias de openrouteservice): devolvió la dirección correcta y cotizó Zona 2, envío $3.000. Sin localidad, Pelias devolvió calles de otra provincia («Guillermo Priotti, CD»).
+- **Archivos modificados / creados:** `src/delivery/address-suggestions.js`, `src/online/web/index.html` (crédito OSM en `renderSugs`), `src/legacy/sahten-mostrador.js` (crédito OSM), `tests/address-suggestions.test.js` (+3), `tests/delivery-web.test.js` (+1 y 2 ajustadas), `CHANGELOG.md`, esta entrada.
+- **Implementación (detalle técnico):** si Georef falla (cualquier error que no sea cancelación del llamador), `suggest` usa `backup()`: Nominatim con `viewbox` ±0,4° alrededor del local y `bounded=1`, exige `address.house_number`, descarta lo que está a más de 35 km (mismo radio que los departamentos de Georef), ordena por distancia, máximo 5, `provider:'osm'`. Georef caído se saltea 5 minutos. Una consulta por segundo como pide Nominatim (espera inyectable `wait` para pruebas). Errores de red traducidos al español. El timeout interno de Georef (6 s) ya no se confunde con una cancelación.
+- **Decisiones tomadas y motivos:** respaldo acotado a la zona para no ofrecer direcciones de otras provincias; sin altura no se sugiere (una calle sin número no sirve para cotizar). No se tocó el servidor ni la cotización: la elección de la dirección sigue validando ruta y zona en `sahten-delivery`.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:** `tests/address-suggestions.test.js` 6/6 y `tests/delivery-web.test.js` 19/19. Control positivo: con `address-suggestions.js` de `origin/main` fallan las 2 nuevas del módulo y la nueva de la tienda. En `delivery-web` dos pruebas contaban todas las llamadas a Nominatim; como el arnés deja Georef sin red, ahora cuentan solo la búsqueda manual (`bounded=1` es el respaldo). Suite completa: 1339/1341 (las 2 de `pricing-import-app`, por el sustituto de `xlsx`); `check:legacy` y los dos builds: bien. Probado en Chrome contra Nominatim real con Georef caído: «Guillermo Rawson 2580» → Olivos (2 km), «Av Maipu 1200» → Florida, «Sarmiento 1800» → San Fernando y Once; «Julio argentino roca 1495» y «Libertador 2000, Olivos» sin resultado (OSM no tiene la altura): ahí sigue «Agregá la localidad…» y «Buscar de otra forma».
+- **Problemas encontrados:** Georef externo caído (no depende de Sahten). Pelias sin localidad da resultados lejanos; no se tocó.
+- **Funcionalidades pendientes:** publicar (web: dos integraciones por la guarda; app: versión nueva). Volver a probar cuando Georef vuelva.
+- **Estado de publicación o despliegue:** el dueño autorizó el 07/12/2026 publicar la web y la versión 0.4.59 de la app. Versión subida en esta rama.
+- **Resumen:** Implementado: respaldo OSM · Probado: 25/25 del área, control positivo, Chrome real · Publicado: no · Pendiente: autorización del dueño.
+- **Instrucciones para continuar:** mergear; la guarda va a fallar mostrando el id completo de `1f694224…`; actualizar `SOURCE_DEPLOYMENT_ID`, `PINNED_URL` (`scripts/deploy/sahten-safe-promo-checkout.mjs:16-17`) y la aserción del workflow (`.github/workflows/sahten-promo-checkout.yml:67`) y mergear de nuevo.
+
+---
+
 ## 2026-12-05 — Pedidos: «El pedido o el proyecto cambió» falso tras la sincronización automática — Claude (Claude Code)
 
 - **Fecha y agente:** 05/12/2026, Claude (Claude Code), sesión principal (director). Tarea chica: un solo agente, con revisor independiente.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.59
+
+- Tienda y app: si el buscador de direcciones del Gobierno (Georef) no responde, las sugerencias salen solas de OpenStreetMap, solo dentro de la zona del local y con altura, con su crédito. Antes aparecía «Failed to fetch» en la app o «No pudimos consultar el buscador de direcciones» en la tienda y el cliente tenía que usar «Buscar de otra forma». Mientras Georef sigue caído no se lo vuelve a esperar en cada búsqueda durante 5 minutos.
+
 ## 0.4.58
 
 - App, Mostrador en pantallas medianas (por ejemplo una tablet de 769 a 900 px de ancho, o una ventana angosta en la computadora, donde el pedido se abre con «Ver pedido»): los avisos breves aparecen por encima de «Ver pedido» y ya no tapan ese botón ni «Cobrar» con el pedido abierto, igual que en el celular. En las pestañas Pedidos, Historial y Clientes, que no tienen «Ver pedido», el aviso queda a la altura de siempre (antes, en el celular, subía 64 px de más). Con el pedido en columna, en la computadora, no cambia nada.
