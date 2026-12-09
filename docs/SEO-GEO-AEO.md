@@ -89,7 +89,9 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
   - Tiene su concepto, su componente principal y su orden de secciones.
   - Muestra datos reales: distancias, mapa del barrio, preguntas del barrio y platos de la carta vigente.
   - Su texto principal se parece menos de 0,5 al de cualquier otra (Jaccard de trigramas, `tests/barrios-pages.test.js`).
-  - No publica tarifas ni mínimos de envío.
+  - No publica tarifas ni mínimos de envío, tampoco en el `<title>` ni en las descripciones.
+  - No afirma cobertura total del barrio.
+  - Su título tiene hasta 60 caracteres e incluye «comida árabe», «delivery», el barrio y SAHTEN.
   - No dice vegano, vegetariano, sin gluten, sin TACC ni apto para alérgicos.
   - Sus datos estructurados son solo `BreadcrumbList` + `WebPage` con `about` = `@id` del Restaurant de la portada. Nunca un negocio con dirección en el barrio.
   - Un barrio nuevo entra solo si cumple lo mismo. Si no, queda nombrado en la página madre `/delivery-y-retiro/`.
@@ -146,7 +148,7 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
 - Pedido del dueño (08/12/2026): «Hagamos todos los barrios de una vez. No esperes a tener los datos para armar» y «que las páginas sean diferentes entre cada una, con un UX distinto, basado en la competencia y lo que necesita cada barrio».
 - Siete páginas en `/delivery-y-retiro/<slug>/`: `vicente-lopez`, `florida`, `olivos`, `la-lucila`, `martinez`, `nunez` y `belgrano`. Las arma el deploy (`scripts/deploy/barrios-pages.mjs`) con la cabecera y el pie comunes:
   - Contenido editorial (concepto, textos, preguntas, orden de secciones): `scripts/deploy/barrios-data.mjs`. Es JSON puro, pensado para pasar después al editor de la app como `site.barrios`.
-  - Geografía: `scripts/deploy/barrios-geo.json`. Son los límites de OpenStreetMap consultados el 08/12/2026, con distancias en línea recta y 100 % de cada barrio dentro del radio de 6,5 km.
+  - Geografía: `scripts/deploy/barrios-geo.json`. Son los límites de OpenStreetMap consultados el 08/12/2026, con distancias en línea recta. Que el 100 % de cada barrio esté dentro de 6,5 km **en línea recta** no significa cobertura: la zona la decide el recorrido por calle (`src/core/delivery.js`), y si pasa de 6,5 km cae en Zona 5, pausada. Ejemplo verificado: el centro de Martínez está a 4,4 km en línea recta y a 5,52 km de recorrido (`tests/fixtures/delivery/routes-verified-2026-10-24.json`). Ninguna página afirma que «todo el barrio» está cubierto.
   - Platos, precios, fotos, horarios, beneficio por medio de pago, historia y catering: del menú publicado al armar.
 - Concepto por barrio, según las búsquedas del 08/12/2026:
   - Vicente López: pedido directo y retiro.
@@ -159,7 +161,7 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
 - Si falta un plato que nombra el título, la página usa un título general.
 - La sección de reseñas y fotos del barrio existe, pero queda oculta hasta que el dueño cargue datos reales (`resenas` y `fotos` en `barrios-data.mjs`).
 - `/delivery-y-retiro/` suma «Barrios donde repartimos», con mapa de conjunto y los siete enlaces, después de la corrección de cifras de `accurateDeliveryPage`.
-- El sitemap suma las siete URLs.
+- El sitemap suma las siete URLs. Su `lastmod` solo cambia si cambió el contenido de la página: se guarda una huella como comentario `sahten-hash` en el propio sitemap.
 - `404.html`: Cloudflare Pages deja de servir la portada con 200 en rutas inexistentes. La página no se indexa y sus enlaces salen desde la raíz.
 - `_redirects` hace 301 de `/delivery` y `/delivery/` a `/delivery-y-retiro/`, y de `/historia` y `/historia/` a `/nuestra-historia/`.
 - El deploy falla si una página de barrio trae un importe fuera del precio de un plato, una condición general de envío, una afirmación de dieta o alérgenos, o un negocio con otra dirección (`barrioPageProblems`).
@@ -174,7 +176,7 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
   - Con `--catalogo <id|precio|archivo>` usa precios y fotos reales, y todas las rutas internas relativas, para una página privada de revisión.
 - Pendiente:
   - Publicar, con OK del dueño, y reconciliar el pin del deploy (ver la ficha Restaurant arriba).
-  - Verificar en vivo las siete URLs con 200, una ruta inexistente con 404 y las dos redirecciones con 301.
+  - Verificar en vivo las siete URLs con 200, una ruta inexistente con 404 y las dos redirecciones con 301. Desde el 08/12/2026 lo controla también el workflow después de publicar: las 7 URLs con su H1, `/no-existe-sahten/` con 404, `/delivery/` y `/historia/` con 301 y el bloque de barrios en la página madre; si falla, se hace el rollback.
   - Validar en Rich Results Test.
   - Enviar el sitemap en Search Console.
   - El dueño carga reseñas y fotos por barrio.

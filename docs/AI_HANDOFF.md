@@ -29,6 +29,57 @@
 
 ---
 
+## 2026-12-08 — Páginas de barrio: correcciones del revisor (cobertura, verificación en vivo, títulos) — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Tercera tanda para el PR #170, encargada por el director.
+- **Estado inicial:** rama `feat/seo-barrios` en `c05332a`. La base avanzó a `7fd159e` (control real de la ficha Restaurant y verificación en vivo de la portada).
+- **Merge de la base** (`589f470`, sin rebase ni force push):
+  - Conflictos solo en `CHANGELOG.md` y en este archivo. Quedó la línea nueva de la portada de la base más la línea de barrios.
+  - En este archivo se conservaron todas las entradas: las dos de barrios arriba y después la de la base y las anteriores.
+- **Archivos modificados:**
+  - `scripts/deploy/barrios-data.mjs`, `scripts/deploy/barrios-pages.mjs`, `scripts/deploy/barrios-preview.mjs` y `scripts/deploy/sahten-safe-promo-checkout.mjs`.
+  - `.github/workflows/sahten-promo-checkout.yml` (verificación en vivo).
+  - `tests/barrios-pages.test.js`.
+  - `CHANGELOG.md`, `docs/SEO-GEO-AEO.md` y esta entrada.
+- **Implementación:**
+  1. **Cobertura real.** La zona la decide el recorrido (`src/core/delivery.js:92-97`); si pasa de 6,5 km cae en Zona 5, pausada. Ejemplo verificado: el centro de Martínez está a 4,4 km en línea recta y a 5,52 km de recorrido.
+     - Saqué de todas las páginas «Todo <barrio> está dentro del radio de 6,5 km» y las afirmaciones equivalentes: preguntas de Vicente López, La Lucila, Martínez y Núñez, pie del mapa, y `desc` del SVG de cada barrio y del de conjunto.
+     - El círculo punteado se rotula ahora como «referencia de 6,5 km en línea recta».
+     - Martínez y Belgrano llevan la respuesta textual pedida y una descripción y una pregunta sobre el recorrido.
+     - `barrioPageProblems` rechaza «todo <barrio> está/queda dentro».
+  2. **Verificación posterior a publicar** (workflow, después de lo que agregó `7fd159e`). Comprueba que:
+     - las 7 URLs `/delivery-y-retiro/<slug>/` respondan 200 con el mismo H1 del paquete;
+     - `/no-existe-sahten/` dé 404;
+     - `/delivery/` y `/historia/` den 301 hacia su destino;
+     - la página madre tenga `data-barrios-madre`.
+     Si algo falla, el paso falla y corre el rollback existente. Cambié también el texto del `echo`.
+  3. **Textos de arriba según la carta.**
+     - `headline()` devuelve h1, descripción, respuesta y concepto. Si falta un plato requerido usa `h1Base`, `descripcionBase`, `respuestaBase` y `conceptoBase`. Olivos y Núñez tienen versiones generales nuevas.
+     - Con la versión general no se muestra el botón secundario a la sección de esos platos, y un botón `#sección` sin sección se quita.
+     - Belgrano ya no nombra «mamul» en la descripción; `requiere` = yabra, muhammara, baklava.
+  4. **`lastmod` estable.** `barrioContentHash(html)` calcula una huella sin `?v=`. El sitemap la guarda como `<!--sahten-hash:…-->` y conserva el `lastmod` anterior si la huella no cambió. El deploy y la vista previa pasan las huellas.
+  5. **Títulos:** «Comida árabe con delivery en <Barrio> | SAHTEN», de 50 a 53 caracteres. `buildBarrioPage` falla si un título pasa de 60.
+  6. **`<head>` revisado:** `barrioPageProblems` revisa importes, condiciones de envío o mínimo y palabras prohibidas en el `<title>` y en las descripciones (meta, Open Graph y Twitter).
+  7. **Pasos del catering de Martínez:** sin cambios, aprobados por el dueño.
+- **Pruebas realizadas y resultados:**
+  - `tests/barrios-pages.test.js`: 44/44.
+  - **Control positivo:** el mismo archivo contra `589f470` (merge sin las correcciones) da 8 fallas (títulos, Martínez, `lastmod`, cobertura, Martínez y Belgrano, textos generales, 60 caracteres, `<head>`) y 36 pasadas. Además cada prueba nueva incluye su caso que debe fallar.
+  - **Suite completa:** 171 archivos, 170 pasan y 1 falla; 1.404 pruebas, 1.402 pasan y 2 fallan. Las 2 son las conocidas de `pricing-import-app` (`xlsx` ausente).
+  - Pruebas que leen la documentación y del área, corridas otra vez después de editar los docs: 9 archivos, 130/130.
+  - `check:versions`: 0.4.59 en orden. `build`: correcto.
+  - **Deploy sin red** (`fetch` simulado, catálogo real): exit 0, y las aserciones del paquete pasan con 29 productos.
+  - **Verificación en vivo**, corrida con un Cloudflare Pages simulado que sirve el paquete, `_redirects` y `404.html`:
+    - Pasa en el caso correcto.
+    - Falla, como debe, sin `_redirects`, con la portada devuelta con 200 en una ruta inexistente (estilo SPA) y con un barrio faltante.
+  - **No probado:** el comportamiento real de Cloudflare Pages, que requiere publicar.
+- **Vistas previas regeneradas:**
+  - `/tmp/sahten-barrios-preview`: menú de prueba.
+  - `/tmp/sahten-barrios-preview-real`: catálogo real, rutas relativas, 0 `href`/`src` con «/» inicial.
+- **Estado de publicación:** no publicado. PR #170 en borrador, con la base mergeada. La rama del hero no está integrada, por indicación del director.
+- **Resumen:** Implementado: correcciones 1–6 y merge de `7fd159e` · Probado: 44 pruebas del barrio con control positivo, suite completa (2 fallas conocidas), deploy y verificación en vivo simulados · Publicado: no · Pendiente: OK del dueño; integrar la rama del hero cuando el director avise; verificar en Cloudflare después de publicar.
+
+---
+
 ## 2026-12-08 — Páginas de barrio: ajustes del dueño (dos tandas, 18:06 y 18:10–18:15) — Claude (Claude Code)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Ajustes aprobados por el dueño y transmitidos por el director para el PR #170, en la misma rama `feat/seo-barrios`, con commits nuevos.
