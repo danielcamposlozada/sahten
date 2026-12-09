@@ -9,7 +9,7 @@ import {applyEditorialShell} from '../scripts/deploy/editorial-shell.mjs';
 import {editorialHeroPromos,editorialHeroPromoSlide,editorialHeroLayout} from '../src/online/editorial-state.js';
 import {localDateParts,scheduleMatches,activeCampaigns} from '../src/core/promotions.js';
 import {salesPaused} from '../src/core/sales-availability.js';
-import {heroFixtureMenu,HERO_FIXTURE_CAMPAIGN,HERO_FIXTURE_WEEKLY} from './home-hero-fixture.js';
+import {heroFixtureMenu,HERO_FIXTURE_CAMPAIGN,HERO_FIXTURE_WEEKLY,HERO_FIXTURE_NOT_IN_CATALOG} from './home-hero-fixture.js';
 
 const SLUGS=['vicente-lopez','florida','olivos','la-lucila','martinez','nunez','belgrano'];
 const NAMES=['Vicente López','Florida','Olivos','La Lucila','Martínez','Núñez','Belgrano'];
@@ -179,10 +179,10 @@ describe('hero rotativo: fotos reservadas',()=>{
   expect(d.querySelector('.catering-photo').getAttribute('src')).toMatch(/catering-mesa/);
  });
  it('aunque un producto de una promoción traiga una de esas fotos, el hero no la usa',async()=>{
-  const menu=menuFor(m=>{m.products.find(p=>p.id==='tabla_celebrar').image='editorial/banner-plato.webp';m.products.find(p=>p.id==='p1779997050112').image='editorial/catering-mesa.webp';});
+  const menu=menuFor(m=>{m.products.find(p=>p.id==='tabla_celebrar').image='editorial/banner-plato.webp';m.products.find(p=>p.id==='tabla_compartir').image='editorial/catering-mesa.webp';});
   const html=editorialHeroPromos(menu,ba('2026-12-11T20:00:00')).map(p=>editorialHeroPromoSlide(p)).join('');
   // Una foto reservada cuenta como «sin foto»: esos productos no se muestran.
-  expect(html).not.toContain('Tabla para Celebrar');
+  expect(html).not.toContain('Tabla para Celebrar');expect(html).not.toContain('Tabla para Compartir');
   expect(html).toContain('2 productos participan');
   expect(html).not.toMatch(PROTECTED);
  });
@@ -220,8 +220,8 @@ describe('hero rotativo: una placa por campaña pública, según calendario y an
   expect(on.querySelector('.hero-promo-message strong').textContent).toBe('Hasta 15%');
   expect(on.querySelector('a').getAttribute('href')).toBe('pedir/?beneficio=weekly-meals#pedido');
   // Hasta tres productos, primero los que tienen foto, con la foto del menú; el resto se cuenta.
-  expect([...on.querySelectorAll('.hero-promo-products img')].map(i=>i.getAttribute('src'))).toEqual(['/preview/shawarma_carne.jpg','/preview/p1779299917243.jpg','/preview/falafel.jpg']);
-  expect(on.querySelector('.hero-promo-more').textContent).toBe('y 1 más');
+  expect([...on.querySelectorAll('.hero-promo-products img')].map(i=>i.getAttribute('src'))).toEqual(['/preview/p1779467294622.jpg','/preview/sandwich_falafel.jpg','/preview/shawarma_pollo.jpg']);
+  expect(on.querySelector('.hero-promo-more')).toBeNull();
  });
  it('se evalúa con la hora de Buenos Aires: el jueves 10 a las 23:30 (viernes en UTC) central-tables todavía no está vigente',()=>{
   const when=ba('2026-12-10T23:30:00');
@@ -254,11 +254,12 @@ describe('hero rotativo: una placa por campaña pública, según calendario y an
     expect(d.querySelector('.hero-promo-more')?.textContent||'').toBe(rest?'y '+rest+' más':'');
    }
   }
-  // Si «Promo Compartir para Dos» no tuviera foto en el menú, no aparece y se cuenta en «y 1 más».
-  const noPhoto=m=>{delete m.products.find(p=>p.id==='p1779997050112').image;};
+  // Si la «Tabla para Compartir» no tuviera foto en el menú, no aparece y se cuenta en «y 1 más».
+  const noPhoto=m=>{delete m.products.find(p=>p.id==='tabla_compartir').image;};
   const tables=editorialHeroPromos(menuFor(noPhoto),ba('2026-12-11T20:00:00')).find(p=>p.campaign.id==='central-tables');
   const html=editorialHeroPromoSlide(tables);
-  expect(html).not.toContain('Promo Compartir para Dos');
+  expect(html).not.toContain('Tabla para Compartir');
+  expect(html).toContain('Tabla para Celebrar');
   expect(html).toContain('y 1 más');
  });
  it('las fotos crecen según cuántas haya (1 grande, 2 collage, 3 mosaico), con medidas fijas 4:3 para no mover el diseño',()=>{
@@ -272,6 +273,21 @@ describe('hero rotativo: una placa por campaña pública, según calendario y an
   for(const n of ['1','2','3'])expect(css).toContain('.hero-promo-products[data-count="'+n+'"]');
   expect(css).toMatch(/\.hero-promo-products>li:not\(\.hero-promo-more\)\{[^}]*aspect-ratio:4\/3/);
  });
+ it('un id de campaña que no está en el catálogo no rompe la placa ni aparece',()=>{
+  const menu=menuFor();
+  for(const id of HERO_FIXTURE_NOT_IN_CATALOG){expect(HERO_FIXTURE_WEEKLY.productIds).toContain(id);expect(menu.products.some(p=>p.id===id)).toBe(false);}
+  const weekly=editorialHeroPromos(menu,ba('2026-12-08T15:00:00')).find(p=>p.campaign.id==='weekly-meals');
+  expect(weekly.products.map(p=>p.id)).toEqual(['p1779467294622','sandwich_falafel','shawarma_pollo']);
+  const d=docOf('<div>'+editorialHeroPromoSlide(weekly)+'</div>');
+  expect([...d.querySelectorAll('.hero-promo-products li:not(.hero-promo-more)')].map(li=>li.textContent)).toEqual(['Promo Fatay (3U)','Sandwich de Falafel','Shawarma de Pollo']);
+  expect(d.querySelector('.hero-promo-more')).toBeNull();
+  const html=d.body.innerHTML;
+  for(const id of HERO_FIXTURE_NOT_IN_CATALOG)expect(html).not.toContain(id);
+  expect(html).not.toMatch(/undefined|null|Promo Compartir Clásico|Arabe Clásico/);
+  // Una campaña con todos sus ids fuera del catálogo no tiene productos para vender: no hay placa, y las demás siguen.
+  const ghost=m=>{m.promotions.campaigns.push({id:'fantasma',name:'Fantasma',kind:'public',enabled:true,channels:['online'],schedule:null,productIds:['no-existe','tampoco'],advertising:{enabled:true,message:'Hasta 10%'}});};
+  expect(editorialHeroPromos(menuFor(ghost),ba('2026-12-08T15:00:00')).map(p=>p.campaign.id)).toEqual(['weekly-meals','central-tables']);
+ });
  it('una campaña sin ningún producto con foto: placa con nombre, mensaje completo y botón, y el ícono de promoción en lugar de productos',()=>{
   const menu=menuFor(m=>{for(const p of m.products)if(HERO_FIXTURE_WEEKLY.productIds.includes(p.id))delete p.image;});
   const weekly=editorialHeroPromos(menu,ba('2026-12-08T15:00:00')).find(p=>p.campaign.id==='weekly-meals');
@@ -281,8 +297,8 @@ describe('hero rotativo: una placa por campaña pública, según calendario y an
   expect(d.querySelector('a.button').getAttribute('href')).toBe('pedir/?beneficio=weekly-meals#pedido');
   expect(d.querySelector('.hero-promo-products li,img')).toBeNull();
   expect(d.querySelector('.hero-promo-badge .promo-icon')).not.toBeNull();
-  expect(d.querySelector('.hero-promo-badge p').textContent).toBe('4 productos participan');
-  for(const id of HERO_FIXTURE_WEEKLY.productIds)expect(d.body.textContent).not.toContain(menu.products.find(p=>p.id===id).name);
+  expect(d.querySelector('.hero-promo-badge p').textContent).toBe('3 productos participan');
+  for(const id of HERO_FIXTURE_WEEKLY.productIds){const p=menu.products.find(x=>x.id===id);if(p)expect(d.body.textContent).not.toContain(p.name);}
  });
  it('apagada, sin anuncio habilitado, promociones o tienda apagadas, precios ocultos, otro canal o sin productos: no hay placa',()=>{
   const tue='2026-12-08T15:00:00';

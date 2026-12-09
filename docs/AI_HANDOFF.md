@@ -29,6 +29,18 @@
 
 ---
 
+## 2026-12-08 — Hero: productos reales de las campañas en las pruebas e ids fuera del catálogo — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Pedido del director para el PR #171, después de que el dueño corrigiera las campañas en la app (sincronizado y verificado en Supabase por el director).
+- **Productos reales:** `central-tables` → `tabla_compartir`, `tabla_celebrar`. `weekly-meals` → `p1779467294622` (Promo Fatay (3U)), `p1779997171373`, `sandwich_falafel`, `arabe_clasico`, `shawarma_pollo`. `p1779997171373` y `arabe_clasico` no están en el catálogo vivo.
+- **Archivos modificados:** `tests/home-hero-fixture.js` (esos `productIds`; los dos ids ausentes quedan fuera del menú de prueba, `HERO_FIXTURE_NOT_IN_CATALOG`; fotos reales de `p1779467294622`, `sandwich_falafel` y `shawarma_pollo`), `tests/home-hero.test.js` (31 pruebas), esta entrada. El código de producción no cambió: `editorialHeroPromos` ya buscaba cada id en el catálogo y descartaba los que no estaban.
+- **Pruebas realizadas y resultados:**
+  - Prueba nueva: un id de campaña que no está en el catálogo no rompe la placa ni aparece (ni su id, ni «undefined», ni otro nombre). Una campaña con todos sus ids fuera del catálogo no tiene placa y las demás siguen.
+  - Control positivo: si los ids ausentes entran como productos con su id por nombre, fallan 4 pruebas, entre ellas la nueva; se restauró.
+  - `tests/home-hero.test.js`: 31/31. Área (6 archivos): 101/101. Suite completa: no se volvió a correr (solo cambiaron el menú de prueba y las pruebas).
+  - Chrome (vista previa con fotos reales): martes 08/12 y 2.º viernes 11/12, 4 placas sin desbordes ni errores a 390 y 1366 px. «Lunes a miércoles» muestra 3 fotos en mosaico (Promo Fatay (3U), Sandwich de Falafel, Shawarma de Pollo) sin «y N más»; Tablas muestra 2 en collage.
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR #171 en borrador. **No publicado.**
+
 ## 2026-12-08 — Hero: fotos de las promos más grandes según la cantidad — Claude (Claude Code)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Pedido del dueño (21:52): «tendría que ser más grande, es lo lógico». PR #171.
