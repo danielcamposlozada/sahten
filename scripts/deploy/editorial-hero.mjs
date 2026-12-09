@@ -68,6 +68,10 @@ export function heroMapMarkup(barrios=heroBarrios()){
   +'<span class="hero-map-pin" style="left:'+pct(0,minX,W)+';top:'+pct(0,minY,H)+'"><span class="hero-map-pulse"></span><span class="hero-map-flag"><strong>SAHTEN</strong><span class="hero-map-dot"></span></span></span>'
   +'</div></div></div>';
 }
+// Aviso en línea, antes de pintar: con JavaScript las placas se superponen desde el primer cuadro (CLS 0). Si editorial/home.js
+// no carga o no termina de iniciar el carrusel (no marca is-ready), al terminar de leer la página se vuelve a la versión
+// sin JavaScript: placas apiladas y sin controles muertos.
+export const HERO_JS_FLAG="document.documentElement.classList.add('hero-js');document.addEventListener('DOMContentLoaded',function(){var r=document.querySelector('[data-hero-rotator]');if(r&&!r.classList.contains('is-ready'))document.documentElement.classList.remove('hero-js')})";
 const slideAttrs=(id,label)=>' role="group" aria-roledescription="placa" aria-label="'+esc(label)+'" data-hero-slide="'+id+'"';
 /** Placa de delivery: los barrios por nombre, cada uno enlazado a su página, «Pedí ahora» y el mapa. */
 export function heroDeliverySlide(barrios=heroBarrios()){
@@ -104,8 +108,7 @@ export function buildHeroRotator(d,menu){
  hero.classList.add('is-active');
  hero.setAttribute('role','group');hero.setAttribute('aria-roledescription','placa');hero.setAttribute('aria-label','Una mesa, muchas historias');hero.dataset.heroSlide='inicio';
  const slides=d.createElement('div');slides.className='hero-slides';slides.id='hero-slides';slides.setAttribute('aria-live','off');
- // Antes de pintar: con JavaScript las placas se superponen (sin salto de diseño); sin JavaScript quedan apiladas.
- rotator.innerHTML='<script>document.documentElement.classList.add(\'hero-js\')</script>';
+ rotator.innerHTML='<script>'+HERO_JS_FLAG+'</script>';
  rotator.append(slides);slides.append(hero);
  if(menu.delivery?.enabled!==false)slides.insertAdjacentHTML('beforeend',heroDeliverySlide());
  // Fondo y diagramación según el orden real; el navegador los recalcula cuando suma o quita promociones.

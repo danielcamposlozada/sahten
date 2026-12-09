@@ -84,7 +84,8 @@ body[data-editorial-shell="home"] .extra-reel .reel[data-surface="orange"] :is(.
 /* Hero rotativo (08/12/2026). La primera placa es el hero de siempre y define la altura: las demás se superponen
    (sin salto de diseño, CLS 0). Sin JavaScript (sin la clase hero-js) las placas quedan apiladas y sin controles.
    Fondo (data-surface) y diagramación (data-hero-layout: right, left o stack) los decide editorialHeroLayout según el
-   orden real de las placas: dos seguidas nunca se repiten. Solo colores de marca. */
+   orden real de las placas: dos seguidas nunca se repiten. Colores: los de marca (#235328, #EF8E23, #FFF4D6) y las variantes
+   que el dueño aprobó el 08/12/2026 para la portada (#183d23, #122e1a, #0e2414, #e9dcb8; docs/brand/sahten/README.md). */
 .hero-rotator{position:relative;background:var(--orange)}
 .hero-controls{display:none}
 .hero-slide{position:relative;display:grid;grid-template-columns:1.02fr .98fr;align-items:center;min-height:420px;overflow:hidden;color:var(--surface-ink)}
@@ -179,6 +180,10 @@ body[data-revision="pulida"] .hero-slide:is([data-surface="green"],[data-surface
 .hero-js .hero-slides>[data-hero-slide]{transition:opacity .7s ease,visibility 0s linear .7s}
 .hero-js .hero-slides>[data-hero-slide]:not(.is-active){opacity:0;visibility:hidden}
 .hero-js .hero-slides>[data-hero-slide].is-active{opacity:1;visibility:visible;transition:opacity .7s ease,visibility 0s;z-index:1}
+/* El h1 del hero de siempre sigue en el árbol de accesibilidad aunque otra placa esté activa (la placa es invisible). */
+.hero-js .hero-slides>.hero[data-hero-slide]:not(.is-active) h1{visibility:visible}
+/* Hasta que el carrusel inicia, los controles ocupan su lugar pero no se ven ni se pueden usar. */
+.hero-js .hero-rotator:not(.is-ready) .hero-controls{visibility:hidden}
 /* Controles: pausar/reanudar, anterior, siguiente e indicadores, con la barra de tiempo arriba. */
 .hero-js .hero-controls{display:flex;align-items:center;justify-content:flex-start;gap:16px;position:relative;min-height:56px;padding:4px max(40px,calc((100vw - var(--page))/2));background:#235328;color:#FFF4D6}
 .hero-progress{position:absolute;left:0;right:0;top:0;height:3px;background:rgba(255,244,214,.2);overflow:hidden}

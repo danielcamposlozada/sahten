@@ -6,7 +6,8 @@ import {JSDOM} from 'jsdom';
 import fs from 'node:fs';
 import {accurateEditorialMenu,buildEditorialHome,publishedAmount} from '../scripts/deploy/editorial-home.mjs';
 import {applyEditorialShell} from '../scripts/deploy/editorial-shell.mjs';
-import {editorialHeroPromos,editorialHeroPromoSlide,editorialHeroLayout} from '../src/online/editorial-state.js';
+import {HERO_JS_FLAG} from '../scripts/deploy/editorial-hero.mjs';
+import {editorialHeroPromos,editorialHeroPromoSlide,editorialHeroLayout,editorialCampaignMarkup} from '../src/online/editorial-state.js';
 import {localDateParts,scheduleMatches,activeCampaigns} from '../src/core/promotions.js';
 import {salesPaused} from '../src/core/sales-availability.js';
 import {heroFixtureMenu,HERO_FIXTURE_CAMPAIGN,HERO_FIXTURE_WEEKLY,HERO_FIXTURE_NOT_IN_CATALOG} from './home-hero-fixture.js';
@@ -87,7 +88,8 @@ describe('hero rotativo: carrusel accesible',()=>{
  it('sin JavaScript: el aviso «hero-js» es lo único que activa la superposición y no hay placas de promoción',async()=>{
   const d=docOf(await home()),root=d.getElementById('inicio');
   const inline=root.querySelector('script:not([src])');
-  expect(inline.textContent).toBe("document.documentElement.classList.add('hero-js')");
+  expect(inline.textContent).toBe(HERO_JS_FLAG);
+  expect(inline.textContent.startsWith("document.documentElement.classList.add('hero-js')")).toBe(true);
   const css=fs.readFileSync('media/sahten-editorial/production.css','utf8');
   expect(css).toContain('.hero-controls{display:none}');
   expect(css).toMatch(/\.hero-js \.hero-slide\{position:absolute;inset:0/);
@@ -312,13 +314,49 @@ describe('hero rotativo: una placa por campaña pública, según calendario y an
   expect(ids(tue,m=>{for(const p of m.products)if(HERO_FIXTURE_WEEKLY.productIds.includes(p.id))p.salesAvailability={paused:true};})).toEqual(['central-tables@2026-12-11']);
  });
  it('cualquier otra campaña pública habilitada también tiene su placa; texto e importes salen de la configuración',()=>{
-  const extra=m=>{m.promotions.campaigns.push({id:'otra',name:'Otra campaña',kind:'public',enabled:true,channels:['online'],schedule:null,productIds:['fatay'],advertising:{enabled:true,message:'Hasta 12% en fatay'}});};
+  const extra=m=>{m.promotions.campaigns.push({id:'otra',name:'Otra campaña',kind:'public',enabled:true,channels:['online'],schedule:null,extraPercent:2,productIds:['fatay'],advertising:{enabled:true,message:'Hasta 12% en fatay'}});};
   const promos=editorialHeroPromos(menuFor(extra),ba('2026-12-08T15:00:00'));
   expect(promos.map(p=>p.campaign.id)).toEqual(['weekly-meals','otra','central-tables']);
   const html=editorialHeroPromoSlide(promos[1]);
   expect(html).toContain('Otra campaña');expect(html).toContain('<strong>Hasta 12%</strong>');expect(html).not.toContain('15%');
   const code=fs.readFileSync('scripts/deploy/editorial-hero.mjs','utf8')+fs.readFileSync('src/online/editorial-state.js','utf8');
   expect(code).not.toMatch(/15\s?%|Segundo y tercer|central-tables|weekly-meals/);
+ });
+});
+
+describe('hero rotativo: las mismas guardas comerciales que la sección de promociones',()=>{
+ const tue=ba('2026-12-08T15:00:00');
+ const hero=change=>editorialHeroPromos(menuFor(change),tue).filter(p=>p.active).map(p=>p.campaign.id);
+ const section=change=>(editorialCampaignMarkup(menuFor(change),tue).match(/data-public-promotion="([^"]+)"/g)||[]).map(x=>x.split('"')[1]);
+ it('punto de partida: el martes «Lunes a miércoles» está en la sección y en el hero',()=>{
+  expect(section(m=>m)).toEqual(['weekly-meals']);
+  expect(hero(m=>m)).toEqual(['weekly-meals']);
+ });
+ it('efectivo y transferencia apagados: la sección la oculta y el hero también (vigentes y «Se viene»)',()=>{
+  const off=m=>{m.payments.methods={...m.payments.methods,efectivo:false,transferencia:false};};
+  expect(section(off)).toEqual([]);
+  expect(editorialHeroPromos(menuFor(off),tue)).toEqual([]);
+ });
+ it('puntos adicionales en 0: la sección la oculta y el hero también',()=>{
+  const zero=m=>{m.promotions.campaigns.find(c=>c.id==='weekly-meals').extraPercent=0;};
+  expect(section(zero)).toEqual([]);
+  expect(hero(zero)).toEqual([]);
+  expect(editorialHeroPromos(menuFor(m=>{m.promotions.campaigns.find(c=>c.id==='central-tables').extraPercent=-1;}),tue).map(p=>p.campaign.id)).toEqual(['weekly-meals']);
+ });
+ it('beneficio del 10 % apagado: el mensaje «Hasta 15%» deja de ser cierto (el total sería 5 %) y el hero no lo publica',()=>{
+  const noBenefit=m=>{m.payments.benefit.enabled=false;};
+  expect(hero(noBenefit)).toEqual([]);
+  expect(editorialHeroPromos(menuFor(noBenefit),tue)).toEqual([]);
+  // La sección la sigue mostrando, con el total recalculado («Hasta 5% total»), sin repetir el mensaje del dueño.
+  expect(editorialCampaignMarkup(menuFor(noBenefit),tue)).toContain('Hasta 5% total');
+  // Si el mensaje anuncia el total que corresponde, se publica.
+  expect(hero(m=>{noBenefit(m);m.promotions.campaigns.find(c=>c.id==='weekly-meals').advertising.message='Hasta 5% con efectivo o transferencia';})).toEqual(['weekly-meals']);
+ });
+ it('el hero y la sección usan la misma función de guardas (editorialCampaignOffer)',()=>{
+  const code=fs.readFileSync('src/online/editorial-state.js','utf8');
+  const body=name=>code.slice(code.indexOf('export function '+name+'('),code.indexOf('\n}\n',code.indexOf('export function '+name+'(')));
+  expect(body('editorialCampaignMarkup')).toContain('editorialCampaignOffer(menu,c,now)');
+  expect(body('editorialHeroPromos')).toContain('editorialCampaignOffer(menu,c,now)');
  });
 });
 
@@ -354,15 +392,17 @@ describe('hero rotativo: dos placas seguidas nunca comparten fondo ni diagramaci
 });
 
 // El runtime publicado (editorial/home.js), armado como en el deploy, con un reloj fijo en el navegador simulado.
-function runtimeAt(html,fixed){
- const state=fs.readFileSync('src/online/editorial-state.js','utf8');
- const code="const PROMOTIONS_TZ='America/Argentina/Buenos_Aires';\n"+[localDateParts,scheduleMatches,activeCampaigns,salesPaused].map(f=>f.toString()).join('\n')+'\n'
-  +state.replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')+'\n'+fs.readFileSync('media/sahten-editorial/home-runtime.js','utf8');
+// editorial/home.js tal como lo arma el deploy (sahten-safe-promo-checkout.mjs): ayudantes del motor + estado + runtime.
+const homeScript=()=>"const PROMOTIONS_TZ='America/Argentina/Buenos_Aires';\n"+[localDateParts,scheduleMatches,activeCampaigns,salesPaused].map(f=>f.toString()).join('\n')+'\n'
+ +fs.readFileSync('src/online/editorial-state.js','utf8').replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')+'\n'+fs.readFileSync('media/sahten-editorial/home-runtime.js','utf8');
+const fakeMatchMedia=q=>({matches:/reduce/.test(q)?false:/hover/.test(q),media:q,addEventListener(){},addListener(){}});
+function runtimeAt(html,fixed,{fetch}={}){
  const dom=new JSDOM(html.replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g,''),{runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window;
- w.matchMedia=q=>({matches:/reduce/.test(q)?false:/hover/.test(q),media:q,addEventListener(){},addListener(){}});
+ w.matchMedia=fakeMatchMedia;
+ if(fetch)w.fetch=fetch;
  w.eval('(function(){var F='+Number(fixed)+',R=Date;Date=function(...a){return a.length?new R(...a):new R(F)};Date.now=function(){return F};Date.UTC=R.UTC;Date.parse=R.parse;Date.prototype=R.prototype;})();');
- w.eval(code);
+ w.eval(homeScript());
  return dom;
 }
 describe('hero rotativo: runtime en el navegador',()=>{
@@ -391,7 +431,9 @@ describe('hero rotativo: runtime en el navegador',()=>{
   d.querySelector('[data-hero-prev]').click();expect(active()).toBe('promo-central-tables');
   d.querySelector('[data-hero-next]').click();expect(active()).toBe('inicio');
   d.querySelector('[data-hero-next]').click();expect(active()).toBe('delivery');
-  const hidden=[...d.querySelectorAll('.hero-slides>[data-hero-slide]:not(.is-active)')];
+  // Las placas inactivas quedan fuera de la lectura y del foco, salvo la primera (su h1 es el título de la página; M3).
+  const hidden=[...d.querySelectorAll('.hero-slides>[data-hero-slide]:not(.is-active):not([data-hero-slide="inicio"])')];
+  expect(hidden.length).toBe(2);
   expect(hidden.every(s=>s.getAttribute('aria-hidden')==='true'&&s.hasAttribute('inert'))).toBe(true);
   expect(d.querySelector('.hero-slides>.is-active').getAttribute('aria-label')).toBe('2 de 4: Delivery en 7 barrios');
   const toggle=d.querySelector('[data-hero-toggle]');
@@ -414,6 +456,58 @@ describe('hero rotativo: runtime en el navegador',()=>{
   d.dispatchEvent(new w.CustomEvent('sahten:menu',{detail:live}));
   expect(look(d).map(x=>x.split(':')[0])).toEqual(['inicio','delivery','promo-central-tables']);
   expect(look(d)[2]).toBe('promo-central-tables:cream/stack');
+  dom.window.close();
+ });
+});
+
+describe('hero rotativo: revisión del PR #171 (I2, M3, M4)',()=>{
+ it('I2: el menú vivo que trae el runtime real (consulta a Supabase) llega al hero: una campaña apagada en la nube desaparece',async()=>{
+  const supabase={url:'https://ejemplo.supabase.co',anonKey:'clave-de-prueba',storeId:'tienda-de-prueba'};
+  const html=await home(menuFor(m=>{m.supabase=supabase;}));
+  const live=JSON.parse(new JSDOM(html).window.document.getElementById('editorial-menu').textContent);
+  live.promotions.campaigns.find(c=>c.id==='weekly-meals').enabled=false;
+  const calls=[];
+  const fetch=async url=>{calls.push(String(url));return String(url).includes('/rest/v1/menus')?{ok:true,json:async()=>[{json:live}]}:{ok:true,json:async()=>[]};};
+  const dom=runtimeAt(html,ba('2026-12-08T15:00:00'),{fetch}),d=dom.window.document;
+  // Al cargar, la copia publicada todavía trae la campaña.
+  expect(d.querySelector('[data-hero-slide="promo-weekly-meals"]')).not.toBeNull();
+  await new Promise(r=>setTimeout(r,50));
+  expect(calls.some(u=>u.startsWith(supabase.url+'/rest/v1/menus'))).toBe(true);
+  expect(d.querySelector('[data-hero-slide="promo-weekly-meals"]')).toBeNull();
+  expect([...d.querySelectorAll('[data-hero-slide]')].map(x=>x.dataset.heroSlide)).toEqual(['inicio','delivery','promo-central-tables']);
+  dom.window.close();
+ });
+ it('M3: al rotar, el h1 de la primera placa sigue en el árbol de accesibilidad (sin aria-hidden ni inert encima)',async()=>{
+  const dom=runtimeAt(await home(),ba('2026-12-08T15:00:00')),d=dom.window.document;
+  d.querySelector('[data-hero-next]').click();
+  expect(d.querySelector('.hero-slides>.is-active').dataset.heroSlide).toBe('delivery');
+  const h1=d.querySelector('h1');
+  expect(h1.closest('[aria-hidden="true"],[inert]')).toBeNull();
+  // Las demás placas inactivas sí quedan fuera.
+  expect(d.querySelector('[data-hero-slide="promo-weekly-meals"]').getAttribute('aria-hidden')).toBe('true');
+  const css=fs.readFileSync('media/sahten-editorial/production.css','utf8');
+  expect(css).toContain('.hero-js .hero-slides>.hero[data-hero-slide]:not(.is-active) h1{visibility:visible}');
+  dom.window.close();
+ });
+ const pageWith=(html,inlineRuntime)=>new JSDOM(html.replace(/<script\b[^>]*\bsrc="editorial\/home\.js[^"]*"[^>]*><\/script>/,inlineRuntime?()=>'<script>'+homeScript()+'</script>':'').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g,''),
+  {runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.matchMedia=fakeMatchMedia;}});
+ const loaded=dom=>new Promise(r=>dom.window.document.readyState==='loading'?dom.window.document.addEventListener('DOMContentLoaded',()=>setTimeout(r,0)):setTimeout(r,0));
+ it('M4: si editorial/home.js no carga, al terminar de leer la página se vuelve a la versión sin JavaScript (sin controles muertos)',async()=>{
+  const html=await home();
+  expect(html).toMatch(/<script\b[^>]*src="editorial\/home\.js/);
+  const dom=pageWith(html,false);await loaded(dom);
+  const d=dom.window.document;
+  expect(d.documentElement.classList.contains('hero-js')).toBe(false);
+  expect(d.querySelector('[data-hero-rotator]').classList.contains('is-ready')).toBe(false);
+  dom.window.close();
+ });
+ it('M4: con el runtime cargado, el carrusel inicia (is-ready) y la clase hero-js se mantiene',async()=>{
+  const dom=pageWith(await home(),true);await loaded(dom);
+  const d=dom.window.document;
+  expect(d.querySelector('[data-hero-rotator]').classList.contains('is-ready')).toBe(true);
+  expect(d.documentElement.classList.contains('hero-js')).toBe(true);
+  const css=fs.readFileSync('media/sahten-editorial/production.css','utf8');
+  expect(css).toContain('.hero-js .hero-rotator:not(.is-ready) .hero-controls{visibility:hidden}');
   dom.window.close();
  });
 });

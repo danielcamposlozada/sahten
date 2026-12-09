@@ -175,7 +175,7 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
  heroAction.href='#menu';heroAction.innerHTML='Explorá la carta <span aria-hidden="true">↓</span>';
  const hero=byId('tabla_celebrar')||products.find(p=>p.image&&!p.retired&&!p.upsellOnly);
  const heroImg=d.querySelector('.hero-image>img');heroImg.src=hero?.image||S.images.hero;heroImg.alt=hero?.name||'Platos de Sahten';heroImg.setAttribute('fetchpriority','high');
- // Hero rotativo: el hero de arriba queda como primera placa, igual; se suman delivery, tablas y promoción de tablas.
+ // Hero rotativo: el hero de arriba queda como primera placa, igual; se suman delivery y una placa por promoción vigente.
  buildHeroRotator(d,menu);
  const banner=d.querySelector('.combo-beneficio');banner.dataset.paymentBenefit='';
  banner.querySelector('.combo-foto').innerHTML='<div class="benefit-photos"><img src="editorial/banner-tortas.webp" alt="Dulces en una mesa de Sahten" width="810" height="1080" loading="lazy"><img src="editorial/banner-plato.webp" alt="Platos de Sahten para compartir" width="849" height="1080" loading="lazy" hidden></div><button type="button" class="photo-rotation" aria-pressed="false">Pausar fotos</button>';

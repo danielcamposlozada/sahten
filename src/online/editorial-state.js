@@ -6,15 +6,26 @@ export function editorialBenefitEnabled(menu){
  const b=menu.payments?.benefit,m=menu.payments?.methods||{};
  return menu.config?.enabled!==false&&b?.enabled===true&&Number(b.percent)===10&&b.channels?.online!==false&&!!(m.efectivo||m.transferencia);
 }
-export function editorialCampaignMarkup(menu,now=new Date(),shopHref='pedir/'){
- if(menu.config?.enabled===false||menu.config?.showPrices===false)return '';
+/**
+ * Guardas comerciales de una campaña pública, compartidas por la sección de promociones y el hero rotativo: tienda y precios
+ * visibles, efectivo o transferencia habilitados, algún producto participante disponible y puntos adicionales mayores a 0.
+ * Devuelve el total que se anuncia (beneficio por medio de pago + puntos adicionales) o null si la campaña no se publica.
+ */
+export function editorialCampaignOffer(menu,c,now=new Date()){
+ if(!c||menu.config?.enabled===false||menu.config?.showPrices===false)return null;
  const b=menu.payments?.benefit,base=b?.enabled&&b.channels?.online!==false?Number(b.percent)||0:0;
  const methods=['efectivo','transferencia'].filter(m=>menu.payments?.methods?.[m]!==false);
- if(!methods.length)return '';
+ if(!methods.length)return null;
+ const products=(menu.products||[]).filter(p=>c.productIds?.includes(p.id)&&!p.retired&&!p.upsellOnly&&!salesPaused(p,Number(now)));
+ if(!products.length||!(Number(c.extraPercent)>0))return null;
+ return {base,methods,products,total:base+Number(c.extraPercent||0)};
+}
+export function editorialCampaignMarkup(menu,now=new Date(),shopHref='pedir/'){
  return activeCampaigns(menu.promotions,now,'online').map(c=>{
-  const products=(menu.products||[]).filter(p=>c.productIds?.includes(p.id)&&!p.retired&&!p.upsellOnly&&!salesPaused(p,Number(now)));
-  if(!products.length||!(Number(c.extraPercent)>0))return '';
-  const total=base+Number(c.extraPercent||0),names=products.map(p=>p.name),validity=c.schedule?.until?'Hasta '+c.schedule.until:'Sin fecha final programada';
+  const offer=editorialCampaignOffer(menu,c,now);
+  if(!offer)return '';
+  const {methods,products}=offer;
+  const total=offer.total,names=products.map(p=>p.name),validity=c.schedule?.until?'Hasta '+c.schedule.until:'Sin fecha final programada';
   return '<article class="public-promo" data-public-promotion="'+editorialEscape(c.id)+'"><div class="offer-head">'+editorialPromoIcon+'<div class="offer-names"><p class="combo-kicker">PROMOCIÓN VIGENTE</p><h2>'+editorialEscape(c.name)+'</h2></div></div>'
    +'<div class="offer-amounts"><p><strong>Hasta '+total+'% total</strong> con '+methods.join(' o ')+'. Incluye el beneficio por medio de pago.</p></div>'
    +'<details class="offer-details"><summary>Condiciones y platos participantes</summary><div class="offer-full-terms"><p class="promo-conditions">'+(c.maxUnits?'Hasta '+editorialEscape(c.maxUnits)+' unidad'+(Number(c.maxUnits)===1?'':'es')+' participante'+(Number(c.maxUnits)===1?'':'s')+' por pedido. ':'')+editorialEscape(validity)+'. Envío excluido. No acumulable con otras promociones.</p><ul>'+names.map(n=>'<li>'+editorialEscape(n)+'</li>').join('')+'</ul></div></details><a class="combo-cta" href="'+editorialEscape(shopHref)+'?beneficio='+encodeURIComponent(c.id)+'#pedido">Elegir estos platos ↗</a></article>';
@@ -52,15 +63,24 @@ function heroUpcoming(c,now){
  for(let d=1;d<=days;d++){const check=new Date(Number(now)+d*86400000);if(scheduleMatches(c.schedule,check))return localDateParts(check).iso;}
  return null;
 }
+/** Porcentajes escritos en el mensaje de la campaña («Hasta N%» → [N]). */
+const heroPercents=t=>(String(t||'').match(/\d+(?:[.,]\d+)?(?=\s?%)/g)||[]).map(x=>Number(x.replace(',','.')));
 export function editorialHeroPromos(menu,now=new Date()){
- if(menu.config?.enabled===false||menu.config?.showPrices===false||menu.promotions?.enabled!==true)return [];
+ if(menu.promotions?.enabled!==true)return [];
  const active=new Set(activeCampaigns(menu.promotions,now,'online').map(c=>c.id));
  return (menu.promotions.campaigns||[]).filter(c=>c&&c.enabled===true&&c.kind==='public'&&c.advertising?.enabled===true&&(!c.channels||c.channels.includes('online'))).map(c=>{
+  // Las mismas guardas que la sección de promociones: si ella no la muestra, el hero tampoco.
+  const offer=editorialCampaignOffer(menu,c,now);
+  if(!offer)return null;
+  // Si el mensaje anuncia un porcentaje distinto del total que hoy se aplica (por ejemplo, un total que suma el beneficio
+  // por medio de pago cuando ese beneficio está apagado), el mensaje quedó desactualizado: la placa no se publica.
+  const said=heroPercents(c.advertising.message);
+  if(said.length&&Math.max(...said)!==offer.total)return null;
   // En el orden de la campaña.
-  const products=(Array.isArray(c.productIds)?c.productIds:[]).map(id=>(menu.products||[]).find(p=>p.id===id)).filter(p=>p&&!p.retired&&!p.upsellOnly&&!salesPaused(p,Number(now)));
-  if(!products.length)return null;
+  const ids=Array.isArray(c.productIds)?c.productIds:[];
+  const products=[...offer.products].sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
   const on=active.has(c.id),startsOn=on?null:heroUpcoming(c,now);
-  return on||startsOn?{campaign:c,products,active:on,startsOn}:null;
+  return on||startsOn?{campaign:c,products,active:on,startsOn,total:offer.total}:null;
  }).filter(Boolean).sort((a,b)=>Number(b.active)-Number(a.active)||String(a.startsOn||'').localeCompare(String(b.startsOn||''))||(Number(b.campaign.priority)||0)-(Number(a.campaign.priority)||0)||String(a.campaign.id).localeCompare(String(b.campaign.id)));
 }
 const HERO_WEEKDAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -92,7 +112,8 @@ export function editorialHeroPromoSlide({campaign:c,products,active,startsOn},sh
 }
 /**
  * Fondo y diagramación de cada placa visible, en el orden real del carrusel (incluido el paso de la última a la primera):
- * dos placas seguidas nunca comparten fondo ni diagramación. Solo colores de marca: naranja, verde, crema y verde oscuro.
+ * dos placas seguidas nunca comparten fondo ni diagramación. Fondos: naranja, verde y crema de marca, y el verde oscuro
+ * (#183d23) aprobado por el dueño para la portada el 08/12/2026.
  * La primera es el hero de siempre (naranja, imagen a la derecha). Delivery va en verde. Las promos toman el primer tono
  * y la primera diagramación que no repitan la placa anterior ni, si es la última, la primera.
  */

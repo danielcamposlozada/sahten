@@ -67,7 +67,6 @@
  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)'),hover=window.matchMedia('(hover: hover)'),fine=window.matchMedia('(hover: hover) and (pointer: fine)');
  var menu=JSON.parse(document.getElementById('editorial-menu').textContent);
  var list=[],current=0,userPaused=reduced.matches,hovering=false,promoKey=null;
- root.classList.add('is-ready');
  function slides(){return Array.prototype.slice.call(box.querySelectorAll('[data-hero-slide]'));}
  function names(s){return s.dataset.heroName||(s.dataset.heroName=s.getAttribute('aria-label'));}
  function paused(){return userPaused||hovering||document.visibilityState==='hidden'||list.length<2;}
@@ -88,7 +87,9 @@
    var on=k===current;
    s.classList.toggle('is-active',on);
    s.setAttribute('aria-label',(k+1)+' de '+list.length+': '+names(s));
-   if(on){s.removeAttribute('aria-hidden');s.removeAttribute('inert');}else{s.setAttribute('aria-hidden','true');s.setAttribute('inert','');}
+   // El hero de siempre nunca sale del árbol de accesibilidad: su h1 es el título de la página. Sus enlaces quedan fuera
+   // del foco por CSS (visibility) mientras otra placa está activa.
+   if(on||s.dataset.heroSlide==='inicio'){s.removeAttribute('aria-hidden');s.removeAttribute('inert');}else{s.setAttribute('aria-hidden','true');s.setAttribute('inert','');}
   });
   Array.prototype.forEach.call(dots.children,function(b,k){if(k===current)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
   restart();sync();
@@ -167,4 +168,7 @@
  }
  document.addEventListener('sahten:menu',function(e){if(e.detail)menu=e.detail;evaluate();});
  render();evaluate();setInterval(evaluate,60000);
+ // Recién acá el carrusel funciona: el aviso en línea del armado lo comprueba al terminar de cargar la página y, si falta,
+ // vuelve a la versión sin JavaScript (placas apiladas, sin controles).
+ root.classList.add('is-ready');
 })();
