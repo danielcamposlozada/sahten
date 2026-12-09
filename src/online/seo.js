@@ -61,7 +61,7 @@ export function seoServiceHoursText(menu, kind = 'opening') {
   const h = seoServiceSchedule(menu, kind);
   if (!h) return menu.site?.delivery?.hours || '';
   if (!seoValidServiceWeek(h)) return '';
-  return h.weekly.map((day, i) => ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][i] + ': ' + (day.length ? day.map(p => p.start + ' a ' + p.end + (p.end < p.start ? ' (día siguiente)' : '')).join(' y ') : 'cerrado')).join('\n');
+  return h.weekly.map((day, i) => ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][i] + ': ' + (day.length ? day.slice().sort((a, b) => String(a.start).localeCompare(String(b.start))).map(p => p.start + ' a ' + p.end + (p.end < p.start ? ' (día siguiente)' : '')).join(' y ') : 'cerrado')).join('\n');
 }
 export function seoServiceSchema(menu) {
   const opening = seoServiceSchedule(menu), result = {};
