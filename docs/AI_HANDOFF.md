@@ -29,6 +29,18 @@
 
 ---
 
+## 2026-12-09 — Orden de los turnos en el texto de horarios — Claude (Claude Code, director)
+
+- **Fecha y agente:** 09/12/2026, Claude (Claude Code).
+- **Objetivo solicitado:** el dueño aprobó («si a todo», 09/12/2026 00:49) que la página `/delivery-y-retiro/` muestre el turno del mediodía antes que el de la noche. En vivo decía «Lun: 18:00 a 22:00 y 12:00 a 15:00».
+- **Archivos modificados / creados:** `src/online/seo.js` (`seoServiceHoursText` ordena una copia de los turnos de cada día por `start`), `tests/seo-hours-order.test.js` (nuevo) y `CHANGELOG.md` (línea nueva; además, las tres entradas de #169/#170/#171 pasan a «Publicado el 09/12/2026»).
+- **Decisiones:** no se tocan los datos cargados, solo el texto. Un turno que cruza la medianoche sigue marcado como «(día siguiente)».
+- **Pruebas:** `seo-hours-order` 4/4. Control positivo: sin el cambio fallan 2 de 4. Con seo, delivery-page-deploy, barrios-pages y editorial-home-schema: 5 archivos, 111/111.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Estado de publicación:** no publicado. Mergear a `main` publica la web (toca `src/online/`). Hay que mergear antes o junto con #172 (pin a `1f41f019`); si no, el deploy falla en «Exigir misma producción de origen».
+- **Datos pendientes del dueño:** el dueño confirmó (09/12/2026) que el delivery de viernes y sábado es hasta las 22:45; lo corrige él en los horarios de la app. La web hoy dice hasta las 22:00.
+- **Resumen:** Implementado: orden de los turnos · Probado: arriba · Publicado: no · Pendiente: OK para publicar con #172.
+
 ## 2026-12-08 — Integración: hero rotativo (#171) dentro de páginas de barrio (#170) — Claude (Claude Code, director)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), sesión directora.
