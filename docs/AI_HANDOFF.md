@@ -29,6 +29,21 @@
 
 ---
 
+## 2026-12-08 — Hero: mensaje completo de cada promo, configuración real en las pruebas y solo productos con foto — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Correcciones del director y regla del dueño (21:45, «no pongas productos sin fotos en los hero») para el PR #171.
+- **Estado inicial observado:** rama en `add9cd9`. El director leyó en Supabase (solo lectura) la configuración real de las dos campañas habilitadas: `central-tables` (central_weekends, mensaje «Segundo y tercer viernes y sábado · Hasta 15% en tablas seleccionadas», anticipo 4) y `weekly-meals` (lun–mié, mensaje «Hasta 15% con efectivo o transferencia en platos seleccionados», anticipo 4), ambas con canales online y mostrador.
+- **Causa del mensaje incompleto en la captura:** el código ya mostraba `advertising.message` completo. El menú de prueba tenía el mensaje de `INITIAL_CAMPAIGNS` («Hasta 15% en platos seleccionados»), no el real.
+- **Archivos modificados:** `tests/home-hero-fixture.js` (configuración real de las dos campañas), `src/online/editorial-state.js` (solo productos con foto; «y N más» cuenta los demás; sin productos con foto, ícono de promoción de la marca y «N productos participan»), `media/sahten-editorial/production.css` (estilo de ese ícono; se quitó el círculo vacío), `tests/home-hero.test.js` (29 pruebas), esta entrada.
+- **Decisiones tomadas y motivos:** si una campaña no tiene ningún producto con foto, la placa se muestra igual con su nombre, su mensaje completo y su botón. En el lugar de los productos va el ícono de promoción de la marca (el de `editorialPromoIcon`, el mismo de las tarjetas de beneficios) en un círculo naranja, con «N productos participan». No se nombran productos sin foto. Con el anticipo de 4 días en las dos campañas, «Lunes a miércoles» se ve todas las semanas (vigente de lunes a miércoles, «Se viene» de jueves a domingo): es la configuración del dueño y el anticipo se cambia desde la app (Promociones › anuncio › «Días de anticipo en ticket»).
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Control positivo, «mensaje entero»: recortando « con efectivo o transferencia» del mensaje fallan 2 pruebas; se restauró. «Producto sin foto»: contra el código de `add9cd9` fallan 3 (fotos reservadas, ningún producto sin foto y campaña sin fotos).
+  - `tests/home-hero.test.js`: 29/29. Área (6 archivos): 99/99. Suite completa: no se volvió a correr (solo cambiaron funciones del hero y sus pruebas; la última, sobre `f1f2f6a`, dio 1379/1382, con las 2 de `xlsx` y 1 inestable ajena).
+  - Chrome (vista previa con fotos reales): martes 08/12 y 2.º viernes 11/12, 4 placas sin desbordes ni errores a 390 y 1366 px. Variante sin fotos para la campaña semanal: muestra la placa con el ícono.
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR #171 en borrador. **No publicado.**
+- **Resumen:** Implementado: mensaje textual verificado, configuración real en las pruebas, solo productos con foto · Probado: 29/29, área 99/99, Chrome · Publicado: no · Pendiente: OK del dueño y publicar después de las páginas de barrio.
+
 ## 2026-12-08 — Hero: promos dinámicas, fondos alternados, mapa de delivery mejorado y fotos reales en la vista previa — Claude (Claude Code)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Pedidos del dueño transmitidos por el director para el PR #171, en la misma rama `feat/home-hero-rotativo`.

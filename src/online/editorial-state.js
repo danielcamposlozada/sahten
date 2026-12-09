@@ -71,21 +71,23 @@ export function editorialHeroDate(iso){
 /** Nombre corto del indicador: la parte del nombre de la campaña antes de « · ». */
 export const editorialHeroShortName=name=>String(name||'').split(/\s+·\s+/)[0].trim()||String(name||'');
 export function editorialHeroPromoSlide({campaign:c,products,active,startsOn},shopHref='pedir/'){
+ // El mensaje va completo y textual: las condiciones de una promo no se recortan. Solo se resaltan los porcentajes.
  const message=String(c.advertising?.message||'').trim();
- // Los porcentajes del mensaje se destacan tal como están escritos en la campaña.
  const emphasis=t=>editorialEscape(t).replace(/(?:hasta\s+)?\d+(?:[.,]\d+)?\s?%/gi,'<strong>$&</strong>');
  const kicker=active?'PROMOCIÓN VIGENTE':'SE VIENE · DESDE EL '+editorialHeroDate(startsOn).toUpperCase();
  const href=active?shopHref+'?beneficio='+encodeURIComponent(c.id)+'#pedido':shopHref+'#pedido/'+encodeURIComponent(products[0].category||'');
- const shown=[...products.filter(p=>p.image&&!HERO_PROTECTED.test(p.image)),...products.filter(p=>!p.image||HERO_PROTECTED.test(p.image))].slice(0,3);
+ // Regla del dueño (08/12/2026): en el hero solo van productos con foto en el menú; «y N más» cuenta los demás.
+ const shown=products.filter(p=>p.image&&!HERO_PROTECTED.test(p.image)).slice(0,3);
  const rest=products.length-shown.length;
  return '<div class="hero-slide-copy"><p class="eyebrow hero-anim" data-hero-promo-state="'+(active?'active':'upcoming')+'">'+editorialEscape(kicker)+'</p>'
   +'<h2 class="hero-anim">'+editorialEscape(c.name)+'</h2>'
   +(message?'<p class="hero-promo-message hero-anim">'+emphasis(message)+'</p>':'')
   +'<p class="hero-actions hero-anim"><a class="button primary" href="'+editorialEscape(href)+'">'+(active?'Elegir productos':'Ver productos')+' <span aria-hidden="true">↗</span></a></p></div>'
-  +'<ul class="hero-promo-products" aria-label="Productos de la promoción">'+shown.map((p,i)=>'<li class="hero-anim" style="--d:'+(i+3)+'">'
-   +(p.image&&!HERO_PROTECTED.test(p.image)?'<img src="'+editorialEscape(p.image)+'" width="160" height="160" loading="lazy" decoding="async" alt="">':'<span class="hero-promo-noimg" aria-hidden="true"></span>')
-   +'<span>'+editorialEscape(p.name)+'</span></li>').join('')
-  +(rest>0?'<li class="hero-promo-more hero-anim">y '+rest+' más</li>':'')+'</ul>';
+  +(shown.length?'<ul class="hero-promo-products" aria-label="Productos de la promoción">'+shown.map((p,i)=>'<li class="hero-anim" style="--d:'+(i+3)+'">'
+   +'<img src="'+editorialEscape(p.image)+'" width="160" height="160" loading="lazy" decoding="async" alt=""><span>'+editorialEscape(p.name)+'</span></li>').join('')
+   +(rest>0?'<li class="hero-promo-more hero-anim">y '+rest+' más</li>':'')+'</ul>'
+   // Ningún producto con foto: el ícono de promoción de la marca y cuántos productos participan, sin nombres sueltos.
+   :'<div class="hero-promo-products hero-promo-badge hero-anim">'+editorialPromoIcon+'<p>'+(products.length===1?'1 producto participa':products.length+' productos participan')+'</p></div>');
 }
 /**
  * Fondo y diagramación de cada placa visible, en el orden real del carrusel (incluido el paso de la última a la primera):

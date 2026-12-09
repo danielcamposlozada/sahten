@@ -2,8 +2,8 @@
 // Ids y nombres de productos: registro publicado (media/sahten-editorial/product-descriptions.json).
 // El contenido del sitio es el conservado del 30/10/2026. Categorías, precios, fotos y campaña son DE PRUEBA:
 // todos los precios valen 1000 para que nadie los confunda con la carta real. Nada de esto se publica.
-// La campaña `central-tables` copia la forma que describe el brief del 08/12/2026 (calendario central_weekends,
-// anticipo 4 días, tabla_celebrar y p1779997050112); el texto real sale siempre del menú publicado.
+// La campaña `central-tables` copia la configuración real (Supabase, 08/12/2026: central_weekends, anticipo 4, mensaje y
+// canales); productos tabla_celebrar y p1779997050112 según el brief. El texto publicado sale siempre del menú.
 import fs from 'node:fs';
 import {buildSite} from '../src/online/site.js';
 import {sahtenOpeningHours,sahtenDeliveryHours} from '../src/delivery/preset.js';
@@ -26,11 +26,11 @@ export const HERO_FIXTURE_CAMPAIGN={id:'central-tables',name:'Tablas para compar
  extraPercent:5,priority:30,channels:['online','mostrador'],schedule:{type:'central_weekends'},productIds:['tabla_celebrar','p1779997050112'],
  advertising:{enabled:true,placement:['ticket','cart'],message:'Segundo y tercer viernes y sábado · Hasta 15% en tablas seleccionadas',advanceDays:4}};
 
-// Segunda campaña habilitada en producción (auditoría del 04/11/2026: 15 % total, lunes a miércoles). Nombre y mensaje
-// de INITIAL_CAMPAIGNS (src/core/promotions.js); productos DE PRUEBA. Anticipo: 4, el valor que publica menuJson por defecto.
+// Segunda campaña habilitada en producción. Nombre, calendario, canales, mensaje y anticipo: configuración real leída por el
+// director en Supabase (solo lectura, 08/12/2026). Productos DE PRUEBA.
 export const HERO_FIXTURE_WEEKLY={id:'weekly-meals',name:'Lunes a miércoles · Platos seleccionados',kind:'public',enabled:true,
  extraPercent:5,priority:20,channels:['online','mostrador'],schedule:{type:'weekly',weekdays:[1,2,3]},productIds:['shawarma_carne','p1779299917243','falafel','yabra'],
- advertising:{enabled:true,placement:['ticket','cart'],message:'Hasta 15% en platos seleccionados',advanceDays:4}};
+ advertising:{enabled:true,placement:['ticket','cart'],message:'Hasta 15% con efectivo o transferencia en platos seleccionados',advanceDays:4}};
 
 export function heroFixtureMenu(){
  const site=buildSite({...structuredClone(conserved),enabled:true,orderPage:true},{historia:true,familia:true});
