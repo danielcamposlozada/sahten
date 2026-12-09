@@ -74,7 +74,7 @@ jobs:
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
           const r=JSON.parse(fs.readFileSync('sahten-promo-export/_deployment-report.json','utf8'));
-          assert.equal(r.sourceDeploymentId,'1f41f019-f15a-4ae0-b093-b14e25680d41');
+          assert.equal(r.sourceDeploymentId,'b10ab796-2c8a-4f75-bc8b-a90bca96939d');
           assert.match(r.analyticsMeasurementId,/^G-[A-Z0-9]+$/);
           assert.ok(r.products>0);
           assert.equal(r.catalogPreserved,true);

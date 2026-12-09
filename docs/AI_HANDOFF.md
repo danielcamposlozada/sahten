@@ -29,6 +29,20 @@
 
 ---
 
+## 2026-12-09 — Publicación de #172 (pin) y #173 (orden de turnos); horario de viernes y sábado; pin a b10ab796 — Claude (Claude Code, director)
+
+- **Fecha y agente:** 09/12/2026 01:06 a 01:35 (hora de Buenos Aires), Claude (Claude Code).
+- **Pedido del dueño:** «haz el cambio de horario tu y publica la web» (09/12/2026 01:06).
+- **Hecho:**
+  1. Horario de delivery: viernes y sábado de 18:00 a 22:45, cambiado desde la app de escritorio (Ajustes › Negocio › Horarios y delivery). Guardado en `store_service_hours` el 09/12/2026 04:14 UTC; el resto no cambió. La configuración de delivery (`active`, `promotionsEnabled` y `stackWithPayment` en true) no cambió: se comparó con el servidor.
+  2. #173 se mergeó en #172 y #172 se mergeó a `main` (`e9671ea`). El primer CI falló en `tests/sync-progress.test.js`, que es inestable (ver la entrada del 1/12); al reintentarlo, quedó en verde.
+  3. Workflow 48228588904: package y deploy en success; rollback salteado. «Publicar instaladores» solo corrió `prepare`.
+  4. En vivo, `/delivery-y-retiro/` muestra «Vie: 12:00 a 15:00 y 18:00 a 22:45», con el mediodía primero.
+  5. Nuevo `canonical_deployment`: `b10ab796-2c8a-4f75-bc8b-a90bca96939d` (09/12/2026 04:31 UTC).
+- **Esta rama (`fix/pin-b10ab796`):** actualiza el pin del deploy a `b10ab796`. Sin esto, el próximo deploy falla en «Exigir misma producción de origen». Mergearla publica la web, así que conviene mergearla junto con el próximo cambio web y con OK del dueño.
+- **Problema conocido:** cada deploy cambia el `canonical_deployment`, así que el pin queda viejo después de cada publicación. Habría que automatizarlo (por ejemplo, que el workflow lea el canonical vigente con el token oficial y exija que coincida con el último deploy confirmado). Queda para decidir con el dueño.
+- **Pendientes del dueño:** la descripción de la portada con los 7 barrios (Menú Online › Sitio web › SEO) y la apertura de viernes y sábado, que cierra a las 22:30 mientras el delivery va hasta las 22:45 (confirmar si está bien así).
+
 ## 2026-12-09 — Publicación de #169, #170 y #171 e indexación; pin del deploy a 1f41f019 — Claude (Claude Code, director)
 
 - **Fecha y agente:** 08/12/2026 23:48 a 09/12/2026 00:30 (hora de Buenos Aires), Claude (Claude Code), sesión directora.
