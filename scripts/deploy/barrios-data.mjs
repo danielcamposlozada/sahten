@@ -21,8 +21,10 @@
 //   {{barrio}} {{partido}} {{min}} {{mediana}} {{max}} {{radio}} {{rumbo}} {{direccion}} {{whatsapp}} {{metodos}}
 //   {{beneficio}} {{catering_zona}} {{catering_anticipacion}} {{lista:<grupo>}} {{desc:<id de producto>}}
 // Grupos: `ids` (en ese orden) y/o `nombre` (el nombre del producto contiene alguna de esas palabras, sin tildes).
-// `requiere`: ids que tienen que estar en la carta para usar `h1` y `descripcion`; si falta alguno se usan `h1Base` y
-// `descripcionBase`, que no nombran platos.
+// `requiere`: ids (o grupos) que tienen que estar en la carta para usar `h1`, `descripcion`, `respuesta` y `concepto`; si falta
+// alguno se usan `h1Base`, `descripcionBase`, `respuestaBase` y `conceptoBase` (o los mismos, si no hay versión base), que no nombran platos.
+// Cobertura: la zona la decide el RECORRIDO desde el local (src/core/delivery.js), no la línea recta. Ninguna página afirma
+// que «todo el barrio» está cubierto; las distancias en línea recta se rotulan como tales.
 // `botonPrincipal`: «Pedí ahora» en los barrios cercanos; «Validá tu dirección y pedí» en Martínez y Belgrano, los más lejanos
 // (decisión del dueño, 08/12/2026). Debajo va siempre el aviso chico de dirección, envío y mínimo, sin cifras.
 // `imagenPrincipal`: foto de la sección principal, tomada del menú al armar: `producto` (id; si no existe o no tiene foto,
@@ -55,7 +57,7 @@ export const BARRIOS = [
       retiro: { titulo: 'Retirá en el local', texto: 'Estamos en {{direccion}}. Mientras armás el pedido te avisamos si el retiro está disponible en ese horario.' },
     },
     faq: [
-      { q: '¿Hacen delivery en todo Vicente López?', a: 'Todo Vicente López queda dentro del radio de {{radio}} desde el local: el punto más lejano está a {{max}} en línea recta. La tienda confirma la cobertura con tu dirección y el recorrido.' },
+      { q: '¿Hacen delivery en Vicente López?', a: 'Sí: el local está en el barrio y su punto más lejano queda a {{max}} en línea recta. La tienda confirma la cobertura con tu dirección y el recorrido.' },
       { q: '¿Puedo retirar el pedido en el local?', a: 'Sí. Al armar el pedido elegí «Retiro en local» y pasá por {{direccion}} dentro del horario de apertura y retiro.' },
       { q: '¿Hay algún beneficio si pago en efectivo o transferencia?', a: '{{beneficio}}' },
       { q: '¿Cómo puedo pagar un pedido online?', a: 'En la tienda online podés pagar con {{metodos}}. Elegís el medio al confirmar el pedido.' },
@@ -104,6 +106,8 @@ export const BARRIOS = [
     descripcionBase: 'Comida árabe siria con delivery en Olivos desde nuestro local de Vicente López. Mirá la carta y validá tu dirección en la tienda online.',
     requiere: { grupos: ['shawarmas'] },
     respuesta: 'Sí, hacemos delivery de comida árabe en Olivos: los shawarmas, los combos y el resto de la carta salen de nuestro local de Vicente López.',
+    respuestaBase: 'Sí, hacemos delivery de comida árabe en Olivos desde nuestro local de Vicente López.',
+    conceptoBase: 'Delivery en Olivos',
     accionSecundaria: { texto: 'Ver shawarmas y combos', destino: 'grilla' },
     grupos: {
       shawarmas: { nombre: ['shawarma'], max: 8 },
@@ -157,7 +161,7 @@ export const BARRIOS = [
     },
     faq: [
       { q: '¿De quién son las recetas?', a: 'De nuestra familia: son recetas sirias heredadas que hoy preparamos en la cocina de Vicente López. La historia completa está en «Nuestra historia».' },
-      { q: '¿Llegan hasta La Lucila?', a: 'Sí. La Lucila queda entre {{min}} y {{max}} del local en línea recta, dentro del radio de {{radio}}. La tienda confirma la cobertura con tu dirección y el recorrido.' },
+      { q: '¿Llegan hasta La Lucila?', a: 'Sí. La Lucila queda entre {{min}} y {{max}} del local en línea recta. La tienda confirma la cobertura con tu dirección y el recorrido.' },
       { q: '¿Qué platos se llevan bien para comer en casa?', a: 'En la carta hay, por ejemplo, {{lista:para-llevar}}. Los ves con su descripción en la tienda.' },
     ],
     resenas: [],
@@ -171,11 +175,11 @@ export const BARRIOS = [
     concepto: 'Para reunir',
     acento: 'verde-naranja',
     h1: 'Comida árabe en Martínez: tablas para compartir y catering para eventos',
-    descripcion: 'Tablas para compartir con delivery y catering para eventos con 48 h de anticipación: comida árabe siria en Martínez. Validá tu dirección.',
+    descripcion: 'Comida árabe en Martínez: tablas para compartir y catering para eventos con 48 h de anticipación. La cobertura depende del recorrido: validá tu dirección.',
     h1Base: 'Comida árabe en Martínez: delivery y catering para eventos',
-    descripcionBase: 'Catering de comida árabe en Martínez con 48 horas de anticipación y delivery desde Vicente López. Validá tu dirección en la tienda online.',
+    descripcionBase: 'Catering de comida árabe en Martínez con 48 horas de anticipación. Delivery según el recorrido desde el local: validá tu dirección en la tienda.',
     requiere: { grupos: ['tablas'] },
-    respuesta: 'Sí, hacemos delivery de comida árabe en Martínez.',
+    respuesta: 'Sí, hacemos delivery de comida árabe en Martínez. La cobertura depende del recorrido desde el local: validá tu dirección para confirmar que llegamos a la tuya.',
     grupos: {
       tablas: { ids: ['tabla_celebrar', 'tabla_compartir', 'p1779997050112', 'p1779997171373', 'arabe_clasico'], nombre: ['tabla'], max: 6 },
     },
@@ -200,7 +204,7 @@ export const BARRIOS = [
       { q: '¿Hacen catering en Martínez?', a: 'Sí. El catering cubre {{catering_zona}}; Martínez está en el partido de {{partido}}, en Zona Norte. Consultanos por WhatsApp.' },
       { q: '¿Con cuánta anticipación hay que pedir el catering?', a: '{{catering_anticipacion}}. Para un pedido del día, usá la tienda online.' },
       { q: '¿Qué tablas hay para compartir?', a: 'En la carta hay {{lista:tablas}}. Las ves con foto y precio en la tienda.' },
-      { q: '¿Llega el delivery a todo Martínez?', a: 'Martínez es el más lejano de los siete barrios: su punto más alejado está a {{max}} en línea recta, cerca del borde del radio de {{radio}}. Validá tu dirección en la tienda: la cobertura se confirma con el recorrido.' },
+      { q: '¿Llega el delivery a mi casa en Martínez?', a: 'Depende del recorrido desde el local, no de la distancia en línea recta: Martínez queda entre {{min}} y {{max}} en línea recta, y por calle el camino es más largo. Validá tu dirección en la tienda para confirmar que llegamos a la tuya.' },
     ],
     resenas: [],
     fotos: [],
@@ -218,6 +222,8 @@ export const BARRIOS = [
     descripcionBase: 'Platos árabes a base de garbanzos y verduras con delivery en Núñez desde Vicente López. Consultá ingredientes y validá tu dirección en la tienda.',
     requiere: { ids: ['falafel', 'hummus', 'baba_ganoush'] },
     respuesta: 'Sí, hacemos delivery de comida árabe en Núñez, con platos a base de garbanzos y verduras de nuestra carta.',
+    respuestaBase: 'Sí, hacemos delivery de comida árabe en Núñez desde nuestro local de Vicente López.',
+    conceptoBase: 'Delivery en Núñez',
     accionSecundaria: { texto: 'Consultá ingredientes', destino: 'whatsapp-ingredientes' },
     grupos: {
       garbanzos: { ids: ['falafel', 'sandwich_falafel', 'falafel_mix', 'hummus'], max: 4 },
@@ -235,7 +241,7 @@ export const BARRIOS = [
       { q: '¿Qué platos a base de garbanzos tienen?', a: 'En la carta: {{lista:garbanzos}}.' },
       { q: '¿Y a base de verduras?', a: 'En la carta: {{lista:verduras}}.' },
       { q: '¿Cómo consulto los ingredientes de un plato?', a: 'Cada plato tiene su descripción en la tienda. Si tenés una alergia o una restricción alimentaria, consultá ingredientes por WhatsApp al {{whatsapp}} antes de pedir.' },
-      { q: '¿Núñez está dentro de la zona de delivery?', a: 'Todo Núñez queda dentro del radio de {{radio}}: el punto más cercano está a {{min}} del local y el más lejano a {{max}}, en línea recta. La tienda confirma tu dirección con el recorrido.' },
+      { q: '¿Hacen delivery en Núñez?', a: 'Sí. Núñez queda entre {{min}} y {{max}} del local en línea recta; la tienda confirma la cobertura con tu dirección y el recorrido.' },
     ],
     resenas: [],
     fotos: [],
@@ -248,11 +254,11 @@ export const BARRIOS = [
     concepto: 'Más allá del shawarma',
     acento: 'profundo',
     h1: 'Comida árabe siria en Belgrano: más allá del shawarma',
-    descripcion: 'Yabra, muhammara, mamul, baklava y otras recetas sirias de nuestra carta, con delivery en Belgrano desde Vicente López. Validá tu dirección.',
+    descripcion: 'Yabra, muhammara, baklava y otras recetas sirias de nuestra carta, con delivery en Belgrano. La cobertura depende del recorrido: validá tu dirección.',
     h1Base: 'Comida árabe siria con delivery en Belgrano',
-    descripcionBase: 'Recetas sirias de nuestra carta con delivery en Belgrano desde Vicente López. Validá tu dirección en la tienda online.',
-    requiere: { ids: ['yabra', 'muhammara', 'baklava'], grupos: ['postres'] },
-    respuesta: 'Sí, hacemos delivery de comida árabe en Belgrano. Además del shawarma, la carta tiene otras recetas sirias de nuestra familia, de las entradas a los postres.',
+    descripcionBase: 'Recetas sirias de nuestra carta con delivery en Belgrano. La cobertura depende del recorrido desde el local: validá tu dirección.',
+    requiere: { ids: ['yabra', 'muhammara', 'baklava'] },
+    respuesta: 'Sí, hacemos delivery de comida árabe en Belgrano. La cobertura depende del recorrido desde el local: validá tu dirección para confirmar que llegamos a la tuya.',
     accionSecundaria: { texto: 'Hacer el recorrido', destino: 'recorrido' },
     grupos: {
       entradas: { ids: ['yabra', 'muhammara', 'kibbe_peq', 'benjameli_grd'], max: 4 },
@@ -270,7 +276,7 @@ export const BARRIOS = [
       { q: '¿Qué es la yabra?', a: '{{desc:yabra}}' },
       { q: '¿Qué es la muhammara?', a: '{{desc:muhammara}}' },
       { q: '¿Qué postres árabes tienen?', a: 'En la carta: {{lista:postres}}.' },
-      { q: '¿Desde dónde llega el delivery a Belgrano?', a: 'Desde nuestro local de {{direccion}}. Belgrano queda entre {{min}} y {{max}} en línea recta; la tienda calcula el recorrido con tu dirección.' },
+      { q: '¿Desde dónde llega el delivery a Belgrano?', a: 'Desde nuestro local de {{direccion}}. Belgrano queda entre {{min}} y {{max}} en línea recta, pero la cobertura depende del recorrido por calle: la tienda lo calcula con tu dirección.' },
     ],
     resenas: [],
     fotos: [],

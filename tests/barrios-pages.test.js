@@ -12,7 +12,7 @@ import {accurateEditorialMenu,correctedPreservedPage,deliveryPageDescription,ass
 import {applyEditorialShell} from '../scripts/deploy/editorial-shell.mjs';
 import {BARRIOS} from '../scripts/deploy/barrios-data.mjs';
 import {BARRIO_SLUGS,REDIRECTS,buildBarrioPage,barrioPageProblems,assertBarrioPageClean,barrioNeighbours,barrioMapSvg,
- addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios,safeDescription,barrioUrl,phoneLabel,ADDRESS_NOTE} from '../scripts/deploy/barrios-pages.mjs';
+ addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios,safeDescription,barrioUrl,phoneLabel,ADDRESS_NOTE,barrioContentHash,barrioTitle} from '../scripts/deploy/barrios-pages.mjs';
 
 const GEO=JSON.parse(fs.readFileSync('scripts/deploy/barrios-geo.json','utf8'));
 const menu=()=>accurateEditorialMenu(barriosFixtureMenu());
@@ -114,7 +114,8 @@ describe('datos estructurados y SEO',()=>{
   const descriptions=new Set();
   for(const slug of BARRIO_SLUGS){
    const d=doc(PAGES[slug]),name=GEO.barrios[slug].nombre,url=barrioUrl(M,slug);
-   expect(d.title).toBe('Comida árabe con delivery en '+name+' | SAHTEN Gastronomía Árabe');
+   expect(d.title).toBe('Comida árabe con delivery en '+name+' | SAHTEN');
+   expect(d.title.length,slug).toBeLessThanOrEqual(60);
    const description=d.querySelector('meta[name="description"]').content;
    expect(description.length).toBeLessThanOrEqual(160);expect(description).not.toMatch(/\$\s?\d/);descriptions.add(description);
    expect(d.querySelector('link[rel="canonical"]').href).toBe(url);
@@ -237,7 +238,7 @@ describe('contenido tomado del menú publicado',()=>{
  it('Martínez: dos caminos lado a lado (juntada en casa y evento) y después la grilla de tablas',()=>{
   const d=doc(PAGES.martinez);
   expect(d.querySelector('h1').textContent).toBe('Comida árabe en Martínez: tablas para compartir y catering para eventos');
-  expect(d.querySelector('.barrio-respuesta').textContent).toBe('Sí, hacemos delivery de comida árabe en Martínez.');
+  expect(d.querySelector('.barrio-respuesta').textContent).toBe('Sí, hacemos delivery de comida árabe en Martínez. La cobertura depende del recorrido desde el local: validá tu dirección para confirmar que llegamos a la tuya.');
   expect(sections(PAGES.martinez).slice(0,3)).toEqual(['respuesta','dos-caminos','tablas']);
   const [home,event]=d.querySelectorAll('.barrio-camino');
   expect(home.querySelector('.barrio-camino-pregunta').textContent).toBe('¿Una juntada en casa?');
@@ -386,11 +387,89 @@ describe('página madre /delivery-y-retiro/ y sitemap',()=>{
   expect(xml.match(/<lastmod>2026-12-08T12:00:00.000Z<\/lastmod>/g)).toHaveLength(7);
   expect(xml).toContain('<loc>https://sahten.online/delivery-y-retiro/</loc>');
  });
+ it('control positivo y prueba: el lastmod de los barrios no cambia en cada deploy si el contenido no cambió',()=>{
+  const base=discoveryFiles(M).find(f=>f.path==='sitemap.xml').data,canonical='https://sahten.online/';
+  const lastmod=(xml,slug)=>new RegExp('<loc>https://sahten.online/delivery-y-retiro/'+slug+'/</loc><lastmod>([^<]+)</lastmod>').exec(xml)[1];
+  const day1=new Date('2026-12-08T12:00:00Z'),day2=new Date('2026-12-09T12:00:00Z');
+  // Sin huellas (comportamiento anterior) la fecha cambia en cada armado.
+  const old=sitemapWithBarrios(sitemapWithBarrios(base,canonical,day1),canonical,day2);
+  expect(lastmod(old,'olivos')).toBe(day2.toISOString());
+  const hashes=Object.fromEntries(BARRIO_SLUGS.map(s=>[s,barrioContentHash(buildBarrioPage(M,s,{version:'a'}))]));
+  const first=sitemapWithBarrios(base,canonical,day1,hashes);
+  // Otro deploy con otra versión de recursos pero el mismo contenido: misma huella, misma fecha.
+  const again=Object.fromEntries(BARRIO_SLUGS.map(s=>[s,barrioContentHash(buildBarrioPage(M,s,{version:'b'}))]));
+  expect(again).toEqual(hashes);
+  const second=sitemapWithBarrios(first,canonical,day2,again);
+  for(const s of BARRIO_SLUGS)expect(lastmod(second,s),s).toBe(day1.toISOString());
+  // Cambia un precio: solo esa página se fecha de nuevo.
+  const m=menu();m.products.find(p=>p.id==='shawarma_carne').price=2000;
+  const changed={...again,olivos:barrioContentHash(buildBarrioPage(m,'olivos'))};
+  const third=sitemapWithBarrios(second,canonical,day2,changed);
+  expect(lastmod(third,'olivos')).toBe(day2.toISOString());expect(lastmod(third,'florida')).toBe(day1.toISOString());
+  expect(third.split('<loc>https://sahten.online/delivery-y-retiro/olivos/</loc>').length-1).toBe(1);
+ });
  it('el deploy arma las páginas de barrio, la 404 y _redirects sin cambiar las once rutas conservadas',()=>{
   const deploy=fs.readFileSync('scripts/deploy/sahten-safe-promo-checkout.mjs','utf8');
   for(const piece of ['buildBarrioPage(menu,slug','assertBarrioPageClean(slug,raw)',"root:'../../'","'404.html'","'_redirects'",'addBarriosToDeliveryPage(raw','sitemapWithBarrios('])expect(deploy).toContain(piece);
   const workflow=fs.readFileSync('.github/workflows/sahten-promo-checkout.yml','utf8');
   expect(workflow).toContain('assert.equal(r.preserved.length,11);');
   expect(workflow).toContain('barrioPageProblems(rendered)');
+ });
+});
+
+describe('correcciones del revisor: cobertura, textos según la carta, títulos y <head>',()=>{
+ it('control positivo y prueba: ninguna página afirma que todo el barrio está cubierto',()=>{
+  expect(barrioPageProblems(PAGES.olivos.replace('</main>','<p>Todo Olivos está dentro del radio de 6,5 km.</p></main>')).join()).toContain('cobertura total');
+  for(const slug of BARRIO_SLUGS){
+   const text=mainText(PAGES[slug])+' '+doc(PAGES[slug]).querySelector('meta[name="description"]').content;
+   expect(text,slug).not.toMatch(/\btodo\s+\S+(?:\s+\S+)?\s+(?:est[aá]|queda)\s+dentro|dentro del radio/i);
+   expect(text,slug).not.toMatch(/en todo (?:el barrio|vicente|florida|olivos|la lucila|mart|n[uú]|belgrano)/i);
+  }
+  expect(mainText(PAGES.olivos)).toContain('en línea recta');
+ });
+ it('Martínez y Belgrano: la cobertura depende del recorrido, en la respuesta, la descripción y una pregunta',()=>{
+  for(const [slug,name] of [['martinez','Martínez'],['belgrano','Belgrano']]){
+   const d=doc(PAGES[slug]);
+   expect(d.querySelector('.barrio-respuesta').textContent).toBe('Sí, hacemos delivery de comida árabe en '+name+'. La cobertura depende del recorrido desde el local: validá tu dirección para confirmar que llegamos a la tuya.');
+   expect(d.querySelector('meta[name="description"]').content).toContain('La cobertura depende del recorrido');
+   expect(d.querySelector('[data-seccion="faq"]').textContent).toMatch(/depende del recorrido/i);
+  }
+ });
+ it('control positivo y prueba: sin los platos requeridos, la respuesta y el concepto también usan la versión general',()=>{
+  const olivos=doc(PAGES.olivos);
+  expect(olivos.querySelector('.barrio-concepto').textContent).toBe('Shawarma y combos');
+  expect(olivos.querySelector('.barrio-respuesta').textContent).toContain('los shawarmas, los combos');
+  const m=menu();m.products=m.products.filter(p=>!/shawarma/i.test(p.name));
+  const d=doc(deployed(m,'olivos'));
+  expect(d.querySelector('h1').textContent).toBe('Comida árabe con delivery en Olivos');
+  expect(d.querySelector('.barrio-concepto').textContent).toBe('Delivery en Olivos');
+  expect(d.querySelector('.barrio-respuesta').textContent).toBe('Sí, hacemos delivery de comida árabe en Olivos desde nuestro local de Vicente López.');
+  expect(d.querySelector('[data-seccion="respuesta"]').textContent).not.toMatch(/shawarma/i);
+  const n=menu();n.products=n.products.filter(p=>p.id!=='falafel');
+  const nd=doc(deployed(n,'nunez'));
+  expect(nd.querySelector('.barrio-concepto').textContent).toBe('Delivery en Núñez');
+  expect(nd.querySelector('.barrio-respuesta').textContent).not.toMatch(/garbanzos/);
+  // Belgrano no nombra «mamul» en textos de arriba salvo que lo exija.
+  const belgrano=BARRIOS.find(b=>b.slug==='belgrano'),required=[...(belgrano.requiere.ids||[])];
+  for(const field of ['h1','descripcion','respuesta','concepto'])if(/mamul/i.test(belgrano[field]))expect(required.some(id=>id.startsWith('mamul_')),field).toBe(true);
+  expect(doc(PAGES.belgrano).querySelector('meta[name="description"]').content).not.toMatch(/mamul/i);
+ });
+ it('control positivo y prueba: títulos de hasta 60 caracteres con comida árabe, delivery, el barrio y SAHTEN',()=>{
+  expect(('Comida árabe con delivery en La Lucila | SAHTEN Gastronomía Árabe').length).toBeGreaterThan(60);
+  const vl=BARRIOS.find(b=>b.slug==='vicente-lopez'),name=vl.nombre;
+  vl.nombre='Vicente López y alrededores de la costa';
+  try{expect(()=>buildBarrioPage(M,'vicente-lopez')).toThrow('más de 60');}finally{vl.nombre=name;}
+  for(const b of BARRIOS){
+   const title=barrioTitle(b);
+   expect(title.length,title).toBeLessThanOrEqual(60);
+   for(const word of ['Comida árabe','delivery',b.nombre,'SAHTEN'])expect(title).toContain(word);
+  }
+ });
+ it('control positivo y prueba: importes y palabras prohibidas también se revisan en <title> y descripciones',()=>{
+  const withDesc=(html,text)=>html.replace(/(<meta name="description" content=")[^"]*/,(_,start)=>start+text);
+  expect(barrioPageProblems(withDesc(PAGES.olivos,'Envío desde $1.500 en Olivos')).join()).toContain('importe en el título o la descripción');
+  expect(barrioPageProblems(PAGES.olivos.replace(/<title>[^<]*/,'<title>Pedido mínimo bajo | SAHTEN')).join()).toContain('condición de envío o un mínimo');
+  expect(barrioPageProblems(PAGES.olivos.replace(/(<meta property="og:description" content=")[^"]*/,'$1Opción vegana')).join()).toContain('vegana');
+  for(const slug of BARRIO_SLUGS)expect(barrioPageProblems(PAGES[slug]),slug).toEqual([]);
  });
 });

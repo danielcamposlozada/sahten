@@ -9,7 +9,7 @@ import {INDEXNOW_KEY} from './indexnow.mjs';
 import {assertCatalogPreserved,catalogFingerprint} from './catalog-integrity.mjs';
 import {buildEditorialHome,assertHomeStructuredData,accurateEditorialMenu,correctedPreservedPage,assertDeliveryPageClean,deliveryPageDescription,editorialAssetVersion,editorialSitemap} from './editorial-home.mjs';
 import {applyEditorialShell} from './editorial-shell.mjs';
-import {BARRIO_SLUGS,REDIRECTS,buildBarrioPage,assertBarrioPageClean,addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios} from './barrios-pages.mjs';
+import {BARRIO_SLUGS,REDIRECTS,buildBarrioPage,assertBarrioPageClean,barrioContentHash,addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios} from './barrios-pages.mjs';
 import {localDateParts,scheduleMatches,activeCampaigns} from '../../src/core/promotions.js';
 import {salesPaused} from '../../src/core/sales-availability.js';
 import {parseStorefrontCart,storefrontCartKey,storefrontCartLabel} from '../../src/online/storefront.js';
@@ -59,7 +59,7 @@ async function run(){
  const vite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
  let storefront,menu,homepage,descriptions,deliveryPage;
  const infoPages=new Map();
- const barrioPages=new Map();
+ const barrioPages=new Map(),barrioHashes={};
  let notFoundPage;
  try{
   const [{buildIndexHtml},{publishedMenuWithLiveCatalog},seo,{serviceHoursPageScript},{buildSitePages}]=await Promise.all([
@@ -109,6 +109,7 @@ async function run(){
   for(const slug of BARRIO_SLUGS){
    const raw=buildBarrioPage(menu,slug,{version:editorialAssetVersion});
    assertBarrioPageClean(slug,raw);
+   barrioHashes[slug]=barrioContentHash(raw);
    barrioPages.set(barrioFile(slug),applyEditorialShell(raw,{...shell,page:'barrio',root:'../../',hoursScript}));
   }
   notFoundPage=applyEditorialShell(buildNotFoundPage(menu,{version:editorialAssetVersion}),{...shell,page:'404',root:'/',hoursScript});
@@ -143,7 +144,7 @@ async function run(){
  await fs.writeFile(path.join(output,'editorial','home.js'),helpers+'\n'+state.replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')+'\n'+runtime);
  await fs.writeFile(path.join(output,INDEXNOW_KEY+'.txt'),INDEXNOW_KEY);
  await fs.writeFile(path.join(output,'index.html'),homepage);
- await fs.writeFile(path.join(output,'sitemap.xml'),sitemapWithBarrios(editorialSitemap(assets.get('/sitemap.xml').toString('utf8'),menu.site.seo.url),menu.site.seo.url));
+ await fs.writeFile(path.join(output,'sitemap.xml'),sitemapWithBarrios(editorialSitemap(assets.get('/sitemap.xml').toString('utf8'),menu.site.seo.url),menu.site.seo.url,new Date(),barrioHashes));
  await fs.writeFile(path.join(output,'pedir/index.html'),storefront);
  for(const [file,html] of infoPages)await fs.writeFile(path.join(output,file),html);
  for(const [file,html] of barrioPages){await fs.mkdir(path.dirname(path.join(output,file)),{recursive:true});await fs.writeFile(path.join(output,file),html);}

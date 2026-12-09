@@ -3,6 +3,7 @@
 // y todo lo comercial (platos, precios, fotos, horarios, beneficios, catering, historia) del menú publicado al armar.
 // La cabecera y el pie comunes los pone applyEditorialShell (editorial-shell.mjs), igual que en las demás páginas.
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import {JSDOM} from 'jsdom';
 import {BARRIOS} from './barrios-data.mjs';
 import {buildSeo,brandHeadTags,publicProductDescription,seoServiceHoursText} from '../../src/online/seo.js';
@@ -184,12 +185,14 @@ function fill(text,ctx,menu){
  });
  return empty?'':out;
 }
+/** Textos de arriba: si faltan los platos que nombran, se usa la versión general (no se promete lo que no hay en la carta). */
 function headline(menu,barrio,ctx){
+ const full={h1:barrio.h1,description:barrio.descripcion,respuesta:barrio.respuesta,concepto:barrio.concepto};
  const req=barrio.requiere;
- if(!req)return {h1:barrio.h1,description:barrio.descripcion};
+ if(!req)return full;
  const ids=visibleProducts(menu).map(p=>p.id);
  const ok=(req.ids||[]).every(id=>ids.includes(id))&&(req.grupos||[]).every(g=>(ctx.groups[g]||[]).length);
- return ok?{h1:barrio.h1,description:barrio.descripcion}:{h1:barrio.h1Base,description:barrio.descripcionBase};
+ return ok?full:{h1:barrio.h1Base||barrio.h1,description:barrio.descripcionBase||barrio.descripcion,respuesta:barrio.respuestaBase||barrio.respuesta,concepto:barrio.conceptoBase||barrio.concepto,base:true};
 }
 
 // ── Piezas ──
@@ -213,8 +216,10 @@ const PHOTO_VARIANTS=['grilla','tablas','para-llevar'];
 const productList=(menu,products,variant,offset=0,heroId='')=>(products=PHOTO_VARIANTS.includes(variant)&&heroId?products.filter(p=>p.id!==heroId):products).length?'<ul class="platos platos--'+variant+'">'+products.map((p,i)=>productItem(menu,p,{variant,index:i+offset})).join('')+'</ul>':'';
 const sectionTag=(name,inner,{id=name,hidden=false,cls=''}={})=>'<section class="barrio-seccion barrio-seccion--'+name+(cls?' '+cls:'')+'" id="'+id+'" data-seccion="'+name+'"'+(hidden?' hidden':'')+'>'+inner+'</section>';
 
-function secondaryAction(menu,barrio,ctx){
+function secondaryAction(menu,barrio,ctx,head={}){
  const a=barrio.accionSecundaria;if(!a)return '';
+ // Con la versión general (faltan los platos que nombra), no se ofrece ir a la sección de esos platos.
+ if(head.base&&!['como-llegar','whatsapp-catering','whatsapp-ingredientes','historia','mapa'].includes(a.destino))return '';
  const wa=waNumber(menu);
  const href={
   'como-llegar':menu.store?.address?mapsLink(menu.store.address):'',
@@ -227,9 +232,9 @@ function secondaryAction(menu,barrio,ctx){
 
 const SECTIONS={
  respuesta(menu,barrio,ctx,head){
-  const text='<p class="barrio-concepto">'+esc(barrio.concepto)+'</p><h1>'+esc(head.h1)+'</h1>'
-   +'<p class="barrio-respuesta">'+esc(barrio.respuesta)+'</p>'
-   +'<div class="barrio-acciones">'+button(ROOT+'pedir/',barrio.botonPrincipal||'Pedí ahora')+secondaryAction(menu,barrio,ctx)+'</div>'
+  const text='<p class="barrio-concepto">'+esc(head.concepto)+'</p><h1>'+esc(head.h1)+'</h1>'
+   +'<p class="barrio-respuesta">'+esc(head.respuesta)+'</p>'
+   +'<div class="barrio-acciones">'+button(ROOT+'pedir/',barrio.botonPrincipal||'Pedí ahora')+secondaryAction(menu,barrio,ctx,head)+'</div>'
    +'<p class="barrio-aviso-chico">'+esc(ADDRESS_NOTE)+'</p>';
   const hero=ctx.hero;
   if(!hero)return sectionTag('respuesta',text,{id:'inicio-barrio'});
@@ -256,7 +261,8 @@ const SECTIONS={
  mapa(menu,barrio,ctx){
   const {geo,tokens}=ctx,t=barrio.textos.mapa||{},variant=t.variante||'normal';
   const where=geo.contieneLocal?'El local de SAHTEN (Roca 1489) está dentro de '+barrio.nombre:barrio.nombre+' aparece resaltado '+tokens.rumbo+' del local de SAHTEN (Roca 1489)';
-  const desc=where+', con los barrios vecinos en tono suave y el radio de '+tokens.radio+' marcado con una línea punteada. '
+  // El círculo es una referencia en línea recta: la zona la decide el recorrido por calle (src/core/delivery.js).
+  const desc=where+', con los barrios vecinos en tono suave y un círculo punteado de referencia de '+tokens.radio+' en línea recta. '
    +(geo.contieneLocal||!tokens.min?'El punto más lejano del barrio está a '+tokens.max:barrio.nombre+' queda entre '+tokens.min+' y '+tokens.max)+' del local en línea recta.';
   const svg=barrioMapSvg({focus:barrio.slug,id:'mapa-'+barrio.slug,title:'Mapa de '+barrio.nombre+' y el local de SAHTEN',desc});
   // Sin «punto más cercano» cuando redondea a 0 km y el local no está en el barrio (Florida).
@@ -269,7 +275,7 @@ const SECTIONS={
   return sectionTag('mapa','<h2>'+esc(t.titulo||'Dónde queda '+barrio.nombre)+'</h2>'
    +'<figure class="barrio-mapa barrio-mapa--'+variant+'">'+svg+'<figcaption>'
    +'<dl class="barrio-distancias">'+facts.map(([v,l])=>'<div><dt>'+esc(l)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'
-   +'<p>Distancias en línea recta desde el local; la tienda confirma con el recorrido. Todo '+esc(barrio.nombre)+' está dentro del radio de '+esc(tokens.radio)+'.</p>'
+   +'<p>Distancias en línea recta desde el local; la tienda confirma con el recorrido. El círculo punteado marca '+esc(tokens.radio)+' en línea recta, solo como referencia: la cobertura depende del recorrido por calle hasta tu dirección.</p>'
    +'</figcaption></figure>',{cls:'barrio-seccion--mapa-'+variant});
  },
  horarios(menu,barrio){
@@ -346,7 +352,9 @@ export function barrioUrl(menu,slug){
  const canonical=buildSeo(menu).canonical,base=canonical.endsWith('/')?canonical:canonical+'/';
  return new URL('delivery-y-retiro/'+slug+'/',base).href;
 }
-export const barrioTitle=barrio=>'Comida árabe con delivery en '+barrio.nombre+' | '+BARRIO_SITE_NAME;
+// Títulos de hasta 60 caracteres: «comida árabe», «delivery», el barrio y SAHTEN (con la marca completa no entran todos).
+export const BARRIO_TITLE_MAX=60;
+export const barrioTitle=barrio=>'Comida árabe con delivery en '+barrio.nombre+' | SAHTEN';
 
 /** HTML de /delivery-y-retiro/<slug>/ antes de la cabecera común (editorial-shell.mjs pone cabecera y pie). */
 export function buildBarrioPage(menu,slug,{version=''}={}){
@@ -369,7 +377,10 @@ export function buildBarrioPage(menu,slug,{version=''}={}){
  breadcrumb['@id']=url+'#migas';
  const meta=(key,content,property)=>content?'<meta '+(property?'property':'name')+'="'+key+'" content="'+esc(content)+'">':'';
  const v=version?'?v='+encodeURIComponent(version):'';
- const body=barrio.secciones.map(name=>{const build=SECTIONS[name];if(!build)throw new Error('Sección desconocida «'+name+'» en '+slug);return build(menu,barrio,ctx,head);}).join('');
+ let body=barrio.secciones.map(name=>{const build=SECTIONS[name];if(!build)throw new Error('Sección desconocida «'+name+'» en '+slug);return build(menu,barrio,ctx,head);}).join('');
+ // Un botón a una sección de la misma página que no se armó (por ejemplo, sin shawarmas en la carta) no se publica.
+ body=body.replace(/<a class="barrio-boton barrio-boton--secundario" href="#([a-z-]+)">[\s\S]*?<\/a>/g,(link,id)=>body.includes('id="'+id+'"')?link:'');
+ if(title.length>BARRIO_TITLE_MAX)throw new Error('Título de '+slug+' con más de '+BARRIO_TITLE_MAX+' caracteres: '+title);
  return '<!DOCTYPE html>\n<html lang="es">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
   +'<title>'+esc(title)+'</title>\n'+meta('description',head.description)+'\n<link rel="canonical" href="'+esc(url)+'">\n'
   +meta('og:type','website',true)+meta('og:title',title,true)+meta('og:description',head.description,true)+meta('og:url',url,true)+meta('og:image',seo.image,true)+meta('og:locale','es_AR',true)+'\n'
@@ -392,8 +403,13 @@ export function barrioPageProblems(html,{address='Roca 1489'}={}){
   const text=copy.textContent.replace(/\s+/g,' ');
   if(AMOUNT.test(text))problems.push('hay un importe fuera del precio de un plato');
   if(COMMERCIAL.test(text))problems.push('anuncia una condición general de envío o un mínimo');
-  const claim=FORBIDDEN_CLAIMS.exec(text+' '+d.title+' '+(d.querySelector('meta[name="description"]')?.content||''));
+  // El <title> y las descripciones (meta, Open Graph, Twitter) se revisan igual que el cuerpo.
+  const meta=[d.title,...[...d.head.querySelectorAll('meta[content]')].filter(el=>/description|title/i.test(el.getAttribute('name')||el.getAttribute('property')||'')).map(el=>el.getAttribute('content'))].join(' · ');
+  if(AMOUNT.test(meta))problems.push('hay un importe en el título o la descripción');
+  if(COMMERCIAL.test(meta))problems.push('el título o la descripción anuncian una condición de envío o un mínimo');
+  const claim=FORBIDDEN_CLAIMS.exec(text+' '+meta);
   if(claim)problems.push('afirma «'+claim[0]+'»');
+  if(/\btodo\s+(?:el\s+barrio|vicente l[oó]pez|florida|olivos|la lucila|mart[ií]nez|n[uú][ñn]ez|belgrano)\s+(?:est[aá]|queda)\s+dentro/i.test(text+' '+meta))problems.push('afirma cobertura total del barrio (la decide el recorrido)');
   const head=[...d.head.querySelectorAll('title,meta[content],script[type="application/ld+json"]')].map(el=>el.textContent+' '+(el.getAttribute('content')||'')).join(' ');
   const name=FAMILY_NAMES.exec(text+' '+head+' '+[...main.querySelectorAll('img[alt]')].map(i=>i.alt).join(' '));
   if([...d.querySelectorAll('main img')].some(i=>PROTECTED_PHOTO.test(i.getAttribute('src')||''))||main.querySelector('video'))problems.push('usa una foto protegida o un video');
@@ -423,7 +439,7 @@ export function assertBarrioPageClean(slug,html){
 /** Bloque «Barrios donde repartimos» de la página madre /delivery-y-retiro/ (se reemplaza en cada deploy). */
 export function barriosIndexMarkup(){
  const svg=barrioMapSvg({id:'mapa-barrios',title:'Mapa de los siete barrios donde reparte SAHTEN',
-  desc:'Los siete barrios alrededor del local de SAHTEN en Roca 1489, Vicente López: '+joinList(BARRIOS.map(b=>b.nombre))+'. Todos quedan dentro del radio de '+km(GEO.radioActivoKm)+', marcado con una línea punteada.'});
+  desc:'Los siete barrios alrededor del local de SAHTEN en Roca 1489, Vicente López: '+joinList(BARRIOS.map(b=>b.nombre))+'. El círculo punteado marca '+km(GEO.radioActivoKm)+' en línea recta, como referencia: la cobertura depende del recorrido por calle.'});
  const items=BARRIOS.map(b=>{const g=GEO.barrios[b.slug];return '<li><a href="'+b.slug+'/"><strong>'+esc(b.nombre)+'</strong><span>'+esc(/Ciudad Autónoma/.test(g.partido)?'CABA':'Partido de '+g.partido)+' · '+esc(g.contieneLocal?'acá está el local':distanceRange(g))+'</span><em>'+esc(b.concepto)+'</em></a></li>';}).join('');
  return '<section class="barrios-madre" id="barrios" data-barrios-madre><h2>Barrios donde repartimos</h2>'
   +'<p>Repartimos en estos siete barrios alrededor del local. Cada página muestra la distancia en línea recta y lo propio del barrio; la tienda confirma la cobertura, el costo de envío y el mínimo con tu dirección.</p>'
@@ -468,12 +484,30 @@ export function redirectsFile(){
  return '# Rutas viejas que devolvían la portada con 200 (auditoría SEO del 08/12/2026)\n'+REDIRECTS.map(([from,to])=>from+' '+to+' 301').join('\n')+'\n';
 }
 
-/** Suma (o actualiza) las páginas de barrio en el sitemap conservado, con la fecha de este armado. */
-export function sitemapWithBarrios(xml,canonical,changedAt=new Date()){
+/** Huella del contenido de una página de barrio, sin la versión de los recursos (?v=…), para fechar el sitemap. */
+export function barrioContentHash(html){
+ return createHash('sha256').update(String(html).replace(/\?v=[^"'\s>]*/g,'')).digest('hex').slice(0,16);
+}
+/**
+ * Suma (o actualiza) las páginas de barrio en el sitemap conservado. `hashes` = {slug: barrioContentHash(html)}:
+ * si la huella guardada en el sitemap anterior (comentario sahten-hash) es la misma, se conserva su lastmod;
+ * si cambió el contenido, o no había huella, la fecha es la de este armado.
+ */
+export function sitemapWithBarrios(xml,canonical,changedAt=new Date(),hashes={}){
  const base=canonical.endsWith('/')?canonical:canonical+'/';
- const urls=BARRIO_SLUGS.map(slug=>new URL('delivery-y-retiro/'+slug+'/',base).href);
- let out=xml.replace(/<url>[\s\S]*?<\/url>/g,block=>urls.includes(/<loc>([^<]+)<\/loc>/.exec(block)?.[1])?'':block);
- const blocks=urls.map(u=>'<url><loc>'+esc(u)+'</loc><lastmod>'+changedAt.toISOString()+'</lastmod></url>').join('');
+ const urls=BARRIO_SLUGS.map(slug=>[slug,new URL('delivery-y-retiro/'+slug+'/',base).href]);
+ const previous=new Map();
+ let out=xml.replace(/<url>[\s\S]*?<\/url>/g,block=>{
+  const loc=/<loc>([^<]+)<\/loc>/.exec(block)?.[1],hit=urls.find(([,u])=>u===loc);
+  if(!hit)return block;
+  previous.set(loc,{lastmod:/<lastmod>([^<]+)<\/lastmod>/.exec(block)?.[1],hash:/<!--sahten-hash:([0-9a-f]+)-->/.exec(block)?.[1]});
+  return '';
+ });
+ const blocks=urls.map(([slug,u])=>{
+  const before=previous.get(u),hash=hashes[slug]||'';
+  const lastmod=hash&&before?.hash===hash&&before.lastmod?before.lastmod:changedAt.toISOString();
+  return '<url><loc>'+esc(u)+'</loc><lastmod>'+lastmod+'</lastmod>'+(hash?'<!--sahten-hash:'+hash+'-->':'')+'</url>';
+ }).join('');
  if(!out.includes('</urlset>'))throw new Error('sitemap.xml sin </urlset>');
  return out.replace('</urlset>',blocks+'</urlset>');
 }

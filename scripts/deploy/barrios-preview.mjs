@@ -14,7 +14,7 @@ import path from 'node:path';
 import {createServer} from 'vite';
 import {accurateEditorialMenu,buildEditorialHome,correctedPreservedPage,deliveryPageDescription,editorialAssetVersion} from './editorial-home.mjs';
 import {applyEditorialShell} from './editorial-shell.mjs';
-import {BARRIO_SLUGS,buildBarrioPage,assertBarrioPageClean,addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios} from './barrios-pages.mjs';
+import {BARRIO_SLUGS,buildBarrioPage,assertBarrioPageClean,barrioContentHash,addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios} from './barrios-pages.mjs';
 import {parseStorefrontCart,storefrontCartKey,storefrontCartLabel} from '../../src/online/storefront.js';
 
 const args=process.argv.slice(2),flag=name=>{const i=args.indexOf(name);return i>=0?args[i+1]:'';};
@@ -34,7 +34,7 @@ try{
  const homeFooter=home.match(/<footer\b[\s\S]*?<\/footer>/)[0];
  const shell={homeFooter,version:editorialAssetVersion,cartStorageKey:storefrontCartKey(menu,'https://sahten.online/')};
  const mark=html=>fixture?html.replace(/<body([^>]*)>/,'<body$1>'+NOTICE):html;
- const files=new Map();
+ const files=new Map(),hashes={};
  files.set('index.html',applyEditorialShell(home,{...shell,page:'home'}));
  const delivery=buildSitePages(menu).find(p=>p.path==='delivery-y-retiro/index.html').data;
  const fixed=correctedPreservedPage('delivery-y-retiro',delivery,{opening,delivery:seo.seoServiceHoursText(menu,'delivery'),schema:seo.seoServiceSchema(menu),description:deliveryPageDescription(menu)});
@@ -42,6 +42,7 @@ try{
  for(const slug of BARRIO_SLUGS){
   const raw=buildBarrioPage(menu,slug,{version:editorialAssetVersion});
   assertBarrioPageClean(slug,raw);
+  hashes[slug]=barrioContentHash(raw);
   files.set('delivery-y-retiro/'+slug+'/index.html',mark(applyEditorialShell(raw,{...shell,page:'barrio',root:'../../'})));
  }
  // En producción la 404 usa rutas desde la raíz («/»); en la vista previa de revisión, relativas a la carpeta.
@@ -49,7 +50,7 @@ try{
  files.set('404.html',mark(applyEditorialShell(buildNotFoundPage(menu,{version:editorialAssetVersion,root:notFoundRoot}),{...shell,page:'404',root:notFoundRoot})));
  files.set('_redirects',redirectsFile());
  const sitemap=seo.discoveryFiles(menu).find(f=>f.path==='sitemap.xml').data;
- files.set('sitemap.xml',sitemapWithBarrios(sitemap,menu.site.seo.url));
+ files.set('sitemap.xml',sitemapWithBarrios(sitemap,menu.site.seo.url,new Date(),hashes));
  if(real)for(const [file,html] of files){
   const local=file.endsWith('.html')&&[...html.matchAll(/\s(?:href|src)="(\/[^/"][^"]*|\/)"/g)].map(m=>m[1]);
   if(local?.length)throw new Error('Ruta interna con «/» inicial en '+file+': '+local.slice(0,3).join(', '));
