@@ -29,6 +29,24 @@
 
 ---
 
+## 2026-12-09 — Publicación de #172 (pin) y #173 (orden de turnos); horario de viernes y sábado; pin a b10ab796 — Claude (Claude Code, director)
+
+- **Fecha y agente:** 09/12/2026 01:06 a 01:35 (hora de Buenos Aires), Claude (Claude Code).
+- **Pedido del dueño:** «haz el cambio de horario tu y publica la web» (09/12/2026 01:06).
+- **Hecho:**
+  1. Horario de delivery: viernes y sábado de 18:00 a 22:45, cambiado desde la app de escritorio (Ajustes › Negocio › Horarios y delivery). Guardado en `store_service_hours` el 09/12/2026 04:14 UTC; el resto no cambió. La configuración de delivery (`active`, `promotionsEnabled` y `stackWithPayment` en true) no cambió: se comparó con el servidor.
+  2. #173 se mergeó en #172 y #172 se mergeó a `main` (`e9671ea`). El primer CI falló en `tests/sync-progress.test.js`, que es inestable (ver la entrada del 1/12); al reintentarlo, quedó en verde.
+  3. Workflow 48228588904: package y deploy en success; rollback salteado. «Publicar instaladores» solo corrió `prepare`.
+  4. En vivo, `/delivery-y-retiro/` muestra «Vie: 12:00 a 15:00 y 18:00 a 22:45», con el mediodía primero.
+  5. Nuevo `canonical_deployment`: `b10ab796-2c8a-4f75-bc8b-a90bca96939d` (09/12/2026 04:31 UTC).
+- **Esta rama (`fix/pin-b10ab796`):** actualiza el pin del deploy a `b10ab796`. Sin esto, el próximo deploy falla en «Exigir misma producción de origen». Mergearla publica la web, así que conviene mergearla junto con el próximo cambio web y con OK del dueño.
+- **Problema conocido:** cada deploy cambia el `canonical_deployment`, así que el pin queda viejo después de cada publicación. Habría que automatizarlo (por ejemplo, que el workflow lea el canonical vigente con el token oficial y exija que coincida con el último deploy confirmado). Queda para decidir con el dueño.
+- **Agregado (01:45):** el dueño pidió aplicar la descripción de la portada con los 7 barrios («do it», 09/12/2026 01:39) y confirmó que el horario está bien (la apertura de viernes y sábado cierra a las 22:30 y el delivery sigue hasta las 22:45).
+  - **Hallazgo:** la portada no toma `site` del editor de la app ni de la tabla `menus`. `publishedMenuWithLiveCatalog` usa el `site` del menu.json conservado (pin). Por eso cambiar «Descripción para buscadores» en la app no llega a la portada. En `menus` sigue «…delivery en CABA y Zona Norte»; en el menu.json conservado, «…delivery en Olivos, Martínez, Belgrano y Núñez».
+  - **Qué se hizo:** `HOME_SEO_DESCRIPTION` en `scripts/deploy/editorial-home.mjs`, que `accurateEditorialMenu` aplica a `site.seo.description`. El menu.json publicado la arrastra a los deploys siguientes. Prueba nueva: `tests/home-seo-description.test.js` (4/4; con control positivo, sin el cambio fallan 2).
+  - **En la app:** Claude cambió también «Descripción para buscadores» en el editor (Tienda online › Sitio web), con el mismo texto, para que coincidan. Ese cambio no se publicó con «Publicar catálogo en la tienda».
+  - **Problema de documentación:** la indicación al dueño de que el cambio en la app «entra en el próximo deploy» era incorrecta. Los ajustes de `site` (SEO, textos del sitio) solo cambian en la web con el flujo de exportar archivos o con un cambio en el deploy.
+
 ## 2026-12-09 — Publicación de #169, #170 y #171 e indexación; pin del deploy a 1f41f019 — Claude (Claude Code, director)
 
 - **Fecha y agente:** 08/12/2026 23:48 a 09/12/2026 00:30 (hora de Buenos Aires), Claude (Claude Code), sesión directora.

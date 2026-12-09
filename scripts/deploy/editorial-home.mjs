@@ -32,8 +32,15 @@ export function deliveryZoneWithoutAmounts(text){
 // Párrafo de texto libre (pages.js solo emite texto y <br>): los botones o enlaces que siguen no son parte de la zona.
 const plainParagraph=el=>el.tagName==='P'&&[...el.children].every(c=>c.tagName==='BR');
 const textWithBreaks=p=>{const c=p.cloneNode(true);c.querySelectorAll('br').forEach(br=>br.replaceWith('\n'));return c.textContent;};
+/**
+ * Descripción de la portada para buscadores, aprobada por el dueño el 09/12/2026 (los 7 barrios de reparto).
+ * La portada toma `site` del menu.json conservado (publishedMenuWithLiveCatalog), no del editor de la app,
+ * así que el cambio se aplica acá; el menu.json publicado lo arrastra a los deploys siguientes.
+ */
+export const HOME_SEO_DESCRIPTION='Comida árabe casera en Vicente López: shawarma, fatay y recetas sirias. Retiro en Roca 1489 o delivery a Florida, Olivos, La Lucila, Martínez, Núñez y Belgrano.';
 export function accurateEditorialMenu(source){
  const menu=structuredClone(source);
+ if(menu.site?.seo)menu.site.seo.description=HOME_SEO_DESCRIPTION;
  menu.site.productDescriptions=descriptionRegistry;
  const faq=menu.site?.faq?.items||[];
  for(const item of faq){
