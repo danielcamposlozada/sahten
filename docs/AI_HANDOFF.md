@@ -29,6 +29,37 @@
 
 ---
 
+## 2026-12-09 — Publicación de #169, #170 y #171 e indexación; pin del deploy a 1f41f019 — Claude (Claude Code, director)
+
+- **Fecha y agente:** 08/12/2026 23:48 a 09/12/2026 00:30 (hora de Buenos Aires), Claude (Claude Code), sesión directora.
+- **Objetivo solicitado:** el dueño autorizó en el chat («publica», 08/12/2026 23:48) publicar la ficha Restaurant, el hero rotativo y las páginas de barrio, y pidió seguir con las tareas de indexación.
+- **Estado inicial observado:** el `canonical_deployment` de Cloudflare era `f78b49e0` = pin. CI de `c27dbff` en verde (test y package). La versión 0.4.59 ya estaba publicada, así que el merge no dispara instaladores.
+- **Qué se hizo:**
+  1. #170 y #169 pasaron de borrador a listos. #170 se mergeó en `feat/seo-portada-restaurant` (`a86dec0`, árbol idéntico a `c27dbff`). Con CI en verde, #169 se mergeó a `main` (`80fbc51`). #171 quedó como merged automáticamente.
+  2. Workflow «Checkout de promociones verificado», run 48216764850: package y deploy en success. La verificación en producción y el aviso a IndexNow pasaron; el rollback se salteó. «Publicar instaladores» corrió solo `prepare` (release, tests y publish salteados).
+  3. Nuevo `canonical_deployment`: `1f41f019-f15a-4ae0-b093-b14e25680d41` (09/12/2026 02:59 UTC).
+  4. Verificado en vivo desde el navegador:
+     - Portada: un solo h1, 4 placas (inicio, delivery, promo-weekly-meals, promo-central-tables), carrusel `is-ready` y un `#restaurant-schema`.
+     - Las 7 páginas de barrio dan 200 con su H1 y `/no-existe-sahten/` da 404.
+     - El sitemap tiene 12 URLs, 7 de barrios.
+     - Las redirecciones de `/delivery` y `/historia` se verificaron en el workflow (desde el navegador solo se ven como redirección opaca).
+  5. Rich Results Test:
+     - Portada: 6 elementos válidos (Empresas locales 1, Organización 1, Vídeos 4). Restaurant tiene un solo aviso no crítico: falta `priceRange`, que es opcional y queda sin publicar porque es un dato comercial que decide el dueño.
+     - `/delivery-y-retiro/martinez/`: rutas de exploración (BreadcrumbList) válidas.
+  6. Search Console (propiedad `sc-domain:sahten.online`):
+     - Se reenvió `https://sahten.online/sitemap.xml` (el envío anterior era del 5/11, leído el 8/12 con 5 páginas).
+     - Se pidió indexación de las 7 páginas de barrio y de la portada (8 solicitudes, todas confirmadas). Martínez figuraba como «Google no reconoce esta URL»; las otras, como «Descubierta: actualmente sin indexar».
+- **Archivos modificados en esta rama (`fix/pin-1f41f019`):** `scripts/deploy/sahten-safe-promo-checkout.mjs` (`SOURCE_DEPLOYMENT_ID` y `PINNED_URL`) y `.github/workflows/sahten-promo-checkout.yml` (aserción `sourceDeploymentId`). Sin esto, el próximo deploy falla en «Exigir misma producción de origen».
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas:** ver la descripción del PR.
+- **Estado de publicación o despliegue:** la web está publicada (`1f41f019`). Esta rama no está publicada: mergearla a `main` dispara el workflow, porque toca `paths` del deploy. Hacerlo solo con OK del dueño y junto con el próximo cambio web, o sola si el dueño lo pide.
+- **Resumen:** Implementado: pin nuevo · Probado: ver PR · Publicado: web de #169/#170/#171 · Pendiente: merge del pin, medir la indexación.
+- **Instrucciones para continuar:**
+  - En 3 a 7 días, revisar en Search Console (Páginas, Sitemaps) que se lean las 12 URLs y que las 7 de barrio pasen a «Indexada».
+  - En 8 a 12 semanas, medir impresiones por barrio en Rendimiento, filtrando la página `/delivery-y-retiro/`.
+  - Pendientes del dueño: cargar reseñas y fotos por barrio (`barrios-data.mjs`) y decidir si se publica `priceRange`.
+  - Bug menor de la app: después de guardar una campaña, la interfaz queda en «Validando y guardando en el servidor…» aunque el RPC devuelve 200 y la base se actualiza.
+
 ## 2026-12-08 — Integración: hero rotativo (#171) dentro de páginas de barrio (#170) — Claude (Claude Code, director)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), sesión directora.
