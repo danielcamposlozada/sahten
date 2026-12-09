@@ -8,7 +8,7 @@ import {buildSite} from '../src/online/site.js';
 import {buildSitePages} from '../src/online/pages.js';
 import {buildSeo,renderSeoHead,seoServiceSchema} from '../src/online/seo.js';
 import {sahtenOpeningHours} from '../src/delivery/preset.js';
-import {accurateEditorialMenu,buildEditorialHome} from '../scripts/deploy/editorial-home.mjs';
+import {accurateEditorialMenu,buildEditorialHome,assertHomeStructuredData} from '../scripts/deploy/editorial-home.mjs';
 import {applyEditorialShell} from '../scripts/deploy/editorial-shell.mjs';
 
 const BARRIOS=['Belgrano','Núñez','Florida','Vicente López','Olivos','Martínez','La Lucila'];
@@ -123,5 +123,40 @@ describe('preguntas frecuentes (FAQPage) en la portada publicada por el deploy',
   const d=new JSDOM(await deployedHome(menu,head+extra)).window.document;
   expect(faqOf(d)).toHaveLength(1);
   expect(faqOf(d)[0].data.mainEntity.length).toBe(visibleFaq(d).length);
+ });
+});
+
+// Control de la portada final (lo llaman buildEditorialHome y el deploy, después de la cabecera común).
+const withExtraLd=(html,data,{id=''}={})=>html.replace('</head>','<script type="application/ld+json"'+(id?' id="'+id+'"':'')+'>'+JSON.stringify(data)+'</script></head>');
+describe('control de datos estructurados de la portada final',()=>{
+ it('acepta la portada real del deploy y la portada sin seoHead',async()=>{
+  const menu=menuFor(),head=renderSeoHead(menu),html=await deployedHome(menu,head);
+  expect(assertHomeStructuredData(head,html)).toMatchObject({restaurants:1,restaurantIds:1,faqs:1});
+  expect(assertHomeStructuredData('',await buildEditorialHome(menu,{seoHead:''}))).toMatchObject({restaurants:0,faqs:0});
+ });
+ it('falla si el seoHead traía ficha Restaurant y la portada final no la tiene',async()=>{
+  const menu=menuFor(),withoutSchema=await buildEditorialHome(menu,{seoHead:''});
+  expect(()=>assertHomeStructuredData(renderSeoHead(menu),withoutSchema)).toThrow(/se perdió la ficha Restaurant/);
+ });
+ it('falla con dos fichas Restaurant, con una fuera del <head> o sin id, y con dos FAQPage',async()=>{
+  const menu=menuFor(),head=renderSeoHead(menu),html=await deployedHome(menu,head);
+  const restaurant={'@context':'https://schema.org','@type':'Restaurant',name:'Copia'};
+  expect(()=>assertHomeStructuredData(head,withExtraLd(html,restaurant))).toThrow(/hay 2 fichas Restaurant/);
+  const moved=html.replace(/<script type="application\/ld\+json" id="restaurant-schema">[\s\S]*?<\/script>/,'').replace('</body>','<script type="application/ld+json" id="restaurant-schema">'+JSON.stringify(restaurant)+'</script></body>');
+  expect(()=>assertHomeStructuredData(head,moved)).toThrow(/no está en el <head>/);
+  const noId=html.replace('id="restaurant-schema"','');
+  expect(()=>assertHomeStructuredData(head,noId)).toThrow(/no está en el <head>/);
+  expect(()=>assertHomeStructuredData(head,withExtraLd(html,{'@context':'https://schema.org','@type':'FAQPage',mainEntity:[]}))).toThrow(/hay 2 FAQPage/);
+ });
+ it('la verificación posterior a publicar del workflow exige exactamente un id="restaurant-schema" en la portada',async()=>{
+  const workflow=fs.readFileSync('.github/workflows/sahten-promo-checkout.yml','utf8');
+  const line=workflow.split('\n').find(l=>l.includes("page==='home'")&&l.includes('restaurant-schema'));
+  expect(line).toBeDefined();
+  const count=html=>(html.match(/id="restaurant-schema"/g)||[]).length;
+  expect(line).toContain('(html.match(/id="restaurant-schema"/g)||[]).length!==1');
+  const menu=menuFor(),head=renderSeoHead(menu),html=await deployedHome(menu,head);
+  expect(count(html)).toBe(1);
+  expect(count(await buildEditorialHome(menu,{seoHead:''}))).toBe(0);
+  expect(count(withExtraLd(html,{'@type':'Restaurant'},{id:'restaurant-schema'}))).toBe(2);
  });
 });

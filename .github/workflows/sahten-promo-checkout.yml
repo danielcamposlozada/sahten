@@ -196,6 +196,7 @@ jobs:
             const html=await response.text();
             if(!response.ok||!html.includes('data-editorial-shell="'+page+'"')||!html.includes('data-editorial-menu')||!html.includes(page==='pedir'?'function parseStorefrontCart':'data-editorial-cart-storage'))throw new Error('No se verificó '+url.pathname);
             if(analyticsMeasurementId&&!html.includes('data-measurement-id="'+analyticsMeasurementId+'"'))throw new Error('No se verificó GA4 en '+url.pathname);
+            if(page==='home'&&(html.match(/id="restaurant-schema"/g)||[]).length!==1)throw new Error('La portada publicada no tiene exactamente una ficha Restaurant (id="restaurant-schema")');
           }));
           NODE
               then
