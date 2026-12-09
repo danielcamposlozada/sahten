@@ -42,45 +42,69 @@ export function editorialLoyaltyMarkup(menu,programs=[],shopHref='pedir/'){
    +(allMenu?'':'<ul>'+products.map(product=>'<li>'+editorialEscape(product.name)+'</li>').join('')+'</ul>')+'</div></details><a class="combo-cta" href="'+editorialEscape(shopHref)+(allMenu?'':'?beneficio='+encodeURIComponent(p.id))+'#pedido">'+(allMenu?'Ver la carta ↗':'Ver productos del beneficio ↗')+'</a></article>';
  }).join('');
 }
-// Hero rotativo de la portada (08/12/2026): precio con el formato de /menu/ y promoción de las tablas.
-// La página es estática: el navegador decide con la hora de Buenos Aires (motor de src/core/promotions.js) si la campaña
-// está vigente o empieza dentro de su anticipo (advertising.advanceDays, como el anuncio del ticket). Texto e importes salen
-// de la configuración publicada; nada se escribe a mano.
-export const HERO_TABLES_CAMPAIGN='central-tables';
-export function editorialPrice(menu,n){
- let shown=String(n);try{shown=Number(n).toLocaleString(menu.store?.currency?.locale||'es-AR');}catch(e){/* idioma no soportado: número simple */}
- return (menu.store?.currency?.symbol||'$')+shown;
+// Hero rotativo de la portada (08/12/2026). La página es estática: el navegador decide, con la hora de Buenos Aires y el
+// motor de src/core/promotions.js, qué campañas públicas se anuncian. Una placa por campaña: vigente según su calendario
+// o, si el anuncio está habilitado, dentro de su anticipo (advertising.advanceDays, igual que el ticket) como «Se viene».
+// Fuera de fecha o apagada, la placa no existe. Texto, productos y fotos salen de la configuración y del menú.
+const HERO_PROTECTED=/banner-tortas|banner-plato|catering-mesa/;
+function heroUpcoming(c,now){
+ const days=c.advertising.advanceDays==null?4:Math.max(0,Math.min(14,Number(c.advertising.advanceDays)||0));
+ for(let d=1;d<=days;d++){const check=new Date(Number(now)+d*86400000);if(scheduleMatches(c.schedule,check))return localDateParts(check).iso;}
+ return null;
 }
-export function editorialHeroPromo(menu,now=new Date()){
- if(menu.config?.enabled===false||menu.config?.showPrices===false||menu.promotions?.enabled!==true)return null;
- const c=(menu.promotions.campaigns||[]).find(x=>x?.id===HERO_TABLES_CAMPAIGN);
- if(!c||c.enabled!==true||c.kind!=='public'||(c.channels&&!c.channels.includes('online')))return null;
- const products=(menu.products||[]).filter(p=>c.productIds?.includes(p.id)&&!p.retired&&!p.upsellOnly&&!salesPaused(p,Number(now)));
- if(!products.length)return null;
- const active=activeCampaigns(menu.promotions,now,'online').some(x=>x.id===c.id);
- const days=c.advertising?.enabled!==true?0:c.advertising.advanceDays==null?4:Math.max(0,Math.min(14,Number(c.advertising.advanceDays)||0));
- let startsOn=null;
- for(let d=1;!active&&!startsOn&&d<=days;d++){const check=new Date(Number(now)+d*86400000);if(scheduleMatches(c.schedule,check))startsOn=localDateParts(check).iso;}
- if(!active&&!startsOn)return null;
- return {campaign:c,products,active,startsOn};
+export function editorialHeroPromos(menu,now=new Date()){
+ if(menu.config?.enabled===false||menu.config?.showPrices===false||menu.promotions?.enabled!==true)return [];
+ const active=new Set(activeCampaigns(menu.promotions,now,'online').map(c=>c.id));
+ return (menu.promotions.campaigns||[]).filter(c=>c&&c.enabled===true&&c.kind==='public'&&c.advertising?.enabled===true&&(!c.channels||c.channels.includes('online'))).map(c=>{
+  // En el orden de la campaña.
+  const products=(Array.isArray(c.productIds)?c.productIds:[]).map(id=>(menu.products||[]).find(p=>p.id===id)).filter(p=>p&&!p.retired&&!p.upsellOnly&&!salesPaused(p,Number(now)));
+  if(!products.length)return null;
+  const on=active.has(c.id),startsOn=on?null:heroUpcoming(c,now);
+  return on||startsOn?{campaign:c,products,active:on,startsOn}:null;
+ }).filter(Boolean).sort((a,b)=>Number(b.active)-Number(a.active)||String(a.startsOn||'').localeCompare(String(b.startsOn||''))||(Number(b.campaign.priority)||0)-(Number(a.campaign.priority)||0)||String(a.campaign.id).localeCompare(String(b.campaign.id)));
 }
 const HERO_WEEKDAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 export function editorialHeroDate(iso){
  const [y,m,d]=String(iso).split('-').map(Number);
  return HERO_WEEKDAYS[new Date(Date.UTC(y,m-1,d)).getUTCDay()]+' '+String(d).padStart(2,'0')+'/'+String(m).padStart(2,'0');
 }
-export function editorialHeroPromoMarkup(menu,now=new Date(),shopHref='pedir/'){
- const promo=editorialHeroPromo(menu,now);
- if(!promo)return '';
- const {campaign:c,products,active,startsOn}=promo;
- const message=String(c.advertising?.enabled===true&&c.advertising.message||'').trim();
+/** Nombre corto del indicador: la parte del nombre de la campaña antes de « · ». */
+export const editorialHeroShortName=name=>String(name||'').split(/\s+·\s+/)[0].trim()||String(name||'');
+export function editorialHeroPromoSlide({campaign:c,products,active,startsOn},shopHref='pedir/'){
+ const message=String(c.advertising?.message||'').trim();
  // Los porcentajes del mensaje se destacan tal como están escritos en la campaña.
  const emphasis=t=>editorialEscape(t).replace(/(?:hasta\s+)?\d+(?:[.,]\d+)?\s?%/gi,'<strong>$&</strong>');
  const kicker=active?'PROMOCIÓN VIGENTE':'SE VIENE · DESDE EL '+editorialHeroDate(startsOn).toUpperCase();
  const href=active?shopHref+'?beneficio='+encodeURIComponent(c.id)+'#pedido':shopHref+'#pedido/'+encodeURIComponent(products[0].category||'');
+ const shown=[...products.filter(p=>p.image&&!HERO_PROTECTED.test(p.image)),...products.filter(p=>!p.image||HERO_PROTECTED.test(p.image))].slice(0,3);
+ const rest=products.length-shown.length;
  return '<div class="hero-slide-copy"><p class="eyebrow hero-anim" data-hero-promo-state="'+(active?'active':'upcoming')+'">'+editorialEscape(kicker)+'</p>'
   +'<h2 class="hero-anim">'+editorialEscape(c.name)+'</h2>'
   +(message?'<p class="hero-promo-message hero-anim">'+emphasis(message)+'</p>':'')
-  +'<a class="button primary hero-anim" href="'+editorialEscape(href)+'">'+(active?'Elegir tablas':'Ver las tablas')+' <span aria-hidden="true">↗</span></a></div>'
-  +'<ul class="hero-promo-products" aria-label="Productos de la promoción">'+products.map((p,i)=>'<li class="hero-anim" style="--d:'+(i+3)+'">'+(p.image&&!/banner-tortas|banner-plato|catering-mesa/.test(p.image)?'<img src="'+editorialEscape(p.image)+'" width="160" height="160" loading="lazy" decoding="async" alt="">':'')+'<span>'+editorialEscape(p.name)+'</span></li>').join('')+'</ul>';
+  +'<p class="hero-actions hero-anim"><a class="button primary" href="'+editorialEscape(href)+'">'+(active?'Elegir productos':'Ver productos')+' <span aria-hidden="true">↗</span></a></p></div>'
+  +'<ul class="hero-promo-products" aria-label="Productos de la promoción">'+shown.map((p,i)=>'<li class="hero-anim" style="--d:'+(i+3)+'">'
+   +(p.image&&!HERO_PROTECTED.test(p.image)?'<img src="'+editorialEscape(p.image)+'" width="160" height="160" loading="lazy" decoding="async" alt="">':'<span class="hero-promo-noimg" aria-hidden="true"></span>')
+   +'<span>'+editorialEscape(p.name)+'</span></li>').join('')
+  +(rest>0?'<li class="hero-promo-more hero-anim">y '+rest+' más</li>':'')+'</ul>';
+}
+/**
+ * Fondo y diagramación de cada placa visible, en el orden real del carrusel (incluido el paso de la última a la primera):
+ * dos placas seguidas nunca comparten fondo ni diagramación. Solo colores de marca: naranja, verde, crema y verde oscuro.
+ * La primera es el hero de siempre (naranja, imagen a la derecha). Delivery va en verde. Las promos toman el primer tono
+ * y la primera diagramación que no repitan la placa anterior ni, si es la última, la primera.
+ */
+export const HERO_SURFACES=['cream','deep','orange','green'];
+export const HERO_LAYOUTS=['right','left','stack'];
+export function editorialHeroLayout(kinds){
+ const fixed={inicio:{surface:['orange'],layout:['right']},delivery:{surface:['green'],layout:['left','right']}};
+ const out=[];
+ kinds.forEach((kind,i)=>{
+  const opts=fixed[kind]||{surface:HERO_SURFACES,layout:HERO_LAYOUTS};
+  const prev=out[i-1],first=i===kinds.length-1&&i>0?out[0]:null;
+  // Verde y verde oscuro cuentan como el mismo fondo: tampoco van seguidos.
+  const same=(a,b,key)=>key==='surface'?(a==='deep'?'green':a)===(b==='deep'?'green':b):a===b;
+  const ok=(v,key)=>(!prev||!same(prev[key],v,key))&&(!first||!same(first[key],v,key));
+  out.push({surface:opts.surface.find(v=>ok(v,'surface'))||opts.surface[0],layout:opts.layout.find(v=>ok(v,'layout'))||opts.layout[0]});
+ });
+ return out;
 }

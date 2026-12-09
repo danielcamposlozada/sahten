@@ -17,14 +17,20 @@ const CATEGORY=[
  [/^shawarma_|^sandwich_|^p1779299917243$/,'Sandwich'],
  [/^baklava$|^mamul_|^torta_|^p1780324945477$/,'Postres'],
 ];
-// Las únicas fotos de platos del repositorio son las portadas de los videos (verticales). La vista previa las recorta a 4:3
-// en /preview/<id>.svg (scripts/deploy/home-preview.mjs), para que el hero tenga la proporción de una foto de producto.
-export const HERO_FIXTURE_PHOTOS={tabla_celebrar:'celebrar.jpg',tabla_compartir:'compartir.jpg',p1779997050112:'compartir.jpg',p1779299917243:'supermix.jpg'};
-const PHOTO=Object.fromEntries(Object.keys(HERO_FIXTURE_PHOTOS).map(id=>[id,'/preview/'+id+'.svg']));
+// Fotos reales de producto (800×600, las mismas del menú publicado). No están en el repositorio: la vista previa las copia
+// desde la carpeta que se le indique (scripts/deploy/home-preview.mjs) a /preview/<id>.jpg. Nunca portadas de video.
+export const HERO_FIXTURE_PHOTOS=['tabla_celebrar','tabla_compartir','p1779299917243','shawarma_carne','falafel','fatay','yabra'];
+const PHOTO=Object.fromEntries(HERO_FIXTURE_PHOTOS.map(id=>[id,'/preview/'+id+'.jpg']));
 
 export const HERO_FIXTURE_CAMPAIGN={id:'central-tables',name:'Tablas para compartir · Fines de semana centrales',kind:'public',enabled:true,
  extraPercent:5,priority:30,channels:['online','mostrador'],schedule:{type:'central_weekends'},productIds:['tabla_celebrar','p1779997050112'],
  advertising:{enabled:true,placement:['ticket','cart'],message:'Segundo y tercer viernes y sábado · Hasta 15% en tablas seleccionadas',advanceDays:4}};
+
+// Segunda campaña habilitada en producción (auditoría del 04/11/2026: 15 % total, lunes a miércoles). Nombre y mensaje
+// de INITIAL_CAMPAIGNS (src/core/promotions.js); productos DE PRUEBA. Anticipo: 4, el valor que publica menuJson por defecto.
+export const HERO_FIXTURE_WEEKLY={id:'weekly-meals',name:'Lunes a miércoles · Platos seleccionados',kind:'public',enabled:true,
+ extraPercent:5,priority:20,channels:['online','mostrador'],schedule:{type:'weekly',weekdays:[1,2,3]},productIds:['shawarma_carne','p1779299917243','falafel','yabra'],
+ advertising:{enabled:true,placement:['ticket','cart'],message:'Hasta 15% en platos seleccionados',advanceDays:4}};
 
 export function heroFixtureMenu(){
  const site=buildSite({...structuredClone(conserved),enabled:true,orderPage:true},{historia:true,familia:true});
@@ -34,7 +40,7 @@ export function heroFixtureMenu(){
   store:{name:'Sahten',address:'General Julio Argentino Roca 1489, Vicente López',whatsapp:'5491123937295',openingHours:sahtenOpeningHours(),currency:{symbol:'$',locale:'es-AR'}},
   config:{enabled:true},products,
   payments:{methods:{efectivo:true,transferencia:true,mercadopago:true},benefit:{enabled:true,percent:10,channels:{online:true}}},
-  promotions:{enabled:true,version:1,campaigns:[structuredClone(HERO_FIXTURE_CAMPAIGN)]},
+  promotions:{enabled:true,version:1,campaigns:[structuredClone(HERO_FIXTURE_CAMPAIGN),structuredClone(HERO_FIXTURE_WEEKLY)]},
   delivery:{enabled:true,hours:sahtenDeliveryHours()},
   site,
  };

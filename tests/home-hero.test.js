@@ -1,20 +1,20 @@
 // Hero rotativo de la portada (pedido del dueño, 08/12/2026). El hero de siempre sigue siendo la primera placa (mismo LCP);
-// se suman delivery en los 7 barrios (mapa SVG + CSS, sin tarifas ni mínimos), las tablas del menú y la promoción de tablas,
-// que el navegador muestra solo cuando corresponde por calendario y anticipo (hora de Buenos Aires).
+// se suman delivery en los 7 barrios (mapa SVG + CSS, sin tarifas ni mínimos) y una placa por cada campaña pública que el
+// navegador muestra solo cuando corresponde por calendario y anticipo (hora de Buenos Aires). Sin placa suelta de tablas.
 import {describe,it,expect} from 'vitest';
 import {JSDOM} from 'jsdom';
 import fs from 'node:fs';
 import {accurateEditorialMenu,buildEditorialHome,publishedAmount} from '../scripts/deploy/editorial-home.mjs';
 import {applyEditorialShell} from '../scripts/deploy/editorial-shell.mjs';
-import {editorialHeroPromo,editorialHeroPromoMarkup} from '../src/online/editorial-state.js';
+import {editorialHeroPromos,editorialHeroPromoSlide,editorialHeroLayout} from '../src/online/editorial-state.js';
 import {localDateParts,scheduleMatches,activeCampaigns} from '../src/core/promotions.js';
 import {salesPaused} from '../src/core/sales-availability.js';
-import {heroFixtureMenu,HERO_FIXTURE_CAMPAIGN} from './home-hero-fixture.js';
+import {heroFixtureMenu,HERO_FIXTURE_CAMPAIGN,HERO_FIXTURE_WEEKLY} from './home-hero-fixture.js';
 
 const SLUGS=['vicente-lopez','florida','olivos','la-lucila','martinez','nunez','belgrano'];
 const NAMES=['Vicente López','Florida','Olivos','La Lucila','Martínez','Núñez','Belgrano'];
 const PROTECTED=/banner-tortas|banner-plato|catering-mesa/;
-// Hora de Buenos Aires (UTC-3, sin horario de verano). Diciembre de 2026: viernes 4 (1.º), 11 (2.º) y 18 (3.º).
+// Hora de Buenos Aires (UTC-3, sin horario de verano). Diciembre de 2026: viernes 4 (1.º), 11 (2.º) y 18 (3.º); martes 8; jueves 3 y 10.
 const ba=s=>new Date(s+'-03:00');
 const menuFor=(change=m=>m)=>{const m=heroFixtureMenu();change(m);return accurateEditorialMenu(m);};
 async function home(menu=menuFor()){
@@ -42,6 +42,7 @@ describe('hero rotativo: primera placa',()=>{
   expect(img.getAttribute('alt')).toBe(table.name);
   expect(img.getAttribute('fetchpriority')).toBe('high');
   expect(img.hasAttribute('loading')).toBe(false);
+  expect(img.getAttribute('src')).not.toMatch(/editorial\/(celebrar|compartir|supermix|tutorial)\.jpg/);
   expect(hero.querySelector('a.button').getAttribute('href')).toBe('#menu');
   expect(hero.querySelector('a.button').textContent).toContain('Explorá la carta');
  });
@@ -54,6 +55,18 @@ describe('hero rotativo: primera placa',()=>{
  });
 });
 
+describe('hero rotativo: la foto de la primera placa',()=>{
+ it('es la foto del producto tabla_celebrar del menú, nunca una portada de video del repositorio',async()=>{
+  const photo='https://dtnbokdrxojdcvguuidk.supabase.co/storage/v1/object/public/fotos/tabla-celebrar-prueba.jpg';
+  const d=docOf(await home(menuFor(m=>{m.products.find(p=>p.id==='tabla_celebrar').image=photo;})));
+  expect(d.querySelector('.hero .hero-image>img').getAttribute('src')).toBe(photo);
+  const posters=fs.readdirSync('media/sahten-editorial').filter(f=>/\.jpg$/.test(f));
+  expect(posters).toEqual(expect.arrayContaining(['celebrar.jpg','compartir.jpg','supermix.jpg','tutorial.jpg']));
+  const hero=d.getElementById('inicio').outerHTML;
+  for(const f of posters)expect(hero).not.toContain('editorial/'+f);
+ });
+});
+
 describe('hero rotativo: carrusel accesible',()=>{
  it('región de carrusel etiquetada, placas como grupos, pausar/anterior/siguiente e indicadores desde el armado',async()=>{
   const d=docOf(await home()),root=d.getElementById('inicio');
@@ -61,29 +74,28 @@ describe('hero rotativo: carrusel accesible',()=>{
   expect(root.getAttribute('aria-roledescription')).toBe('carrusel');
   expect(root.getAttribute('aria-label')).toBeTruthy();
   const slides=[...root.querySelectorAll('[data-hero-slide]')];
-  expect(slides.map(s=>s.dataset.heroSlide)).toEqual(['inicio','delivery','tablas','promo']);
+  expect(slides.map(s=>s.dataset.heroSlide)).toEqual(['inicio','delivery']);
   for(const s of slides){expect(s.getAttribute('role')).toBe('group');expect(s.getAttribute('aria-roledescription')).toBe('placa');expect(s.getAttribute('aria-label')).toBeTruthy();}
   expect(root.querySelector('[data-hero-toggle]').textContent).toContain('Pausar');
   expect(root.querySelector('[data-hero-prev]').getAttribute('aria-label')).toBe('Placa anterior');
   expect(root.querySelector('[data-hero-next]').getAttribute('aria-label')).toBe('Placa siguiente');
-  // La promoción no se ve sin el reloj del navegador: el armado deja tres indicadores.
+  // Las promociones no se ven sin el reloj del navegador: el armado deja dos indicadores.
   const dots=[...root.querySelectorAll('[data-hero-dots] .hero-dot')];
-  expect(dots.map(b=>b.getAttribute('aria-label'))).toEqual(['Placa 1 de 3: Una mesa, muchas historias','Placa 2 de 3: Delivery en 7 barrios','Placa 3 de 3: Las tablas']);
+  expect(dots.map(b=>b.getAttribute('aria-label'))).toEqual(['Placa 1 de 2: Una mesa, muchas historias','Placa 2 de 2: Delivery en 7 barrios']);
   expect(dots[0].getAttribute('aria-current')).toBe('true');
  });
- it('sin JavaScript: el aviso «hero-js» es lo único que activa la superposición y la promoción queda oculta y vacía',async()=>{
+ it('sin JavaScript: el aviso «hero-js» es lo único que activa la superposición y no hay placas de promoción',async()=>{
   const d=docOf(await home()),root=d.getElementById('inicio');
   const inline=root.querySelector('script:not([src])');
   expect(inline.textContent).toBe("document.documentElement.classList.add('hero-js')");
   const css=fs.readFileSync('media/sahten-editorial/production.css','utf8');
   expect(css).toContain('.hero-controls{display:none}');
   expect(css).toMatch(/\.hero-js \.hero-slide\{position:absolute;inset:0/);
-  const promo=root.querySelector('[data-hero-promo]');
-  expect(promo.hidden).toBe(true);expect(promo.innerHTML).toBe('');
+  expect(root.querySelector('[data-hero-slide^="promo"]')).toBeNull();
  });
  it('con «reducir movimiento» el CSS apaga animaciones y la barra de tiempo (sin barra no hay avance automático)',()=>{
   const css=fs.readFileSync('media/sahten-editorial/production.css','utf8');
-  expect(css).toContain('@media(prefers-reduced-motion:reduce){.hero-rotator *,.hero-rotator *::before{animation:none!important;transition:none!important}.hero-progress{display:none}}');
+  expect(css).toContain('@media(prefers-reduced-motion:reduce){.hero-rotator *,.hero-rotator *::before{animation:none!important;transition:none!important}.hero-progress{display:none}.hero-map-tilt{transform:none!important}}');
   // El hero de siempre solo se mueve con transform (sin opacidad): no demora el LCP.
   const entrance=css.match(/@keyframes hero-up\{[^}]*\}[^}]*\}/)[0];
   expect(entrance).not.toContain('opacity');
@@ -105,6 +117,16 @@ describe('hero rotativo: delivery en los 7 barrios',()=>{
   expect(map.querySelector('.hero-map-pin').textContent).toBe('SAHTEN');
   expect(map.querySelector('.is-home').dataset.barrio).toBe('vicente-lopez');
   expect(slide.querySelectorAll('.hero-map-layer').length).toBeGreaterThan(1);
+  // Recorridos animados del local a cada barrio, barrio levantado y rótulos con la distancia máxima en línea recta.
+  const geo=JSON.parse(fs.readFileSync('scripts/deploy/barrios-geo.json','utf8')).barrios;
+  expect([...map.querySelectorAll('.hero-map-routes path')].map(p=>p.dataset.barrio).sort()).toEqual(SLUGS.filter(s=>s!=='vicente-lopez').sort());
+  expect(map.querySelectorAll('.hero-map-lift use')).toHaveLength(7);
+  for(const slug of SLUGS){
+   const label=map.querySelector('.hero-map-label[data-barrio="'+slug+'"]');
+   expect(label.querySelector('a').getAttribute('href')).toBe('delivery-y-retiro/'+slug+'/');
+   expect(label.querySelector('a').getAttribute('tabindex')).toBe('-1');
+   expect(label.querySelector('small').textContent).toBe('hasta '+geo[slug].maxKm.toLocaleString('es-AR',{maximumFractionDigits:1})+' km del local');
+  }
   // Criterio del dueño (08/12/2026), igual que las páginas de barrio: botón «Pedí ahora» y aviso en letra chica.
   const cta=slide.querySelector('.hero-actions a.button');
   expect(cta.textContent.trim()).toBe('Pedí ahora ↗');
@@ -120,10 +142,14 @@ describe('hero rotativo: delivery en los 7 barrios',()=>{
   const text=d.querySelector('[data-hero-slide="delivery"]').textContent;
   expect(text).not.toMatch(publishedAmount);
   // «el mínimo» se nombra (sin cifra) en el aviso chico; lo que no puede haber es un importe o una condición general.
-  expect(text).not.toMatch(/\$|\d+\s?km|tarifa|env[ií]os?\s+(gratis|sin cargo)|costo/i);
-  const promo=editorialHeroPromoMarkup(menuFor(),ba('2026-12-11T20:00:00'));
-  expect(promo).not.toMatch(publishedAmount);
-  expect(promo).not.toMatch(/m[ií]nimo|tarifa|env[ií]os?\s+gratis/i);
+  expect(text).not.toMatch(/\$|tarifa|env[ií]os?\s+(gratis|sin cargo)|costo/i);
+  // Las únicas cifras son las distancias en línea recta de los rótulos (y el 7 del título).
+  expect(text.replace(/hasta \d+(,\d)? km del local/g,'').replace('LLEGAMOS A 7','')).not.toMatch(/\d/);
+  for(const p of editorialHeroPromos(menuFor(),ba('2026-12-08T15:00:00'))){
+   const promo=editorialHeroPromoSlide(p);
+   expect(promo).not.toMatch(publishedAmount);
+   expect(promo).not.toMatch(/m[ií]nimo|tarifa|env[ií]os?\s+gratis/i);
+  }
  });
  it('control positivo del chequeo de importes: la misma expresión detecta una tarifa escrita en la placa',async()=>{
   const d=docOf(await home()),slide=d.querySelector('[data-hero-slide="delivery"]');
@@ -133,33 +159,15 @@ describe('hero rotativo: delivery en los 7 barrios',()=>{
  it('si el delivery está apagado en el menú, no hay placa de delivery',async()=>{
   const d=docOf(await home(menuFor(m=>{m.delivery.enabled=false;})));
   expect(d.querySelector('[data-hero-slide="delivery"]')).toBeNull();
-  expect(d.querySelectorAll('[data-hero-dots] .hero-dot')).toHaveLength(2);
+  expect(d.querySelectorAll('[data-hero-dots] .hero-dot')).toHaveLength(1);
  });
 });
 
-describe('hero rotativo: las tablas',()=>{
- it('nombre, foto y precio de las dos tablas salen del menú; foto diferida; enlace a su categoría de la tienda',async()=>{
-  const menu=menuFor(m=>{m.products.find(p=>p.id==='tabla_compartir').price=43210;}),d=docOf(await home(menu));
-  const cards=[...d.querySelectorAll('[data-hero-slide="tablas"] .hero-table')];
-  expect(cards.map(a=>a.dataset.homeProduct)).toEqual(['tabla_compartir','tabla_celebrar']);
-  for(const a of cards){
-   const p=menu.products.find(x=>x.id===a.dataset.homeProduct);
-   expect(a.querySelector('h3').textContent).toBe(p.name);
-   const img=a.querySelector('img');
-   expect(img.getAttribute('src')).toBe(p.image);
-   expect(img.getAttribute('loading')).toBe('lazy');
-   expect(a.getAttribute('href')).toBe('pedir/#pedido/'+encodeURIComponent(p.category));
-  }
-  expect(cards[0].querySelector('.hero-table-price').textContent).toBe('$43.210');
-  expect(cards[1].querySelector('.hero-table-price').textContent).toBe('$1.000');
- });
- it('una tabla retirada no aparece; sin tablas no hay placa; con precios ocultos no hay precio',async()=>{
-  let d=docOf(await home(menuFor(m=>{m.products.find(p=>p.id==='tabla_compartir').retired=true;})));
-  expect([...d.querySelectorAll('.hero-table')].map(a=>a.dataset.homeProduct)).toEqual(['tabla_celebrar']);
-  d=docOf(await home(menuFor(m=>{m.products=m.products.filter(p=>!p.id.startsWith('tabla_'));})));
-  expect(d.querySelector('[data-hero-slide="tablas"]')).toBeNull();
-  d=docOf(await home(menuFor(m=>{m.config.showPrices=false;})));
-  expect(d.querySelector('.hero-table-price')).toBeNull();
+describe('hero rotativo: sin placa suelta de tablas',()=>{
+ it('no hay placa «Las tablas» (pedido del dueño): las tablas solo aparecen dentro de su promoción',async()=>{
+  const d=docOf(await home()),root=d.getElementById('inicio');
+  expect(root.querySelector('[data-hero-slide="tablas"],.hero-tables,.hero-table')).toBeNull();
+  expect(root.textContent).not.toContain('LAS tablas');
  });
 });
 
@@ -170,72 +178,105 @@ describe('hero rotativo: fotos reservadas',()=>{
   expect(d.querySelector('.benefit-photos').innerHTML).toMatch(/banner-tortas/);
   expect(d.querySelector('.catering-photo').getAttribute('src')).toMatch(/catering-mesa/);
  });
- it('aunque una tabla del menú traiga una de esas fotos, el hero no la usa',async()=>{
-  const menu=menuFor(m=>{m.products.find(p=>p.id==='tabla_compartir').image='editorial/banner-plato.webp';m.products.find(p=>p.id==='p1779997050112').image='editorial/catering-mesa.webp';});
-  const d=docOf(await home(menu));
-  expect(d.getElementById('inicio').outerHTML).not.toMatch(PROTECTED);
-  expect(editorialHeroPromoMarkup(menu,ba('2026-12-11T20:00:00'))).not.toMatch(PROTECTED);
+ it('aunque un producto de una promoción traiga una de esas fotos, el hero no la usa',async()=>{
+  const menu=menuFor(m=>{m.products.find(p=>p.id==='tabla_celebrar').image='editorial/banner-plato.webp';m.products.find(p=>p.id==='p1779997050112').image='editorial/catering-mesa.webp';});
+  const html=editorialHeroPromos(menu,ba('2026-12-11T20:00:00')).map(p=>editorialHeroPromoSlide(p)).join('');
+  expect(html).toContain('Tabla para Celebrar');
+  expect(html).not.toMatch(PROTECTED);
  });
 });
 
-describe('hero rotativo: promoción de las tablas según calendario y anticipo',()=>{
- const promoAt=(when,change)=>editorialHeroPromoMarkup(menuFor(change),ba(when));
- it('2.º viernes: vigente, con el nombre y el mensaje de la campaña y el enlace al beneficio',()=>{
-  const html=promoAt('2026-12-11T20:00:00');
-  const d=docOf('<div>'+html+'</div>');
-  expect(d.querySelector('[data-hero-promo-state]').dataset.heroPromoState).toBe('active');
-  expect(d.querySelector('h2').textContent).toBe(HERO_FIXTURE_CAMPAIGN.name);
-  expect(d.querySelector('.hero-promo-message').textContent).toBe(HERO_FIXTURE_CAMPAIGN.advertising.message);
-  expect(d.querySelector('.hero-promo-message strong').textContent).toBe('Hasta 15%');
-  expect(d.querySelector('a').getAttribute('href')).toBe('pedir/?beneficio=central-tables#pedido');
-  expect([...d.querySelectorAll('.hero-promo-products span')].map(s=>s.textContent)).toEqual(['Tabla para Celebrar','Promo Compartir para Dos']);
-  expect(promoAt('2026-12-19T13:00:00')).toContain('PROMOCIÓN VIGENTE'); // 3.er sábado
+describe('hero rotativo: una placa por campaña pública, según calendario y anticipo',()=>{
+ const ids=(when,change)=>editorialHeroPromos(menuFor(change),ba(when)).map(p=>p.campaign.id+(p.active?'':'@'+p.startsOn));
+ it('«Lunes a miércoles» un martes sí (vigente); central-tables el 2.º viernes sí (vigente)',()=>{
+  expect(ids('2026-12-08T15:00:00')).toEqual(['weekly-meals','central-tables@2026-12-11']);
+  expect(ids('2026-12-11T20:00:00')).toEqual(['central-tables','weekly-meals@2026-12-14']);
+  expect(ids('2026-12-19T13:00:00')).toContain('central-tables'); // 3.er sábado
  });
- it('1.er viernes: no aparece (el 2.º viernes está a 7 días y el anticipo es de 4)',()=>{
-  expect(promoAt('2026-12-04T20:00:00')).toBe('');
-  expect(promoAt('2026-12-05T20:00:00')).toBe('');
-  expect(promoAt('2026-12-25T20:00:00')).toBe(''); // 4.º viernes
+ it('central-tables el 1.er viernes no: el 2.º viernes está a 7 días y el anticipo es de 4',()=>{
+  expect(ids('2026-12-04T20:00:00')).not.toContain('central-tables');
+  expect(ids('2026-12-04T20:00:00').some(x=>x.startsWith('central-tables'))).toBe(false);
+  expect(ids('2026-12-25T20:00:00').some(x=>x.startsWith('central-tables'))).toBe(false); // 4.º viernes
  });
- it('anticipo: el martes 8 anuncia «desde el viernes 11/12»; con 2 días de anticipo, todavía no; con 7, el 1.er viernes sí',()=>{
-  const html=promoAt('2026-12-08T15:00:00');
-  expect(html).toContain('data-hero-promo-state="upcoming"');
-  expect(html).toContain('SE VIENE · DESDE EL VIERNES 11/12');
-  expect(html).not.toContain('beneficio=');
-  expect(editorialHeroPromo(menuFor(),ba('2026-12-08T15:00:00')).startsOn).toBe('2026-12-11');
-  expect(promoAt('2026-12-08T15:00:00',m=>{m.promotions.campaigns[0].advertising.advanceDays=2;})).toBe('');
-  expect(promoAt('2026-12-04T20:00:00',m=>{m.promotions.campaigns[0].advertising.advanceDays=7;})).toContain('DESDE EL VIERNES 11/12');
-  // Sin anuncio habilitado no hay anticipo: solo los días de la campaña.
-  expect(promoAt('2026-12-08T15:00:00',m=>{m.promotions.campaigns[0].advertising.enabled=false;})).toBe('');
-  expect(promoAt('2026-12-11T20:00:00',m=>{m.promotions.campaigns[0].advertising.enabled=false;})).toContain('PROMOCIÓN VIGENTE');
+ it('«Lunes a miércoles» un jueves no está vigente; con anticipo de 4 días se anuncia «desde el lunes», con 3 o menos no aparece',()=>{
+  expect(ids('2026-12-10T15:00:00')).not.toContain('weekly-meals');
+  expect(ids('2026-12-10T15:00:00')).toContain('weekly-meals@2026-12-14');
+  const short=m=>{m.promotions.campaigns[1].advertising.advanceDays=3;};
+  expect(ids('2026-12-10T15:00:00',short).some(x=>x.startsWith('weekly-meals'))).toBe(false);
+  // Jueves 3: ni vigente ni dentro del anticipo de ninguna (con anticipo 3 para la semanal) → solo hero + delivery.
+  expect(ids('2026-12-03T15:00:00',short)).toEqual([]);
  });
- it('se evalúa con la hora de Buenos Aires: el jueves 10 a las 23:30 (viernes en UTC) todavía no está vigente',()=>{
+ it('anticipo y textos: «SE VIENE · DESDE EL VIERNES 11/12», sin enlace al beneficio; vigente: enlace al beneficio',()=>{
+  const [weekly,tables]=editorialHeroPromos(menuFor(),ba('2026-12-08T15:00:00'));
+  const up=docOf('<div>'+editorialHeroPromoSlide(tables)+'</div>');
+  expect(up.querySelector('[data-hero-promo-state]').textContent).toBe('SE VIENE · DESDE EL VIERNES 11/12');
+  expect(up.querySelector('a').getAttribute('href')).not.toContain('beneficio=');
+  const on=docOf('<div>'+editorialHeroPromoSlide(weekly)+'</div>');
+  expect(on.querySelector('[data-hero-promo-state]').dataset.heroPromoState).toBe('active');
+  expect(on.querySelector('h2').textContent).toBe(HERO_FIXTURE_WEEKLY.name);
+  expect(on.querySelector('.hero-promo-message').textContent).toBe(HERO_FIXTURE_WEEKLY.advertising.message);
+  expect(on.querySelector('.hero-promo-message strong').textContent).toBe('Hasta 15%');
+  expect(on.querySelector('a').getAttribute('href')).toBe('pedir/?beneficio=weekly-meals#pedido');
+  // Hasta tres productos, primero los que tienen foto, con la foto del menú; el resto se cuenta.
+  expect([...on.querySelectorAll('.hero-promo-products img')].map(i=>i.getAttribute('src'))).toEqual(['/preview/shawarma_carne.jpg','/preview/p1779299917243.jpg','/preview/falafel.jpg']);
+  expect(on.querySelector('.hero-promo-more').textContent).toBe('y 1 más');
+ });
+ it('se evalúa con la hora de Buenos Aires: el jueves 10 a las 23:30 (viernes en UTC) central-tables todavía no está vigente',()=>{
   const when=ba('2026-12-10T23:30:00');
   expect(when.getUTCDay()).toBe(5);
-  expect(editorialHeroPromo(menuFor(m=>{m.promotions.campaigns[0].advertising.advanceDays=0;}),when)).toBeNull();
-  expect(editorialHeroPromo(menuFor(),when).active).toBe(false);
-  expect(editorialHeroPromo(menuFor(),ba('2026-12-11T00:30:00')).active).toBe(true);
+  expect(ids('2026-12-10T23:30:00')).toContain('central-tables@2026-12-11');
+  expect(ids('2026-12-11T00:30:00')).toContain('central-tables');
  });
- it('campaña apagada, promociones apagadas, tienda apagada, precios ocultos o sin productos disponibles: no aparece',()=>{
-  const friday='2026-12-11T20:00:00';
-  expect(promoAt(friday,m=>{m.promotions.campaigns[0].enabled=false;})).toBe('');
-  expect(promoAt(friday,m=>{m.promotions.enabled=false;})).toBe('');
-  expect(promoAt(friday,m=>{m.config.enabled=false;})).toBe('');
-  expect(promoAt(friday,m=>{m.config.showPrices=false;})).toBe('');
-  expect(promoAt(friday,m=>{m.promotions.campaigns[0].channels=['mostrador'];})).toBe('');
-  expect(promoAt(friday,m=>{for(const p of m.products)if(m.promotions.campaigns[0].productIds.includes(p.id))p.salesAvailability={paused:true};})).toBe('');
-  expect(promoAt(friday,m=>{m.promotions.campaigns=[];})).toBe('');
+ it('apagada, sin anuncio habilitado, promociones o tienda apagadas, precios ocultos, otro canal o sin productos: no hay placa',()=>{
+  const tue='2026-12-08T15:00:00';
+  expect(ids(tue,m=>{m.promotions.campaigns[1].enabled=false;})).toEqual(['central-tables@2026-12-11']);
+  expect(ids(tue,m=>{m.promotions.campaigns[1].advertising.enabled=false;})).toEqual(['central-tables@2026-12-11']);
+  expect(ids(tue,m=>{m.promotions.campaigns[1].kind='upsell';})).toEqual(['central-tables@2026-12-11']);
+  expect(ids(tue,m=>{m.promotions.campaigns[1].channels=['mostrador'];})).toEqual(['central-tables@2026-12-11']);
+  expect(ids(tue,m=>{m.promotions.enabled=false;})).toEqual([]);
+  expect(ids(tue,m=>{m.config.enabled=false;})).toEqual([]);
+  expect(ids(tue,m=>{m.config.showPrices=false;})).toEqual([]);
+  expect(ids(tue,m=>{for(const p of m.products)if(HERO_FIXTURE_WEEKLY.productIds.includes(p.id))p.salesAvailability={paused:true};})).toEqual(['central-tables@2026-12-11']);
  });
- it('texto e importes salen de la configuración: otro mensaje y otro nombre se publican tal cual',()=>{
-  const html=promoAt('2026-12-11T20:00:00',m=>{const c=m.promotions.campaigns[0];c.name='Otra campaña';c.advertising.message='Hasta 12% en tablas';});
+ it('cualquier otra campaña pública habilitada también tiene su placa; texto e importes salen de la configuración',()=>{
+  const extra=m=>{m.promotions.campaigns.push({id:'otra',name:'Otra campaña',kind:'public',enabled:true,channels:['online'],schedule:null,productIds:['fatay'],advertising:{enabled:true,message:'Hasta 12% en fatay'}});};
+  const promos=editorialHeroPromos(menuFor(extra),ba('2026-12-08T15:00:00'));
+  expect(promos.map(p=>p.campaign.id)).toEqual(['weekly-meals','otra','central-tables']);
+  const html=editorialHeroPromoSlide(promos[1]);
   expect(html).toContain('Otra campaña');expect(html).toContain('<strong>Hasta 12%</strong>');expect(html).not.toContain('15%');
   const code=fs.readFileSync('scripts/deploy/editorial-hero.mjs','utf8')+fs.readFileSync('src/online/editorial-state.js','utf8');
-  expect(code).not.toMatch(/15\s?%|Segundo y tercer/);
+  expect(code).not.toMatch(/15\s?%|Segundo y tercer|central-tables|weekly-meals/);
  });
- it('el armado deja el lugar de la promoción solo si la campaña está publicada y habilitada',async()=>{
-  expect(docOf(await home()).querySelector('[data-hero-promo]')).not.toBeNull();
-  expect(docOf(await home(menuFor(m=>{m.promotions.campaigns[0].enabled=false;})))).toBeTruthy();
-  expect(docOf(await home(menuFor(m=>{m.promotions.campaigns[0].enabled=false;}))).querySelector('[data-hero-promo]')).toBeNull();
-  expect(docOf(await home(menuFor(m=>{delete m.promotions;}))).querySelector('[data-hero-promo]')).toBeNull();
+});
+
+describe('hero rotativo: dos placas seguidas nunca comparten fondo ni diagramación',()=>{
+ const family=s=>s==='deep'?'green':s;
+ const check=kinds=>{
+  const looks=editorialHeroLayout(kinds);
+  looks.forEach((look,i)=>{
+   const next=looks[(i+1)%looks.length];
+   if(looks.length<2||next===look)return;
+   expect(family(look.surface)).not.toBe(family(next.surface));
+   expect(look.layout).not.toBe(next.layout);
+   expect(['orange','green','cream','deep']).toContain(look.surface);
+  });
+  return looks;
+ };
+ it('con 0, 1, 2 y 3 promociones visibles, incluido el paso de la última a la primera',()=>{
+  expect(check(['inicio','delivery'])).toEqual([{surface:'orange',layout:'right'},{surface:'green',layout:'left'}]);
+  expect(check(['inicio','delivery','promo'])).toEqual([{surface:'orange',layout:'right'},{surface:'green',layout:'left'},{surface:'cream',layout:'stack'}]);
+  expect(check(['inicio','delivery','promo','promo']).map(x=>x.surface+'/'+x.layout)).toEqual(['orange/right','green/left','cream/right','deep/left']);
+  check(['inicio','delivery','promo','promo','promo']);
+  check(['inicio','promo','promo']);
+ });
+ it('control positivo del chequeo: dos fondos iguales seguidos se detectan',()=>{
+  const looks=[{surface:'green',layout:'left'},{surface:'deep',layout:'right'}];
+  expect(family(looks[0].surface)).toBe(family(looks[1].surface));
+ });
+ it('el armado aplica la regla a las placas sin JavaScript (hero naranja a la derecha, delivery verde con el mapa a la izquierda)',async()=>{
+  const d=docOf(await home()),[hero,delivery]=d.querySelectorAll('[data-hero-slide]');
+  expect([hero.dataset.surface,hero.dataset.heroLayout]).toEqual(['orange','right']);
+  expect([delivery.dataset.surface,delivery.dataset.heroLayout]).toEqual(['green','left']);
  });
 });
 
@@ -252,44 +293,54 @@ function runtimeAt(html,fixed){
  return dom;
 }
 describe('hero rotativo: runtime en el navegador',()=>{
- it('el 2.º viernes muestra la promoción como 4.ª placa; el 1.er viernes no; anterior/siguiente y pausar funcionan',async()=>{
+ const look=d=>[...d.querySelectorAll('.hero-slides>[data-hero-slide]')].map(s=>s.dataset.heroSlide+':'+(s.dataset.surface||'')+'/'+s.dataset.heroLayout);
+ it('martes: 2 promos (semanal vigente y tablas «se viene»); 2.º viernes: 2; jueves sin anticipo: ninguna. Fondos sin repetir',async()=>{
   const html=await home();
-  let dom=runtimeAt(html,ba('2026-12-11T20:00:00')),d=dom.window.document;
-  const promo=d.querySelector('[data-hero-promo]');
-  expect(promo.hidden).toBe(false);
-  expect(promo.textContent).toContain(HERO_FIXTURE_CAMPAIGN.advertising.message);
-  expect(d.querySelectorAll('[data-hero-dots] .hero-dot')).toHaveLength(4);
-  expect(d.querySelector('[data-hero-dots] .hero-dot:last-child').getAttribute('aria-label')).toBe('Placa 4 de 4: Promoción de las tablas');
+  let dom=runtimeAt(html,ba('2026-12-08T15:00:00')),d=dom.window.document;
+  expect(look(d)).toEqual(['inicio:orange/right','delivery:green/left','promo-weekly-meals:cream/right','promo-central-tables:deep/left']);
+  expect([...d.querySelectorAll('[data-hero-dots] .hero-dot')].map(b=>b.textContent)).toEqual(['Una mesa, muchas historias','Delivery en 7 barrios','Lunes a miércoles','Tablas para compartir']);
+  expect(d.querySelector('[data-hero-slide="promo-central-tables"]').textContent).toContain('SE VIENE · DESDE EL VIERNES 11/12');
+  dom.window.close();
+  dom=runtimeAt(html,ba('2026-12-11T20:00:00'));d=dom.window.document;
+  expect(look(d).slice(2)).toEqual(['promo-central-tables:cream/right','promo-weekly-meals:deep/left']);
+  expect(d.querySelector('[data-hero-slide="promo-central-tables"]').textContent).toContain(HERO_FIXTURE_CAMPAIGN.advertising.message);
+  dom.window.close();
+  const quiet=menuFor(m=>{m.promotions.campaigns[1].advertising.advanceDays=3;});
+  dom=runtimeAt(await home(quiet),ba('2026-12-03T15:00:00'));d=dom.window.document;
+  expect(look(d)).toEqual(['inicio:orange/right','delivery:green/left']);
+  expect(d.querySelectorAll('[data-hero-dots] .hero-dot')).toHaveLength(2);
+  dom.window.close();
+ });
+ it('anterior/siguiente, pausar y placas ocultas fuera del foco y de la lectura',async()=>{
+  const dom=runtimeAt(await home(),ba('2026-12-08T15:00:00')),d=dom.window.document;
   const active=()=>d.querySelector('.hero-slides>.is-active').dataset.heroSlide;
   expect(active()).toBe('inicio');
-  d.querySelector('[data-hero-prev]').click();expect(active()).toBe('promo');
+  d.querySelector('[data-hero-prev]').click();expect(active()).toBe('promo-central-tables');
   d.querySelector('[data-hero-next]').click();expect(active()).toBe('inicio');
   d.querySelector('[data-hero-next]').click();expect(active()).toBe('delivery');
-  // Las placas ocultas no se leen ni reciben foco.
   const hidden=[...d.querySelectorAll('.hero-slides>[data-hero-slide]:not(.is-active)')];
   expect(hidden.every(s=>s.getAttribute('aria-hidden')==='true'&&s.hasAttribute('inert'))).toBe(true);
   expect(d.querySelector('.hero-slides>.is-active').getAttribute('aria-label')).toBe('2 de 4: Delivery en 7 barrios');
   const toggle=d.querySelector('[data-hero-toggle]');
-  expect(toggle.textContent).toBe('Pausar');
   toggle.click();
   expect(toggle.textContent).toBe('Reanudar');
-  expect(d.querySelector('[data-hero-rotator]').classList.contains('is-paused')).toBe(true);
   expect(d.querySelector('.hero-slides').getAttribute('aria-live')).toBe('polite');
   dom.window.close();
-  dom=runtimeAt(html,ba('2026-12-04T20:00:00'));d=dom.window.document;
-  expect(d.querySelector('[data-hero-promo]').hidden).toBe(true);
-  expect(d.querySelectorAll('[data-hero-dots] .hero-dot')).toHaveLength(3);
-  dom.window.close();
  });
- it('con el menú vivo: si la campaña se apaga, la placa se va; el precio de las tablas se actualiza',async()=>{
-  const dom=runtimeAt(await home(),ba('2026-12-11T20:00:00')),d=dom.window.document,w=dom.window;
+ it('al enfocar un barrio se levanta y muestra su rótulo; con el menú vivo, una campaña que se apaga se va',async()=>{
+  const dom=runtimeAt(await home(),ba('2026-12-08T15:00:00')),d=dom.window.document,w=dom.window;
+  const chip=d.querySelector('[data-barrio-link="olivos"]');
+  chip.dispatchEvent(new w.FocusEvent('focus'));
+  expect(d.querySelector('.hero-map-label[data-barrio="olivos"]').classList.contains('is-hot')).toBe(true);
+  expect(d.querySelector('.hero-map-lift use[data-barrio="olivos"]').classList.contains('is-hot')).toBe(true);
+  expect(d.querySelector('.hero-map').classList.contains('has-hot')).toBe(true);
+  chip.dispatchEvent(new w.FocusEvent('blur'));
+  expect(d.querySelector('.hero-map .is-hot')).toBeNull();
   const live=JSON.parse(d.getElementById('editorial-menu').textContent);
-  live.products.find(p=>p.id==='tabla_compartir').price=55000;
-  live.promotions.campaigns[0].enabled=false;
+  live.promotions.campaigns.find(c=>c.id==='weekly-meals').enabled=false;
   d.dispatchEvent(new w.CustomEvent('sahten:menu',{detail:live}));
-  expect(d.querySelector('[data-hero-promo]').hidden).toBe(true);
-  expect(d.querySelectorAll('[data-hero-dots] .hero-dot')).toHaveLength(3);
-  expect(d.querySelector('[data-hero-price="tabla_compartir"]').textContent).toBe('$55.000');
+  expect(look(d).map(x=>x.split(':')[0])).toEqual(['inicio','delivery','promo-central-tables']);
+  expect(look(d)[2]).toBe('promo-central-tables:cream/stack');
   dom.window.close();
  });
 });

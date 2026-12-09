@@ -2,7 +2,7 @@
 // Vista previa local, SIN red, de la portada editorial (hero rotativo incluido).
 // Mismo camino que el deploy (scripts/deploy/sahten-safe-promo-checkout.mjs): buildEditorialHome con renderSeoHead,
 // cabecera y pie comunes, y editorial/home.js armado con los mismos ayudantes; pero con un menú local:
-//   node scripts/deploy/home-preview.mjs [menu.json] [carpeta-de-salida]
+//   SAHTEN_PREVIEW_FOTOS=<carpeta con fotos <id>.jpg> node scripts/deploy/home-preview.mjs [menu.json] [carpeta-de-salida]
 // Sin menu.json usa el menú de prueba de tests/home-hero-fixture.js (precios ficticios de $1.000; lo avisa al pie).
 // Salida por defecto: <tmp>/sahten-home-preview. Para verla: python3 -m http.server 4174 -d <carpeta>
 // y abrir http://localhost:4174/ . La placa de promoción se evalúa con el reloj del navegador (hora de Buenos Aires):
@@ -21,7 +21,7 @@ import {parseStorefrontCart,storefrontCartKey,storefrontCartLabel} from '../../s
 const [menuFile,outArg]=process.argv.slice(2);
 const output=path.resolve(outArg||path.join(os.tmpdir(),'sahten-home-preview'));
 const fixture=!menuFile;
-const NOTICE='<p style="margin:0;padding:10px 16px;background:#213326;color:#FFF4D6;font:600 14px DM,Arial,sans-serif;text-align:center">Vista previa local con catálogo de prueba: precios y campaña ficticios. No es la carta publicada.</p>';
+const NOTICE='<p style="margin:0;padding:10px 16px;background:#213326;color:#FFF4D6;font:600 14px DM,Arial,sans-serif;text-align:center">Vista previa local con catálogo de prueba: precios y campañas de prueba. No es la carta publicada.</p>';
 
 const vite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]}});
 try{
@@ -47,12 +47,13 @@ try{
  await fs.mkdir(path.join(output,'img'),{recursive:true});
  await fs.copyFile('docs/brand/sahten/photos/sahten-sitto-marcel.jpg',path.join(output,'img','site_familia.jpg'));
  await fs.copyFile('docs/brand/sahten/photos/sahten-local-equipo.jpg',path.join(output,'img','site_historia.jpg'));
- // Fotos de prueba: portadas de video recortadas a 4:3 dentro de un SVG (sin dependencias para recortar imágenes).
+ // Fotos reales de producto (800×600) desde SAHTEN_PREVIEW_FOTOS (carpeta con <id>.jpg). Sin esa carpeta las fotos no se
+ // ven: la vista previa nunca reemplaza un producto por una portada de video.
+ const fotos=process.env.SAHTEN_PREVIEW_FOTOS;
  await fs.mkdir(path.join(output,'preview'),{recursive:true});
- for(const [id,file] of Object.entries(HERO_FIXTURE_PHOTOS)){
-  const data=(await fs.readFile('media/sahten-editorial/'+file)).toString('base64');
-  await fs.writeFile(path.join(output,'preview',id+'.svg'),'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"><image href="data:image/jpeg;base64,'+data+'" width="800" height="600" preserveAspectRatio="xMidYMid slice"/></svg>');
- }
+ const copied=[];
+ if(fotos)for(const id of HERO_FIXTURE_PHOTOS){try{await fs.copyFile(path.join(fotos,id+'.jpg'),path.join(output,'preview',id+'.jpg'));copied.push(id);}catch{/* falta esa foto: queda sin imagen */}}
+ if(!copied.length)console.warn('Vista previa sin fotos de producto: indicá SAHTEN_PREVIEW_FOTOS=<carpeta con <id>.jpg>.');
  await fs.writeFile(path.join(output,'index.html'),home);
- console.log(JSON.stringify({output,menu:fixture?'tests/home-hero-fixture.js (precios y campaña ficticios)':menuFile,serve:'python3 -m http.server 4174 -d '+output},null,1));
+ console.log(JSON.stringify({output,menu:fixture?'tests/home-hero-fixture.js (precios y campañas de prueba)':menuFile,photos:copied,serve:'python3 -m http.server 4174 -d '+output},null,1));
 }finally{await vite.close();}

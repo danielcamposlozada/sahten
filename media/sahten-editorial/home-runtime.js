@@ -57,16 +57,18 @@
 })();
 // Hero rotativo (08/12/2026): carrusel accesible, sin dependencias. Avanza solo, despacio, y se detiene con el mouse
 // encima, con el foco del teclado, con la pestaña oculta o con «Pausar». Con «reducir movimiento» no rota solo ni anima.
+// Una placa por cada campaña pública que corresponda anunciar (editorialHeroPromos); fondo y diagramación de cada placa
+// según el orden real (editorialHeroLayout), para que dos seguidas nunca se repitan.
 (function(){
  'use strict';
  var root=document.querySelector('[data-hero-rotator]');if(!root)return;
  var box=root.querySelector('.hero-slides'),dots=root.querySelector('[data-hero-dots]'),toggle=root.querySelector('[data-hero-toggle]'),toggleLabel=root.querySelector('[data-hero-toggle-label]');
- var bar=root.querySelector('.hero-progress>span'),promo=root.querySelector('[data-hero-promo]');
- var reduced=window.matchMedia('(prefers-reduced-motion: reduce)'),hover=window.matchMedia('(hover: hover)');
+ var bar=root.querySelector('.hero-progress>span');
+ var reduced=window.matchMedia('(prefers-reduced-motion: reduce)'),hover=window.matchMedia('(hover: hover)'),fine=window.matchMedia('(hover: hover) and (pointer: fine)');
  var menu=JSON.parse(document.getElementById('editorial-menu').textContent);
- var list=[],current=0,userPaused=reduced.matches,hovering=false,promoHtml=null;
+ var list=[],current=0,userPaused=reduced.matches,hovering=false,promoKey=null;
  root.classList.add('is-ready');
- function slides(){return Array.prototype.filter.call(box.querySelectorAll('[data-hero-slide]'),function(s){return !s.hidden;});}
+ function slides(){return Array.prototype.slice.call(box.querySelectorAll('[data-hero-slide]'));}
  function names(s){return s.dataset.heroName||(s.dataset.heroName=s.getAttribute('aria-label'));}
  function paused(){return userPaused||hovering||document.visibilityState==='hidden'||list.length<2;}
  function sync(){
@@ -93,9 +95,11 @@
  }
  function render(){
   var active=list[current];list=slides();
-  dots.innerHTML='';
+  // Fondo y diagramación de cada placa visible, en su orden real (la primera, el hero de siempre, no cambia).
+  editorialHeroLayout(list.map(function(s){return /^promo-/.test(s.dataset.heroSlide)?'promo':s.dataset.heroSlide;})).forEach(function(look,k){list[k].dataset.heroLayout=look.layout;if(k)list[k].dataset.surface=look.surface;});
   // Mismo botón que arma el deploy (heroDotMarkup en scripts/deploy/editorial-hero.mjs).
-  list.forEach(function(s,k){var b=document.createElement('button');b.type='button';b.className='hero-dot';b.setAttribute('aria-controls','hero-slides');b.innerHTML='<span class="hero-dot-label"></span>';b.querySelector('span').textContent=names(s);b.setAttribute('aria-label','Placa '+(k+1)+' de '+list.length+': '+names(s));b.addEventListener('click',function(){show(k);});dots.appendChild(b);});
+  dots.innerHTML='';
+  list.forEach(function(s,k){var b=document.createElement('button');b.type='button';b.className='hero-dot';b.setAttribute('aria-controls','hero-slides');b.innerHTML='<span class="hero-dot-label"></span>';b.querySelector('span').textContent=s.dataset.heroShort||names(s);b.setAttribute('aria-label','Placa '+(k+1)+' de '+list.length+': '+names(s));b.addEventListener('click',function(){show(k);});dots.appendChild(b);});
   var k=list.indexOf(active);show(k<0?0:k);
  }
  function go(step){show(current+step);}
@@ -116,20 +120,51 @@
  box.addEventListener('pointerdown',function(e){if(e.pointerType!=='mouse')start={x:e.clientX,y:e.clientY};});
  box.addEventListener('pointerup',function(e){if(!start)return;var dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.3)go(dx<0?1:-1);});
  box.addEventListener('pointercancel',function(){start=null;});
- // Barrio resaltado en el mapa al pasar por su nombre (y al revés).
- function hot(slug,on){root.querySelectorAll('[data-barrio="'+slug+'"],[data-barrio-link="'+slug+'"]').forEach(function(el){el.classList.toggle('is-hot',on);});}
- root.querySelectorAll('[data-barrio-link],.hero-barrio').forEach(function(el){var slug=el.dataset.barrioLink||el.dataset.barrio;['mouseenter','focus'].forEach(function(t){el.addEventListener(t,function(){hot(slug,true);});});['mouseleave','blur'].forEach(function(t){el.addEventListener(t,function(){hot(slug,false);});});});
- // Promoción de las tablas: solo cuando corresponde por calendario y anticipo, con el menú vivo si llegó.
- function evaluate(){
-  if(!promo)return;
-  var html='';try{html=editorialHeroPromoMarkup(menu,new Date());}catch(e){html='';}
-  if(html===promoHtml)return;
-  promoHtml=html;promo.innerHTML=html;promo.hidden=!html;render();
+ // Mapa de delivery: el barrio se levanta y muestra su rótulo al pasar el mouse, tocarlo o enfocar su nombre.
+ var map=root.querySelector('.hero-map'),hotSlug=null,touched=false,wasHot=false,lastTouch=0;
+ function mouse(){return Date.now()-lastTouch>800;}
+ function hot(slug){
+  if(slug===hotSlug)return;hotSlug=slug;
+  root.querySelectorAll('[data-barrio].is-hot,[data-barrio-link].is-hot').forEach(function(el){el.classList.remove('is-hot');});
+  if(map)map.classList.toggle('has-hot',!!slug);
+  if(slug)root.querySelectorAll('[data-barrio="'+slug+'"],[data-barrio-link="'+slug+'"]').forEach(function(el){el.classList.add('is-hot');});
  }
- document.addEventListener('sahten:menu',function(e){
-  if(e.detail)menu=e.detail;
-  root.querySelectorAll('[data-hero-price]').forEach(function(el){var p=(menu.products||[]).find(function(x){return x.id===el.dataset.heroPrice;});if(p&&Number.isFinite(Number(p.price)))el.textContent=editorialPrice(menu,p.price);});
-  evaluate();
+ root.querySelectorAll('[data-barrio-link]').forEach(function(a){
+  a.addEventListener('mouseenter',function(){if(mouse())hot(a.dataset.barrioLink);});a.addEventListener('focus',function(){hot(a.dataset.barrioLink);});
+  a.addEventListener('mouseleave',function(){if(mouse())hot(null);});a.addEventListener('blur',function(){if(mouse())hot(null);});
  });
+ root.querySelectorAll('.hero-barrio,.hero-map-label').forEach(function(el){
+  var slug=el.dataset.barrio;
+  // El estado se toma al tocar: el navegador táctil dispara después un mouseenter de compatibilidad.
+  el.addEventListener('pointerdown',function(e){touched=e.pointerType!=='mouse';if(touched)lastTouch=Date.now();wasHot=hotSlug===slug;});
+  el.addEventListener('mouseenter',function(){if(mouse())hot(slug);});
+  el.addEventListener('mouseleave',function(){if(mouse())hot(null);});
+  // Al tocar: el primer toque muestra el rótulo; el segundo (o el enlace del rótulo) abre la página del barrio.
+  el.addEventListener('click',function(e){if(touched&&!wasHot){e.preventDefault();hot(slug);}touched=false;});
+ });
+ document.addEventListener('pointerdown',function(e){if(hotSlug&&!e.target.closest('.hero-map,[data-barrio-link]'))hot(null);});
+ // Inclinación leve según el puntero, solo con mouse y sin «reducir movimiento».
+ var tilt=root.querySelector('.hero-map-tilt'),delivery=root.querySelector('.hero-delivery'),frame=0;
+ if(tilt&&delivery){
+  delivery.addEventListener('pointermove',function(e){
+   if(e.pointerType!=='mouse'||!fine.matches||reduced.matches||frame)return;
+   frame=requestAnimationFrame(function(){frame=0;var r=delivery.getBoundingClientRect();tilt.style.setProperty('--px',((e.clientX-r.left)/r.width*2-1).toFixed(3));tilt.style.setProperty('--py',((e.clientY-r.top)/r.height*2-1).toFixed(3));});
+  });
+  delivery.addEventListener('pointerleave',function(){tilt.style.setProperty('--px','0');tilt.style.setProperty('--py','0');});
+ }
+ // Promociones: una placa por campaña que corresponda hoy (o dentro de su anticipo). Fuera de fecha, la placa no existe.
+ function evaluate(){
+  var promos=[];try{promos=editorialHeroPromos(menu,new Date());}catch(e){promos=[];}
+  var key=promos.map(function(p){return p.campaign.id+'|'+p.active+'|'+p.startsOn+'|'+editorialHeroPromoSlide(p);}).join('\n');
+  if(key===promoKey)return;promoKey=key;
+  box.querySelectorAll('[data-hero-slide^="promo-"]').forEach(function(s){s.remove();});
+  promos.forEach(function(p){
+   var s=document.createElement('div');s.className='hero-slide hero-promo';s.setAttribute('role','group');s.setAttribute('aria-roledescription','placa');
+   s.setAttribute('aria-label',p.campaign.name);s.dataset.heroSlide='promo-'+p.campaign.id;s.dataset.heroShort=editorialHeroShortName(p.campaign.name);
+   s.innerHTML=editorialHeroPromoSlide(p);box.appendChild(s);
+  });
+  render();
+ }
+ document.addEventListener('sahten:menu',function(e){if(e.detail)menu=e.detail;evaluate();});
  render();evaluate();setInterval(evaluate,60000);
 })();
