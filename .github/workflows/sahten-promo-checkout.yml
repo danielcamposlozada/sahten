@@ -8,7 +8,12 @@ on:
       - "scripts/deploy/indexnow.mjs"
       - "scripts/deploy/editorial-home.mjs"
       - "scripts/deploy/editorial-shell.mjs"
+      - "scripts/deploy/barrios-pages.mjs"
+      - "scripts/deploy/barrios-data.mjs"
+      - "scripts/deploy/barrios-geo.json"
+      - "scripts/deploy/verify-live-barrios.mjs"
       - "src/online/editorial-state.js"
+      - "scripts/deploy/editorial-hero.mjs"
       - "src/online/storefront.js"
       - "src/online/web/**"
       - "src/online/publish.js"
@@ -22,7 +27,12 @@ on:
       - "scripts/deploy/indexnow.mjs"
       - "scripts/deploy/editorial-home.mjs"
       - "scripts/deploy/editorial-shell.mjs"
+      - "scripts/deploy/barrios-pages.mjs"
+      - "scripts/deploy/barrios-data.mjs"
+      - "scripts/deploy/barrios-geo.json"
+      - "scripts/deploy/verify-live-barrios.mjs"
       - "src/online/editorial-state.js"
+      - "scripts/deploy/editorial-hero.mjs"
       - "src/online/storefront.js"
       - "src/online/web/**"
       - "src/online/publish.js"
@@ -64,7 +74,7 @@ jobs:
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
           const r=JSON.parse(fs.readFileSync('sahten-promo-export/_deployment-report.json','utf8'));
-          assert.equal(r.sourceDeploymentId,'1f694224-78e8-45a6-9398-bd4722e77552');
+          assert.equal(r.sourceDeploymentId,'f78b49e0-eeb1-4fbc-8646-d5c0b8cf59d9');
           assert.match(r.analyticsMeasurementId,/^G-[A-Z0-9]+$/);
           assert.ok(r.products>0);
           assert.equal(r.catalogPreserved,true);
@@ -100,6 +110,23 @@ jobs:
             assert.ok(rendered.includes(page==='pedir'?'data-editorial-cart-count':'data-editorial-cart-storage'),file);
           }
           assert.ok(!home.includes('noindex'));
+          // Páginas de barrio, 404 real y redirecciones 301 (docs/SEO-GEO-AEO.md, «Páginas de barrio»).
+          const {BARRIO_SLUGS,barrioPageProblems}=await import('./scripts/deploy/barrios-pages.mjs');
+          assert.deepEqual(r.barrioPages,BARRIO_SLUGS);
+          const sitemap=fs.readFileSync('sahten-promo-export/sitemap.xml','utf8');
+          for(const slug of BARRIO_SLUGS){
+            const file='sahten-promo-export/delivery-y-retiro/'+slug+'/index.html',rendered=fs.readFileSync(file,'utf8');
+            assert.ok(rendered.includes('data-editorial-shell="barrio"')&&rendered.includes('data-barrio="'+slug+'"'),file);
+            assert.ok(rendered.includes('href="../../pedir/"'),file);
+            assert.deepEqual(barrioPageProblems(rendered),[],file);
+            assert.ok(sitemap.includes('<loc>https://sahten.online/delivery-y-retiro/'+slug+'/</loc>'),'sitemap '+slug);
+          }
+          assert.ok(fs.readFileSync('sahten-promo-export/delivery-y-retiro/index.html','utf8').includes('data-barrios-madre'));
+          const notFound=fs.readFileSync('sahten-promo-export/404.html','utf8');
+          assert.ok(notFound.includes('name="robots" content="noindex"')&&notFound.includes('href="/editorial/'));
+          const redirects=fs.readFileSync('sahten-promo-export/_redirects','utf8');
+          assert.match(redirects,/^\/delivery\/ \/delivery-y-retiro\/ 301$/m);
+          assert.match(redirects,/^\/historia\/ \/nuestra-historia\/ 301$/m);
           assert.ok(html.includes('data-upsell-consult'));
           assert.ok(html.includes('upsell-offer'));
           console.log('Safe checkout verified: '+r.products+' products, live commercial state preserved');
@@ -192,10 +219,15 @@ jobs:
             const html=await response.text();
             if(!response.ok||!html.includes('data-editorial-shell="'+page+'"')||!html.includes('data-editorial-menu')||!html.includes(page==='pedir'?'function parseStorefrontCart':'data-editorial-cart-storage'))throw new Error('No se verificó '+url.pathname);
             if(analyticsMeasurementId&&!html.includes('data-measurement-id="'+analyticsMeasurementId+'"'))throw new Error('No se verificó GA4 en '+url.pathname);
+            if(page==='home'&&(html.match(/id="restaurant-schema"/g)||[]).length!==1)throw new Error('La portada publicada no tiene exactamente una ficha Restaurant (id="restaurant-schema")');
           }));
+          // Páginas de barrio con su H1, 404 real, redirecciones 301 (con anti-caché) y bloque de barrios en la página madre.
+          // Lógica con pruebas en tests/verify-live-barrios.test.js; sin dependencias (este job no corre npm ci).
+          const {verifyLiveBarrios}=await import('./scripts/deploy/verify-live-barrios.mjs');
+          await verifyLiveBarrios({verify:process.env.GITHUB_RUN_ID});
           NODE
               then
-                echo "Producción confirmada: seis páginas actualizadas, catálogo íntegro y checkout disponible."
+                echo "Producción confirmada: seis páginas actualizadas, siete páginas de barrio, 404 y redirecciones; catálogo íntegro y checkout disponible."
                 exit 0
               fi
             fi
