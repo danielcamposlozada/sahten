@@ -29,6 +29,21 @@
 
 ---
 
+## 2026-12-09 — Producción de origen automática en el deploy de sahten.online (sin pin a mano) — Claude (Claude Code, director)
+
+- **Pedido del dueño:** «Automatizar el pin (Recomendado)», 09/12/2026.
+- **Problema:** `SOURCE_DEPLOYMENT_ID`/`PINNED_URL` estaban fijos en `sahten-safe-promo-checkout.mjs` y en la aserción del workflow. Cada publicación cambia el `canonical_deployment`, así que el deploy siguiente fallaba hasta mergear un PR con el pin nuevo (#172, #174 y #175 en una noche).
+- **Cambio:**
+  - `scripts/deploy/production-source.mjs` (nuevo): `productionSourceFromProject` valida la respuesta de Cloudflare (success, id UUID, `environment` production, rama `main`, `latest_stage` success y URL coherente con el id). `productionSourceFromEnv` lee `SAHTEN_SOURCE_DEPLOYMENT_ID`/`SAHTEN_SOURCE_URL` y sin ellos el armado no sigue.
+  - Workflow, job `package`: nuevo paso «Leer la producción de origen en Cloudflare» antes del armado, con el mismo token que ya usaba el deploy. La aserción del paquete compara con esa variable. El job `deploy` no cambió: sigue exigiendo que el canonical sea el mismo que se usó al armar, y el rollback vuelve a ese origen.
+  - `sahten-safe-promo-checkout.mjs`: toma el origen de `productionSourceFromEnv()`.
+  - `production-source.mjs` entra en `paths`.
+- **Reemplaza a #175** (pin a mano a `2e0eb441`): esta rama sale de `fix/pin-2e0eb441` e incluye su commit. #175 queda sin uso.
+- **Pruebas:** `tests/production-source.test.js` 6/6. Control positivo: sin el cambio en el armado y el workflow fallan 2 de 6. Además se probaron 5 archivos relacionados (78/78) y una simulación del paso nuevo del workflow con la respuesta real de Cloudflare (09/12/2026), que escribe `SAHTEN_SOURCE_DEPLOYMENT_ID=2e0eb441-…` y `SAHTEN_SOURCE_URL=https://2e0eb441.sahten-menu.pages.dev`. El YAML parsea.
+- **Riesgo aceptado:** el job `package` ahora lee el token también en `pull_request`. Ya tenía acceso a los secretos un PR de una rama del mismo repo; solo hace un GET de lectura.
+- **Estado:** no publicado. Mergear a `main` publica la web (toca el workflow y el armado); va con OK del dueño. La primera corrida confirma que funciona: debería armar sobre `2e0eb441` sin PR de pin.
+- **Sigue igual:** `scripts/deploy/sahten-safe-checkout.mjs` (workflow viejo `deploy-sahten-checkout.yml`) conserva su pin propio; no se tocó.
+
 ## 2026-12-09 — Publicación de #174 (descripción de portada); pin a 2e0eb441 — Claude (Claude Code, director)
 
 - #174 se mergeó a `main` (`a8f4e3a`). Workflow 48231456793: package y deploy en success; rollback salteado. «Publicar instaladores» solo corrió `prepare`.
