@@ -29,6 +29,28 @@
 
 ---
 
+## 2026-12-08 — Hero: fotos de las promos más grandes según la cantidad — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Pedido del dueño (21:52): «tendría que ser más grande, es lo lógico». PR #171.
+- **Archivos modificados:** `src/online/editorial-state.js` (`data-count` 1, 2 o 3 en la lista de productos; imágenes 800×600), `media/sahten-editorial/production.css`, `tests/home-hero-fixture.js` (foto real de `p1779997050112`, bajada por el director), `tests/home-hero.test.js` (30 pruebas), `CHANGELOG.md`, esta entrada.
+- **Implementación:** tarjetas 4:3 redondeadas, con el nombre sobre la foto, en lugar de círculos chicos.
+  - 1 producto: una tarjeta de hasta 520 px de ancho (unos 520×390 a 1366 px, del orden de la imagen de la placa 1).
+  - 2 productos: collage de dos tarjetas del 70 % del ancho, superpuestas en diagonal; el nombre de la primera va arriba para que la segunda no lo tape.
+  - 3 productos: mosaico con una tarjeta grande y dos medianas.
+  - Diagramación apilada (una sola promo visible): fila de tarjetas de 190 px de alto.
+  - «y N más» va como etiqueta naranja.
+  - Todas las medidas salen de la proporción (`aspect-ratio`, columnas de la grilla, márgenes en %), sin depender de la carga de la imagen: sin salto de diseño.
+  - En 390 px las tarjetas ocupan el ancho útil (hasta 390 px) debajo o encima del texto.
+- **Pruebas realizadas y resultados:**
+  - Control positivo: la prueba nueva («las fotos crecen según cuántas haya…») falla contra el código de `bd645ec`.
+  - `tests/home-hero.test.js`: 30/30. Área (6 archivos): 100/100. Suite completa: no se volvió a correr (solo cambian el markup y el CSS de las fotos de las promos).
+  - Chrome (vista previa con fotos reales), sin desbordes ni errores de consola a 390 y 1366 px:
+    - martes 08/12: 3 fotos en mosaico y 2 en collage;
+    - 2.º viernes 11/12;
+    - variante con 1 foto;
+    - viernes 04/12 con una sola promo (diagramación apilada).
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR #171 en borrador. **No publicado.**
+
 ## 2026-12-08 — Hero: mensaje completo de cada promo, configuración real en las pruebas y solo productos con foto — Claude (Claude Code)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Correcciones del director y regla del dueño (21:45, «no pongas productos sin fotos en los hero») para el PR #171.

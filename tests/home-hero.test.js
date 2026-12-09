@@ -254,11 +254,23 @@ describe('hero rotativo: una placa por campaña pública, según calendario y an
     expect(d.querySelector('.hero-promo-more')?.textContent||'').toBe(rest?'y '+rest+' más':'');
    }
   }
-  // central-tables: «Promo Compartir para Dos» no tiene foto → no aparece; se cuenta en «y 1 más».
-  const tables=editorialHeroPromos(menuFor(),ba('2026-12-11T20:00:00')).find(p=>p.campaign.id==='central-tables');
+  // Si «Promo Compartir para Dos» no tuviera foto en el menú, no aparece y se cuenta en «y 1 más».
+  const noPhoto=m=>{delete m.products.find(p=>p.id==='p1779997050112').image;};
+  const tables=editorialHeroPromos(menuFor(noPhoto),ba('2026-12-11T20:00:00')).find(p=>p.campaign.id==='central-tables');
   const html=editorialHeroPromoSlide(tables);
   expect(html).not.toContain('Promo Compartir para Dos');
   expect(html).toContain('y 1 más');
+ });
+ it('las fotos crecen según cuántas haya (1 grande, 2 collage, 3 mosaico), con medidas fijas 4:3 para no mover el diseño',()=>{
+  const count=(change,id,when='2026-12-11T20:00:00')=>{const p=editorialHeroPromos(menuFor(change),ba(when)).find(x=>x.campaign.id===id);return docOf('<div>'+editorialHeroPromoSlide(p)+'</div>');};
+  expect(count(m=>m,'central-tables').querySelector('.hero-promo-products').dataset.count).toBe('2');
+  expect(count(m=>{m.promotions.campaigns[0].productIds=['tabla_celebrar'];},'central-tables').querySelector('.hero-promo-products').dataset.count).toBe('1');
+  const weekly=count(m=>m,'weekly-meals','2026-12-08T15:00:00');
+  expect(weekly.querySelector('.hero-promo-products').dataset.count).toBe('3');
+  for(const img of weekly.querySelectorAll('.hero-promo-products img')){expect(img.getAttribute('width')).toBe('800');expect(img.getAttribute('height')).toBe('600');}
+  const css=fs.readFileSync('media/sahten-editorial/production.css','utf8');
+  for(const n of ['1','2','3'])expect(css).toContain('.hero-promo-products[data-count="'+n+'"]');
+  expect(css).toMatch(/\.hero-promo-products>li:not\(\.hero-promo-more\)\{[^}]*aspect-ratio:4\/3/);
  });
  it('una campaña sin ningún producto con foto: placa con nombre, mensaje completo y botón, y el ícono de promoción en lugar de productos',()=>{
   const menu=menuFor(m=>{for(const p of m.products)if(HERO_FIXTURE_WEEKLY.productIds.includes(p.id))delete p.image;});

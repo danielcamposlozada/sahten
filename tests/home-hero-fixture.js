@@ -19,7 +19,7 @@ const CATEGORY=[
 ];
 // Fotos reales de producto (800×600, las mismas del menú publicado). No están en el repositorio: la vista previa las copia
 // desde la carpeta que se le indique (scripts/deploy/home-preview.mjs) a /preview/<id>.jpg. Nunca portadas de video.
-export const HERO_FIXTURE_PHOTOS=['tabla_celebrar','tabla_compartir','p1779299917243','shawarma_carne','falafel','fatay','yabra'];
+export const HERO_FIXTURE_PHOTOS=['tabla_celebrar','tabla_compartir','p1779299917243','shawarma_carne','falafel','fatay','yabra','p1779997050112'];
 const PHOTO=Object.fromEntries(HERO_FIXTURE_PHOTOS.map(id=>[id,'/preview/'+id+'.jpg']));
 
 export const HERO_FIXTURE_CAMPAIGN={id:'central-tables',name:'Tablas para compartir · Fines de semana centrales',kind:'public',enabled:true,

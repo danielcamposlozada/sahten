@@ -83,8 +83,9 @@ export function editorialHeroPromoSlide({campaign:c,products,active,startsOn},sh
   +'<h2 class="hero-anim">'+editorialEscape(c.name)+'</h2>'
   +(message?'<p class="hero-promo-message hero-anim">'+emphasis(message)+'</p>':'')
   +'<p class="hero-actions hero-anim"><a class="button primary" href="'+editorialEscape(href)+'">'+(active?'Elegir productos':'Ver productos')+' <span aria-hidden="true">↗</span></a></p></div>'
-  +(shown.length?'<ul class="hero-promo-products" aria-label="Productos de la promoción">'+shown.map((p,i)=>'<li class="hero-anim" style="--d:'+(i+3)+'">'
-   +'<img src="'+editorialEscape(p.image)+'" width="160" height="160" loading="lazy" decoding="async" alt=""><span>'+editorialEscape(p.name)+'</span></li>').join('')
+  // Fotos grandes según cuántas haya (data-count 1, 2 o 3): tarjetas 4:3 con medidas fijas por proporción (sin CLS).
+  +(shown.length?'<ul class="hero-promo-products" data-count="'+shown.length+'" aria-label="Productos de la promoción">'+shown.map((p,i)=>'<li class="hero-anim" style="--d:'+(i+3)+'">'
+   +'<img src="'+editorialEscape(p.image)+'" width="800" height="600" loading="lazy" decoding="async" alt=""><span>'+editorialEscape(p.name)+'</span></li>').join('')
    +(rest>0?'<li class="hero-promo-more hero-anim">y '+rest+' más</li>':'')+'</ul>'
    // Ningún producto con foto: el ícono de promoción de la marca y cuántos productos participan, sin nombres sueltos.
    :'<div class="hero-promo-products hero-promo-badge hero-anim">'+editorialPromoIcon+'<p>'+(products.length===1?'1 producto participa':products.length+' productos participan')+'</p></div>');
