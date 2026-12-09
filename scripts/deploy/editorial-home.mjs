@@ -1,9 +1,11 @@
 import fs from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import {createHash} from 'node:crypto';
+import {buildHeroRotator} from './editorial-hero.mjs';
 const versionHash=createHash('sha256');
 for(const file of ['design.css','production.css','checkout.css','home-runtime.js','editorial-shell.css','editorial-shell.js','editorial-pages.css','barrios.css'])versionHash.update(await fs.readFile('media/sahten-editorial/'+file));
 for(const file of ['editorial-state.js','storefront.js'])versionHash.update(await fs.readFile('src/online/'+file));
+for(const file of ['scripts/deploy/editorial-hero.mjs','scripts/deploy/barrios-geo.json'])versionHash.update(await fs.readFile(file));
 export const editorialAssetVersion=process.env.GITHUB_SHA||versionHash.digest('hex').slice(0,16);
 
 const descriptionRegistry=JSON.parse(await fs.readFile('media/sahten-editorial/product-descriptions.json','utf8')).products;
@@ -173,6 +175,8 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
  heroAction.href='#menu';heroAction.innerHTML='Explorá la carta <span aria-hidden="true">↓</span>';
  const hero=byId('tabla_celebrar')||products.find(p=>p.image&&!p.retired&&!p.upsellOnly);
  const heroImg=d.querySelector('.hero-image>img');heroImg.src=hero?.image||S.images.hero;heroImg.alt=hero?.name||'Platos de Sahten';heroImg.setAttribute('fetchpriority','high');
+ // Hero rotativo: el hero de arriba queda como primera placa, igual; se suman delivery y una placa por promoción vigente.
+ buildHeroRotator(d,menu);
  const banner=d.querySelector('.combo-beneficio');banner.dataset.paymentBenefit='';
  banner.querySelector('.combo-foto').innerHTML='<div class="benefit-photos"><img src="editorial/banner-tortas.webp" alt="Dulces en una mesa de Sahten" width="810" height="1080" loading="lazy"><img src="editorial/banner-plato.webp" alt="Platos de Sahten para compartir" width="849" height="1080" loading="lazy" hidden></div><button type="button" class="photo-rotation" aria-pressed="false">Pausar fotos</button>';
  const benefit=menu.payments?.benefit;

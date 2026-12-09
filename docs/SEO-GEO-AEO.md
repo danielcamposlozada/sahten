@@ -183,6 +183,12 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
   - Enviar el sitemap en Search Console.
   - El dueño carga reseñas y fotos por barrio.
   - Medir 8 a 12 semanas.
+**Hero rotativo en la portada (rama `feat/home-hero-rotativo`, sobre `feat/seo-portada-restaurant`, 08/12/2026, sin publicar)**
+- Pedido del dueño (08/12/2026, audio): sumar placas de delivery en los barrios, las tablas y la promoción de las tablas sin quitar el hero actual; dinámico, con un mapa «3D» liviano.
+- El hero de siempre sigue siendo la primera placa: mismo `h1`, misma imagen (`tabla_celebrar`, `fetchpriority="high"`, LCP) y mismo botón. Se mantiene un solo `h1`; las demás placas usan `h2`. Las fotos del banner del 10 % y la de Catering no se usan en el hero (issue #41).
+- Delivery: los 7 barrios de `scripts/deploy/barrios-geo.json` (OpenStreetMap, 08/12/2026), cada uno enlazado a `/delivery-y-retiro/<slug>/`, sin tarifas ni mínimos (decisión del 28/11/2026). **Esos enlaces dependen de que se publiquen las páginas de barrio** (otra rama): no publicar el hero antes.
+- Promociones (cambio del dueño del 08/12/2026, sin placa suelta de tablas): una placa por cada campaña pública con `advertising.enabled`, vigente según su calendario o dentro de `advertising.advanceDays` («Se viene»), evaluada en el navegador con la hora de Buenos Aires. Muestra su nombre, su mensaje, hasta tres productos con la foto del menú y el botón a la tienda. Dos placas seguidas nunca repiten fondo ni diagramación (`editorialHeroLayout`).
+- Sin cambios en JSON-LD, títulos ni metadatos. Pruebas: `tests/home-hero.test.js`. Vista previa local sin red: `node scripts/deploy/home-preview.mjs`.
 
 **Lo hace el dueño / una persona**
 - [ ] Importar el archivo de contenido, corregir nombre de la tienda («SAHTEN Gastronomía Árabe»), erratas del menú y sumar una línea de descripción por plato; poner `sahten` en *Kit de imágenes de marca*; **republicar y subir la carpeta** al hosting.
