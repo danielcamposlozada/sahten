@@ -29,6 +29,30 @@
 
 ---
 
+## 2026-12-08 — Hero: correcciones de la revisión independiente del PR #171 — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Observaciones del revisor sobre la cabeza `a6e8617`, transmitidas por el director.
+- **Estado inicial observado:** rama en `a6e8617`. La base `feat/seo-portada-restaurant` avanzó a `7fd159e` (control real de la ficha Restaurant).
+- **Base:** se mergeó `7fd159e` (commit `2081fec`), sin rebase ni force push. Los conflictos de `CHANGELOG.md` (línea de SEO de la base + línea del hero) y de este archivo se resolvieron conservando todas las entradas: las de esta rama quedan arriba de la entrada nueva de la base.
+- **Archivos modificados (commit `76092ca`):** `src/online/editorial-state.js`, `scripts/deploy/editorial-hero.mjs`, `scripts/deploy/editorial-home.mjs` (solo un comentario), `media/sahten-editorial/home-runtime.js`, `media/sahten-editorial/production.css`, `tests/home-hero.test.js`, `docs/brand/sahten/README.md`. En el commit de documentación: `CHANGELOG.md` y esta entrada.
+- **Implementación:**
+  - **I1, guardas comerciales:** `editorialCampaignOffer(menu,c,now)` reúne las guardas que tenía `editorialCampaignMarkup`: tienda y precios visibles, efectivo o transferencia habilitados, algún producto disponible y `extraPercent > 0`. Devuelve el total (beneficio + extra). La usan la sección de promociones (con la misma salida que antes) y `editorialHeroPromos`. Además, el hero no publica una placa cuyo `advertising.message` anuncie un porcentaje distinto de ese total: con el beneficio del 10 % apagado, «Hasta 15%» dejaría de ser cierto. La sección la sigue mostrando con su propio total recalculado («Hasta 5% total»). Si el dueño prefiere otra conducta, se cambia en ese punto.
+  - **`advertising.placement`** (valores en el código: `ticket`, `cart`, `checkout`, `menu`; editor en `src/ui/promotions-editor.js:25`, nombres en `src/core/promotion-context.js`: «Ticket de cliente», «Carrito», «Checkout», «Menú web»): el hero **no** lo filtra, igual que la sección de promociones. Elegir una superficie (por ejemplo, exigir `menu`) queda para el dueño.
+  - **I2:** prueba que ejecuta el runtime real con `fetch` simulado. La consulta del runtime a `/rest/v1/menus` trae una campaña apagada y la placa desaparece.
+  - **M3:** la primera placa nunca recibe `aria-hidden` ni `inert`. Sus enlaces quedan fuera del foco por `visibility:hidden` y su `h1` queda con `visibility:visible`; la placa sigue con opacidad 0.
+  - **M4:** el aviso en línea (`HERO_JS_FLAG`) agrega `hero-js` antes de pintar (CLS 0). En `DOMContentLoaded`, después de los scripts diferidos, si el carrusel no marcó `is-ready`, saca `hero-js` y vuelve a la versión sin JavaScript. Los controles no se ven hasta `is-ready`, y `is-ready` se marca al final de la inicialización. Se eligió esto en lugar de agregar `hero-js` recién desde el runtime, porque eso causaría un salto de diseño en cada carga.
+  - **M1:** el dueño aprobó `#183d23`, `#122e1a`, `#0e2414` y `#e9dcb8` para la portada. Quedan registrados en `docs/brand/sahten/README.md` y los comentarios ya no dicen «solo colores de marca». `export/` no se tocó.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Controles positivos: sin las guardas compartidas en el hero fallan 6 pruebas; sin el chequeo del porcentaje, 2; sin el `dispatchEvent('sahten:menu')`, la de I2; con `aria-hidden` en la primera placa, la de M3; sin la vuelta atrás del aviso, una de M4; sin `is-ready`, la otra de M4. Después de cada uno se restauró el código y se comparó con la copia.
+  - `tests/home-hero.test.js`: 40/40. Área del revisor (7 archivos: `home-hero`, `editorial-web`, `deployment-catalog-integrity`, `editorial-home-schema`, `delivery-page-deploy`, `seo`, `public-promotion-programs`): 119/119.
+  - Suite completa sobre `76092ca`: 170/171 archivos, 1398/1400 pruebas; fallan solo las 2 conocidas de `pricing-import-app` (`xlsx`).
+  - `npm run build`: compila. `npm run check:versions`: 0.4.59.
+  - Script compartido de `/pedir/` (`/tmp/rev-scripts/shared.mjs` del revisor): compila; mismo resultado que en `a6e8617`.
+  - Evidencia final del navegador en `/tmp/hero-evidencia-final/<cabeza final>/` (capturas y `chequeos.json` con control positivo por chequeo); ver el informe al director.
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR #171 en borrador. **No publicado.** No se integró con `feat/seo-barrios` (lo hace el director).
+- **Pendiente:** decidir con el dueño si el hero debe filtrar por `advertising.placement` y si, con el beneficio apagado, prefiere ocultar la placa (lo actual) o mostrar el total recalculado.
+
 ## 2026-12-08 — Hero: productos reales de las campañas en las pruebas e ids fuera del catálogo — Claude (Claude Code)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Pedido del director para el PR #171, después de que el dueño corrigiera las campañas en la app (sincronizado y verificado en Supabase por el director).
