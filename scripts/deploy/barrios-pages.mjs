@@ -35,7 +35,10 @@ const mapsLink=address=>'https://www.google.com/maps/search/?api=1&query='+encod
 // Montos de envío o mínimo: decisión del dueño del 28/11/2026. Afirmaciones de dieta o alérgenos: no están confirmadas.
 export const FORBIDDEN_CLAIMS=/\bvegan[oa]s?\b|\bvegetarian[oa]s?\b|sin\s+gluten|sin\s+tacc|\bcel[ií]ac[oa]s?\b|apto\s+para\s+al[eé]rgic|libre\s+de\s+al[eé]rgenos/i;
 // Nombres de la familia: no van en las páginas de barrio (pedido del dueño, 08/12/2026); la historia vive en /nuestra-historia/.
-export const FAMILY_NAMES=/\bMarcel(?:le)?\b|\bWakil\b|Mar[ií]a\s+Teresa|\bKamisso\b/i;
+// Lista tomada de docs/SEO-GEO-AEO.md (datos personales públicos del equipo, línea «Datos personales públicos confirmados»).
+export const FAMILY_NAMES=/\bMarcel(?:le)?\b|\bWakil\b|Mar[ií]a\s+T(?:eresa\b|\.)|\bKamisso\b|\bChoukri\b|Ortega\s+Levi|Campos\s+Lozada|\bDaniel\s+J\./i;
+// Cobertura total: la zona la decide el recorrido por calle (src/core/delivery.js), no la línea recta.
+export const COVERAGE_CLAIM=/\btodo\s+(?:el\s+barrio|vicente l[oó]pez|florida|olivos|la lucila|mart[ií]nez|n[uú][ñn]ez|belgrano)\s+(?:est[aá]|queda)\s+dentro|\b(?:los|estos)\s+(?:siete\s+)?barrios\s+(?:est[aá]n|quedan)\s+(?:cubiertos|dentro)|\brepartimos\s+en\s+(?:estos|los)\s+siete\s+barrios/i;
 const COMMERCIAL=/env[ií]os?\s+gratis|env[ií]os?\s+sin\s+cargo|pedido\s+m[ií]nimo|m[ií]nimo\s+de\s+compra/i;
 const AMOUNT=/\$\s?\d/;
 const distanceRange=g=>g.minKm<0.1?'hasta '+km(g.maxKm):km(g.minKm)+' a '+km(g.maxKm);
@@ -155,6 +158,8 @@ function heroImage(menu,barrio){
  }
  return null;
 }
+/** «Mínimo 48 horas de anticipación» → «48 h» (el número sale del dato publicado; '' si no hay número). */
+export const cateringHours=text=>{const n=/(\d+)\s*(?:h\b|horas?)/i.exec(String(text||''));return n?n[1]+' h':'';};
 function context(menu,barrio){
  const geo=barrioGeo(barrio.slug),groups={};
  for(const [name,spec] of Object.entries(barrio.grupos||{}))groups[name]=groupProducts(menu,spec);
@@ -169,6 +174,7 @@ function context(menu,barrio){
    beneficio:benefitText(menu),catering_zona:midSentence(info('cobertura')||info('zona')),
    // Dato confirmado por el dueño: 48 horas (docs/SEO-GEO-AEO.md §2). Si el sitio publicado trae el texto, se usa ese.
    catering_anticipacion:info('anticip')||'Mínimo 48 horas de anticipación',
+   catering_horas:cateringHours(info('anticip')||'Mínimo 48 horas de anticipación'),
   },
  };
 }
@@ -189,10 +195,20 @@ function fill(text,ctx,menu){
 function headline(menu,barrio,ctx){
  const full={h1:barrio.h1,description:barrio.descripcion,respuesta:barrio.respuesta,concepto:barrio.concepto};
  const req=barrio.requiere;
- if(!req)return full;
+ if(!req)return fillHeadline(full,barrio,ctx,menu);
  const ids=visibleProducts(menu).map(p=>p.id);
  const ok=(req.ids||[]).every(id=>ids.includes(id))&&(req.grupos||[]).every(g=>(ctx.groups[g]||[]).length);
- return ok?full:{h1:barrio.h1Base||barrio.h1,description:barrio.descripcionBase||barrio.descripcion,respuesta:barrio.respuestaBase||barrio.respuesta,concepto:barrio.conceptoBase||barrio.concepto,base:true};
+ const chosen=ok?full:{h1:barrio.h1Base||barrio.h1,description:barrio.descripcionBase||barrio.descripcion,respuesta:barrio.respuestaBase||barrio.respuesta,concepto:barrio.conceptoBase||barrio.concepto,base:true};
+ return fillHeadline(chosen,barrio,ctx,menu);
+}
+/** Los textos de arriba también pueden llevar marcadores (p. ej. {{catering_horas}}); sin dato, el armado falla. */
+function fillHeadline(head,barrio,ctx,menu){
+ const out={...head};
+ for(const key of ['h1','description','respuesta','concepto']){
+  out[key]=fill(head[key],ctx,menu);
+  if(!out[key])throw new Error('Falta un dato publicado para «'+key+'» de '+barrio.slug+': '+head[key]);
+ }
+ return out;
 }
 
 // ── Piezas ──
@@ -311,7 +327,7 @@ const SECTIONS={
    +'<article class="barrio-camino barrio-camino--juntada"><p class="barrio-camino-pregunta">'+esc(a.pregunta)+'</p><h3>'+esc(a.titulo)+'</h3><p>'+esc(a.texto)+'</p>'
    +'<div class="barrio-acciones">'+button(hasTables?'#tablas':ROOT+'pedir/',a.boton)+'</div></article>'
    +'<article class="barrio-camino barrio-camino--evento"><p class="barrio-camino-pregunta">'+esc(b.pregunta)+'</p><h3>'+esc(b.titulo)+'</h3>'
-   +'<ol class="barrio-pasos barrio-pasos--catering">'+b.pasos.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ol>'
+   +'<ol class="barrio-pasos barrio-pasos--catering">'+b.pasos.map(p=>fill(p,ctx,menu)).filter(Boolean).map(p=>'<li>'+esc(p)+'</li>').join('')+'</ol>'
    +'<div class="barrio-acciones">'+(wa?button('https://wa.me/'+wa+'?text='+encodeURIComponent('Hola, quiero consultar por catering'),b.boton):'')
    +'<a class="barrio-enlace" href="'+ROOT+'catering/">'+esc(b.enlace)+' ↗</a></div></article></div>');
  },
@@ -409,7 +425,7 @@ export function barrioPageProblems(html,{address='Roca 1489'}={}){
   if(COMMERCIAL.test(meta))problems.push('el título o la descripción anuncian una condición de envío o un mínimo');
   const claim=FORBIDDEN_CLAIMS.exec(text+' '+meta);
   if(claim)problems.push('afirma «'+claim[0]+'»');
-  if(/\btodo\s+(?:el\s+barrio|vicente l[oó]pez|florida|olivos|la lucila|mart[ií]nez|n[uú][ñn]ez|belgrano)\s+(?:est[aá]|queda)\s+dentro/i.test(text+' '+meta))problems.push('afirma cobertura total del barrio (la decide el recorrido)');
+  if(COVERAGE_CLAIM.test(text+' '+meta))problems.push('afirma cobertura total del barrio (la decide el recorrido)');
   const head=[...d.head.querySelectorAll('title,meta[content],script[type="application/ld+json"]')].map(el=>el.textContent+' '+(el.getAttribute('content')||'')).join(' ');
   const name=FAMILY_NAMES.exec(text+' '+head+' '+[...main.querySelectorAll('img[alt]')].map(i=>i.alt).join(' '));
   if([...d.querySelectorAll('main img')].some(i=>PROTECTED_PHOTO.test(i.getAttribute('src')||''))||main.querySelector('video'))problems.push('usa una foto protegida o un video');
@@ -442,8 +458,21 @@ export function barriosIndexMarkup(){
   desc:'Los siete barrios alrededor del local de SAHTEN en Roca 1489, Vicente López: '+joinList(BARRIOS.map(b=>b.nombre))+'. El círculo punteado marca '+km(GEO.radioActivoKm)+' en línea recta, como referencia: la cobertura depende del recorrido por calle.'});
  const items=BARRIOS.map(b=>{const g=GEO.barrios[b.slug];return '<li><a href="'+b.slug+'/"><strong>'+esc(b.nombre)+'</strong><span>'+esc(/Ciudad Autónoma/.test(g.partido)?'CABA':'Partido de '+g.partido)+' · '+esc(g.contieneLocal?'acá está el local':distanceRange(g))+'</span><em>'+esc(b.concepto)+'</em></a></li>';}).join('');
  return '<section class="barrios-madre" id="barrios" data-barrios-madre><h2>Barrios donde repartimos</h2>'
-  +'<p>Repartimos en estos siete barrios alrededor del local. Cada página muestra la distancia en línea recta y lo propio del barrio; la tienda confirma la cobertura, el costo de envío y el mínimo con tu dirección.</p>'
+  +'<p>Hacemos delivery en estos barrios alrededor del local; la cobertura de cada dirección depende del recorrido. Cada página muestra la distancia en línea recta y lo propio del barrio; la tienda confirma la cobertura, el costo de envío y el mínimo con tu dirección.</p>'
   +'<div class="barrios-madre-grilla"><figure class="barrio-mapa barrio-mapa--conjunto">'+svg+'</figure><ul class="barrios-madre-lista">'+items+'</ul></div></section>';
+}
+/** El bloque «Barrios donde repartimos» pasa los mismos controles que las páginas de barrio (cobertura, cifras, dieta, nombres). */
+export function barriosIndexProblems(section){
+ const text=section.textContent.replace(/\s+/g,' '),problems=[];
+ if(COVERAGE_CLAIM.test(text))problems.push('afirma cobertura total (la decide el recorrido)');
+ if(AMOUNT.test(text)||COMMERCIAL.test(text))problems.push('anuncia importes o condiciones de envío');
+ if(FORBIDDEN_CLAIMS.test(text))problems.push('afirma dieta o alérgenos');
+ if(FAMILY_NAMES.test(text))problems.push('nombra a la familia');
+ return problems;
+}
+function assertBarriosIndexClean(section){
+ const problems=barriosIndexProblems(section);
+ if(problems.length)throw new Error('El bloque de barrios de /delivery-y-retiro/ no se puede publicar: '+problems.join('; '));
 }
 /**
  * Suma a la página conservada /delivery-y-retiro/ el bloque de barrios y su hoja de estilos, después de
@@ -462,6 +491,7 @@ export function addBarriosToDeliveryPage(html,{version=''}={}){
   if(where)where.before(section);
   else{const cta=[...main.querySelectorAll(':scope > p')].find(p=>p.querySelector('a[href*="pedir"]'));if(cta)cta.before(section);else main.append(section);}
   d.head.insertAdjacentHTML('beforeend','<link rel="stylesheet" href="../editorial/barrios.css'+(version?'?v='+encodeURIComponent(version):'')+'">');
+  assertBarriosIndexClean(section);
   return dom.serialize();
  }finally{dom.window.close();}
 }

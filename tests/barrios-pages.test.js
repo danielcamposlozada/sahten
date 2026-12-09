@@ -12,7 +12,7 @@ import {accurateEditorialMenu,correctedPreservedPage,deliveryPageDescription,ass
 import {applyEditorialShell} from '../scripts/deploy/editorial-shell.mjs';
 import {BARRIOS} from '../scripts/deploy/barrios-data.mjs';
 import {BARRIO_SLUGS,REDIRECTS,buildBarrioPage,barrioPageProblems,assertBarrioPageClean,barrioNeighbours,barrioMapSvg,
- addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios,safeDescription,barrioUrl,phoneLabel,ADDRESS_NOTE,barrioContentHash,barrioTitle} from '../scripts/deploy/barrios-pages.mjs';
+ addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios,safeDescription,barrioUrl,phoneLabel,ADDRESS_NOTE,barrioContentHash,barrioTitle,barriosIndexProblems,barriosIndexMarkup,FAMILY_NAMES} from '../scripts/deploy/barrios-pages.mjs';
 
 const GEO=JSON.parse(fs.readFileSync('scripts/deploy/barrios-geo.json','utf8'));
 const menu=()=>accurateEditorialMenu(barriosFixtureMenu());
@@ -471,5 +471,38 @@ describe('correcciones del revisor: cobertura, textos según la carta, títulos 
   expect(barrioPageProblems(PAGES.olivos.replace(/<title>[^<]*/,'<title>Pedido mínimo bajo | SAHTEN')).join()).toContain('condición de envío o un mínimo');
   expect(barrioPageProblems(PAGES.olivos.replace(/(<meta property="og:description" content=")[^"]*/,'$1Opción vegana')).join()).toContain('vegana');
   for(const slug of BARRIO_SLUGS)expect(barrioPageProblems(PAGES[slug]),slug).toEqual([]);
+ });
+});
+
+describe('segunda revisión: nombres, anticipación publicada y página madre',()=>{
+ it('control positivo y prueba: los nombres del equipo de docs/SEO-GEO-AEO.md tampoco van en las páginas de barrio',()=>{
+  const doc_=fs.readFileSync('docs/SEO-GEO-AEO.md','utf8');
+  const line=doc_.split('\n').find(l=>l.startsWith('Datos personales públicos confirmados por el dueño'));
+  const names=[...line.matchAll(/\*\*([^*]+)\*\*/g)].map(m=>m[1]);
+  expect(names).toEqual(['Marcel Kamisso','María T. Ortega Levi de Kamisso','Choukri Antonio Kamisso','Daniel Campos Lozada']);
+  for(const name of [...names,'Choukri','María T.','Ortega Levi','Daniel J. Campos Lozada','Marcelle Wakil','María Teresa']){
+   expect(FAMILY_NAMES.test(name),name).toBe(true);
+   expect(barrioPageProblems(PAGES.florida.replace('</main>','<p>'+name+'</p></main>')).join(),name).toContain('nombra a la familia');
+  }
+  for(const slug of BARRIO_SLUGS)expect(barrioPageProblems(PAGES[slug]),slug).toEqual([]);
+ });
+ it('la anticipación del catering sale del dato publicado (sin «48 h» escrito a mano en los datos)',()=>{
+  const data=fs.readFileSync('scripts/deploy/barrios-data.mjs','utf8').split('\n').filter(l=>!l.trim().startsWith('//')).join('\n');
+  expect(data).not.toMatch(/\b48\s*(?:h\b|horas)/);
+  const event=doc(PAGES.martinez).querySelectorAll('.barrio-camino')[1];
+  expect(event.querySelectorAll('li')[1].textContent).toBe('Hacelo con 48 h de anticipación.');
+  const m=menu(),info=m.site.catering.info.find(i=>/anticip/i.test(i.label));info.value='Mínimo 72 horas de anticipación';
+  const d=doc(deployed(m,'martinez'));
+  expect(d.querySelectorAll('.barrio-camino')[1].querySelectorAll('li')[1].textContent).toBe('Hacelo con 72 h de anticipación.');
+  expect(d.querySelector('meta[name="description"]').content).toContain('72 h de anticipación');
+  expect(d.querySelector('[data-seccion="faq"]').textContent).toContain('Mínimo 72 horas de anticipación');
+ });
+ it('control positivo y prueba: la página madre usa un texto prudente y pasa el control de cobertura',()=>{
+  const block=new JSDOM(barriosIndexMarkup()).window.document.querySelector('[data-barrios-madre]');
+  expect(block.textContent).toContain('Hacemos delivery en estos barrios alrededor del local; la cobertura de cada dirección depende del recorrido.');
+  expect(block.textContent).not.toMatch(/Repartimos en estos siete barrios/);
+  expect(barriosIndexProblems(block)).toEqual([]);
+  const bad=new JSDOM(barriosIndexMarkup().replace('Hacemos delivery en estos barrios','Repartimos en estos siete barrios. Todo Belgrano está dentro del radio. Hacemos delivery en estos barrios')).window.document.querySelector('[data-barrios-madre]');
+  expect(barriosIndexProblems(bad).join()).toContain('cobertura total');
  });
 });

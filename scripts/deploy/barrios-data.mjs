@@ -19,7 +19,9 @@
 // Marcadores que resuelve scripts/deploy/barrios-pages.mjs. Si un marcador queda vacío (por ejemplo, el beneficio
 // no está activo o un plato salió de la carta), la pregunta o el párrafo que lo usa no se publica:
 //   {{barrio}} {{partido}} {{min}} {{mediana}} {{max}} {{radio}} {{rumbo}} {{direccion}} {{whatsapp}} {{metodos}}
-//   {{beneficio}} {{catering_zona}} {{catering_anticipacion}} {{lista:<grupo>}} {{desc:<id de producto>}}
+//   {{beneficio}} {{catering_zona}} {{catering_anticipacion}} {{catering_horas}} {{lista:<grupo>}} {{desc:<id de producto>}}
+// {{catering_horas}} sale del mismo dato publicado que {{catering_anticipacion}} («Mínimo 48 horas de anticipación» → «48 h»),
+// para conservar la redacción de los pasos que aprobó el dueño sin escribir la cifra a mano.
 // Grupos: `ids` (en ese orden) y/o `nombre` (el nombre del producto contiene alguna de esas palabras, sin tildes).
 // `requiere`: ids (o grupos) que tienen que estar en la carta para usar `h1`, `descripcion`, `respuesta` y `concepto`; si falta
 // alguno se usan `h1Base`, `descripcionBase`, `respuestaBase` y `conceptoBase` (o los mismos, si no hay versión base), que no nombran platos.
@@ -175,9 +177,9 @@ export const BARRIOS = [
     concepto: 'Para reunir',
     acento: 'verde-naranja',
     h1: 'Comida árabe en Martínez: tablas para compartir y catering para eventos',
-    descripcion: 'Comida árabe en Martínez: tablas para compartir y catering para eventos con 48 h de anticipación. La cobertura depende del recorrido: validá tu dirección.',
+    descripcion: 'Comida árabe en Martínez: tablas para compartir y catering para eventos con {{catering_horas}} de anticipación. La cobertura depende del recorrido: validá tu dirección.',
     h1Base: 'Comida árabe en Martínez: delivery y catering para eventos',
-    descripcionBase: 'Catering de comida árabe en Martínez con 48 horas de anticipación. Delivery según el recorrido desde el local: validá tu dirección en la tienda.',
+    descripcionBase: 'Catering de comida árabe en Martínez con {{catering_horas}} de anticipación. Delivery según el recorrido desde el local: validá tu dirección en la tienda.',
     requiere: { grupos: ['tablas'] },
     respuesta: 'Sí, hacemos delivery de comida árabe en Martínez. La cobertura depende del recorrido desde el local: validá tu dirección para confirmar que llegamos a la tuya.',
     grupos: {
@@ -192,7 +194,7 @@ export const BARRIOS = [
           pregunta: '¿Un evento?', titulo: 'Catering con mesa árabe',
           pasos: [
             'Escribinos por WhatsApp: fecha, cantidad de personas y dirección.',
-            'Hacelo con 48 h de anticipación.',
+            'Hacelo con {{catering_horas}} de anticipación.',
             'Te respondemos por WhatsApp para armar la mesa.',
           ],
           boton: 'Consultar por WhatsApp', enlace: 'Más sobre el catering',

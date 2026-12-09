@@ -11,6 +11,7 @@ on:
       - "scripts/deploy/barrios-pages.mjs"
       - "scripts/deploy/barrios-data.mjs"
       - "scripts/deploy/barrios-geo.json"
+      - "scripts/deploy/verify-live-barrios.mjs"
       - "src/online/editorial-state.js"
       - "src/online/storefront.js"
       - "src/online/web/**"
@@ -28,6 +29,7 @@ on:
       - "scripts/deploy/barrios-pages.mjs"
       - "scripts/deploy/barrios-data.mjs"
       - "scripts/deploy/barrios-geo.json"
+      - "scripts/deploy/verify-live-barrios.mjs"
       - "src/online/editorial-state.js"
       - "src/online/storefront.js"
       - "src/online/web/**"
@@ -217,27 +219,10 @@ jobs:
             if(analyticsMeasurementId&&!html.includes('data-measurement-id="'+analyticsMeasurementId+'"'))throw new Error('No se verificó GA4 en '+url.pathname);
             if(page==='home'&&(html.match(/id="restaurant-schema"/g)||[]).length!==1)throw new Error('La portada publicada no tiene exactamente una ficha Restaurant (id="restaurant-schema")');
           }));
-          // Páginas de barrio con su H1 (el mismo del paquete), 404 real, redirecciones 301 y bloque de barrios en la página madre.
-          const site='https://sahten.online',verify=process.env.GITHUB_RUN_ID;
-          const {barrioPages=[]}=JSON.parse(fs.readFileSync('sahten-promo-export/_deployment-report.json','utf8'));
-          if(barrioPages.length!==7)throw new Error('El paquete no informa las siete páginas de barrio');
-          await Promise.all(barrioPages.map(async slug=>{
-            const path='/delivery-y-retiro/'+slug+'/';
-            const h1=/<h1>([\s\S]*?)<\/h1>/.exec(fs.readFileSync('sahten-promo-export'+path+'index.html','utf8'))?.[1];
-            const url=new URL(path,site);url.searchParams.set('verify',verify);
-            const response=await fetch(url,{signal:AbortSignal.timeout(10000)});
-            const html=await response.text();
-            if(response.status!==200||!h1||!html.includes('<h1>'+h1+'</h1>'))throw new Error('No se verificó '+path+' (estado '+response.status+')');
-          }));
-          const missing=await fetch(new URL('/no-existe-sahten/?verify='+verify,site),{redirect:'manual',signal:AbortSignal.timeout(10000)});
-          if(missing.status!==404)throw new Error('Una ruta inexistente devolvió '+missing.status+' en lugar de 404');
-          for(const [from,to] of [['/delivery/','/delivery-y-retiro/'],['/historia/','/nuestra-historia/']]){
-            const response=await fetch(new URL(from,site),{redirect:'manual',signal:AbortSignal.timeout(10000)});
-            const location=response.headers.get('location')||'';
-            if(response.status!==301||new URL(location,site).pathname!==to)throw new Error(from+' devolvió '+response.status+' → '+location+' (se esperaba 301 → '+to+')');
-          }
-          const mother=await fetch(new URL('/delivery-y-retiro/?verify='+verify,site),{signal:AbortSignal.timeout(10000)});
-          if(!(await mother.text()).includes('data-barrios-madre'))throw new Error('La página madre no tiene el bloque «Barrios donde repartimos»');
+          // Páginas de barrio con su H1, 404 real, redirecciones 301 (con anti-caché) y bloque de barrios en la página madre.
+          // Lógica con pruebas en tests/verify-live-barrios.test.js; sin dependencias (este job no corre npm ci).
+          const {verifyLiveBarrios}=await import('./scripts/deploy/verify-live-barrios.mjs');
+          await verifyLiveBarrios({verify:process.env.GITHUB_RUN_ID});
           NODE
               then
                 echo "Producción confirmada: seis páginas actualizadas, siete páginas de barrio, 404 y redirecciones; catálogo íntegro y checkout disponible."
