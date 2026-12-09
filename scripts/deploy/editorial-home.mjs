@@ -120,6 +120,29 @@ function faqLdMatchesVisible(el,d){
  if(!visible.length||items.length!==visible.length)return false;
  return items.every((x,i)=>String(x?.name??'').trim()===visible[i].q&&String(x?.acceptedAnswer?.text??'').trim()===visible[i].a&&!publishedAmount.test(visible[i].a));
 }
+/** Cuenta los JSON-LD de un HTML parseándolo de nuevo, sin depender del DOM que lo generó. */
+function structuredDataOf(html){
+ const dom=new JSDOM(html),d=dom.window.document;
+ try{
+  const ld=[...d.querySelectorAll('script[type="application/ld+json"]')];
+  const restaurants=ld.filter(isRestaurantLd);
+  return {restaurants:restaurants.length,restaurantsInHead:restaurants.filter(el=>el.parentElement===d.head).length,restaurantIds:d.querySelectorAll('#restaurant-schema').length,faqs:ld.filter(isFaqLd).length};
+ }finally{dom.window.close();}
+}
+/**
+ * Control de la portada final: si el seoHead traía ficha Restaurant, el HTML tiene exactamente una, en el <head> y con
+ * id="restaurant-schema"; nunca más de una ficha ni más de un FAQPage (el FAQPage puede faltar a propósito).
+ */
+export function assertHomeStructuredData(seoHead,html){
+ const source=structuredDataOf('<!doctype html><html><head>'+(seoHead||'')+'</head><body></body></html>'),home=structuredDataOf(html);
+ const problems=[];
+ if(home.restaurants>1)problems.push('hay '+home.restaurants+' fichas Restaurant');
+ if(source.restaurants>0&&home.restaurants===0)problems.push('se perdió la ficha Restaurant del seoHead');
+ if(home.restaurants===1&&(home.restaurantsInHead!==1||home.restaurantIds!==1))problems.push('la ficha Restaurant no está en el <head> con id="restaurant-schema"');
+ if(home.faqs>1)problems.push('hay '+home.faqs+' FAQPage');
+ if(problems.length)throw new Error('Portada: '+problems.join('; ')+'.');
+ return home;
+}
 export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours='',videoDates={},now=new Date()}={}){
  const prototype=await fs.readFile('media/sahten-editorial/home-approved.html','utf8');
  const dom=new JSDOM(prototype),d=dom.window.document;
@@ -214,11 +237,8 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
  }
  // Si las respuestas visibles no son las del seoHead (por ejemplo, las de envío reescritas el 28/11/2026), no se publica el FAQPage.
  if(faqLd&&!faqLdMatchesVisible(faqLd,d)){faqLd.remove();faqLd=null;console.warn('Portada: FAQPage omitido porque no coincide con las preguntas visibles o trae cifras de envío.');}
- const ld=[...d.querySelectorAll('script[type="application/ld+json"]')];
- const restaurants=ld.filter(isRestaurantLd).length,faqs=ld.filter(isFaqLd).length;
  const result=dom.serialize();dom.window.close();
- if(restaurants!==(restaurant?1:0))throw new Error('La portada debe llevar una sola ficha Restaurant (hay '+restaurants+')');
- if(faqs!==(faqLd?1:0))throw new Error('La portada debe llevar a lo sumo un FAQPage (hay '+faqs+')');
+ assertHomeStructuredData(seoHead,result);
  if(result.includes('carta-combinada.html')||result.includes('../conceptos/')||result.includes('Vista conceptual')||result.includes('noindex'))throw new Error('Prototype reference remains in production home');
  return result;
 }

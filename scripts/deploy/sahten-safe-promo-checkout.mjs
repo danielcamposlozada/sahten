@@ -7,7 +7,7 @@ import {createServer} from 'vite';
 import {JSDOM} from 'jsdom';
 import {INDEXNOW_KEY} from './indexnow.mjs';
 import {assertCatalogPreserved,catalogFingerprint} from './catalog-integrity.mjs';
-import {buildEditorialHome,accurateEditorialMenu,correctedPreservedPage,assertDeliveryPageClean,deliveryPageDescription,editorialAssetVersion,editorialSitemap} from './editorial-home.mjs';
+import {buildEditorialHome,assertHomeStructuredData,accurateEditorialMenu,correctedPreservedPage,assertDeliveryPageClean,deliveryPageDescription,editorialAssetVersion,editorialSitemap} from './editorial-home.mjs';
 import {applyEditorialShell} from './editorial-shell.mjs';
 import {BARRIO_SLUGS,REDIRECTS,buildBarrioPage,assertBarrioPageClean,addBarriosToDeliveryPage,buildNotFoundPage,redirectsFile,sitemapWithBarrios} from './barrios-pages.mjs';
 import {localDateParts,scheduleMatches,activeCampaigns} from '../../src/core/promotions.js';
@@ -74,13 +74,16 @@ async function run(){
   const pinnedHome=new JSDOM(assets.get('/index.html').toString('utf8'));
   const videoDates=Object.fromEntries([...pinnedHome.window.document.querySelectorAll('script[type="application/ld+json"]')].map(el=>JSON.parse(el.textContent)).filter(x=>x['@type']==='VideoObject'&&x.contentUrl&&x.uploadDate).map(x=>[x.contentUrl.split('/').at(-1).replace(/\.mp4$/,''),x.uploadDate]));
   pinnedHome.window.close();
-  homepage=await buildEditorialHome(menu,{seoHead:seo.renderSeoHead(menu),hoursScript,openingHours:seo.seoServiceHoursText(menu,'opening'),videoDates});
+  const homeSeoHead=seo.renderSeoHead(menu);
+  homepage=await buildEditorialHome(menu,{seoHead:homeSeoHead,hoursScript,openingHours:seo.seoServiceHoursText(menu,'opening'),videoDates});
   const homeFooter=homepage.match(/<footer\b[\s\S]*?<\/footer>/)?.[0];
   if(!homeFooter)throw Error('Missing editorial footer');
   const canonical=seo.buildSeo(menu).canonical;
   const siteBase=canonical.endsWith('/')?canonical:canonical+'/';
   const shell={homeFooter,version:editorialAssetVersion,cartStorageKey:storefrontCartKey(menu,siteBase),measurementId};
   homepage=applyEditorialShell(homepage,{...shell,page:'home'});
+  // La portada que se escribe a disco: una sola ficha Restaurant (id="restaurant-schema") y a lo sumo un FAQPage.
+  assertHomeStructuredData(homeSeoHead,homepage);
   storefront=applyEditorialShell(buildIndexHtml(menu,{storefront:true}).replace('</head>','<link rel="stylesheet" href="editorial/checkout.css?v='+encodeURIComponent(editorialAssetVersion)+'"></head>'),{...shell,page:'pedir',hoursScript});
   const indexableMenu=buildSitePages(menu).find(p=>p.path==='menu/index.html')?.data;
   if(!indexableMenu)throw Error('Missing indexable menu');
