@@ -29,6 +29,13 @@
 
 ---
 
+## 2026-12-09 — Publicación de #174 (descripción de portada); pin a 2e0eb441 — Claude (Claude Code, director)
+
+- #174 se mergeó a `main` (`a8f4e3a`). Workflow 48231456793: package y deploy en success; rollback salteado. «Publicar instaladores» solo corrió `prepare`.
+- En vivo, la portada lleva meta description y og:description con los 7 barrios, un solo h1, 4 placas en el hero y un `#restaurant-schema`.
+- Nuevo `canonical_deployment`: `2e0eb441-da75-42f2-a496-5366429cb848` (09/12/2026 04:55 UTC). Esta rama actualiza el pin; mergearla publica la web, así que va con el próximo cambio web y con OK del dueño.
+- Sigue pendiente decidir con el dueño cómo automatizar el pin (ver la entrada anterior).
+
 ## 2026-12-09 — Publicación de #172 (pin) y #173 (orden de turnos); horario de viernes y sábado; pin a b10ab796 — Claude (Claude Code, director)
 
 - **Fecha y agente:** 09/12/2026 01:06 a 01:35 (hora de Buenos Aires), Claude (Claude Code).
