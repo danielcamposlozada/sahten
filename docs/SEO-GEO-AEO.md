@@ -92,6 +92,8 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
   - No publica tarifas ni mínimos de envío, tampoco en el `<title>` ni en las descripciones.
   - No afirma cobertura total del barrio.
   - Su título tiene hasta 60 caracteres e incluye «comida árabe», «delivery», el barrio y SAHTEN.
+  - No nombra a nadie del equipo ni de la familia. Los nombres son los del párrafo «Datos personales públicos confirmados» de este documento, más la Sitto (`FAMILY_NAMES`).
+  - Los datos del negocio salen de lo publicado: la anticipación del catering, por ejemplo, viene de `site.catering.info`. No se escriben cifras a mano en `barrios-data.mjs`.
   - No dice vegano, vegetariano, sin gluten, sin TACC ni apto para alérgicos.
   - Sus datos estructurados son solo `BreadcrumbList` + `WebPage` con `about` = `@id` del Restaurant de la portada. Nunca un negocio con dirección en el barrio.
   - Un barrio nuevo entra solo si cumple lo mismo. Si no, queda nombrado en la página madre `/delivery-y-retiro/`.
@@ -176,7 +178,7 @@ Textos listos para pegar (descripción de 631 caracteres, productos, publicacion
   - Con `--catalogo <id|precio|archivo>` usa precios y fotos reales, y todas las rutas internas relativas, para una página privada de revisión.
 - Pendiente:
   - Publicar, con OK del dueño, y reconciliar el pin del deploy (ver la ficha Restaurant arriba).
-  - Verificar en vivo las siete URLs con 200, una ruta inexistente con 404 y las dos redirecciones con 301. Desde el 08/12/2026 lo controla también el workflow después de publicar: las 7 URLs con su H1, `/no-existe-sahten/` con 404, `/delivery/` y `/historia/` con 301 y el bloque de barrios en la página madre; si falla, se hace el rollback.
+  - Verificar en vivo las siete URLs con 200, una ruta inexistente con 404 y las dos redirecciones con 301. Desde el 08/12/2026 lo controla también el workflow después de publicar, con `scripts/deploy/verify-live-barrios.mjs` (probado en `tests/verify-live-barrios.test.js` contra un Cloudflare simulado; exige 301 exacto y pide todo con anti-caché): las 7 URLs con su H1, `/no-existe-sahten/` con 404, `/delivery/` y `/historia/` con 301 y el bloque de barrios en la página madre; si falla, se hace el rollback.
   - Validar en Rich Results Test.
   - Enviar el sitemap en Search Console.
   - El dueño carga reseñas y fotos por barrio.

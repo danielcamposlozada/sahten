@@ -29,6 +29,51 @@
 
 ---
 
+## 2026-12-08 — Páginas de barrio: observaciones de la segunda revisión (M-1, B-1 a B-4, B-7) — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. La segunda revisión aprobó el PR #170 con observaciones; las transmitió el director.
+- **Archivos:**
+  - Nuevos: `scripts/deploy/verify-live-barrios.mjs` y `tests/verify-live-barrios.test.js`.
+  - Modificados:
+    - `.github/workflows/sahten-promo-checkout.yml`: llama al script y lo suma a `paths`.
+    - `scripts/deploy/barrios-pages.mjs` y `scripts/deploy/barrios-data.mjs`.
+    - `tests/barrios-pages.test.js`.
+    - `.gitignore`, `CHANGELOG.md`, `docs/SEO-GEO-AEO.md` y esta entrada.
+- **Implementación:**
+  - **M-1:** la verificación posterior a publicar pasó a `verify-live-barrios.mjs`. No tiene dependencias, porque el job de deploy no corre `npm ci`; solo usa `node:fs` y `node:path`. Todas las consultas, incluidas las redirecciones, llevan `?verify=<run>`.
+    - **Decisión: exige 301 exacto.** Cloudflare Pages devuelve el código escrito en `_redirects`; un 308 indica que respondió otra cosa (por ejemplo, la normalización de barras), así que también falla.
+  - **B-1:** `FAMILY_NAMES` suma Choukri, «María T.», Ortega Levi, Campos Lozada y «Daniel J.», a partir del párrafo «Datos personales públicos confirmados» de `docs/SEO-GEO-AEO.md`. El crédito del pie común (Daniel J. Campos Lozada · Noamdan) está fuera del `<main>` y no se controla, como antes.
+  - **B-2:** sin «48 h» escrito a mano.
+    - Agregué el marcador `{{catering_horas}}`, derivado del mismo dato publicado que `{{catering_anticipacion}}` («Mínimo 48 horas de anticipación» → «48 h»). Lo uso en la descripción, en la descripción general y en el paso 2.
+    - Así se conserva la redacción del paso que aprobó el dueño («Hacelo con 48 h de anticipación.»).
+    - Los textos de arriba (h1, descripción, respuesta, concepto) ahora también resuelven marcadores, y el armado falla si falta el dato.
+  - **B-3:** la página madre dice «Hacemos delivery en estos barrios alrededor del local; la cobertura de cada dirección depende del recorrido.».
+    - El bloque pasa `barriosIndexProblems` (cobertura total, cifras, dieta, nombres) y el armado falla si no.
+    - `COVERAGE_CLAIM` también rechaza «Repartimos en estos siete barrios».
+    - Solo se controla el bloque que agrega el deploy. El texto libre de zona del dueño sigue con su corrección propia (`accurateDeliveryPage`), que conserva a propósito oraciones como «Hacemos envíos a todo Vicente López».
+  - **B-4:** el CHANGELOG aclara que la foto principal de Vicente López es la foto publicada del local y que en el resto es un plato de la carta.
+  - **B-7:** `.sahten-cuenta-deploy/` entra en `.gitignore`. La genera `tests/sahten-cuenta-portal.test.js`, que la sigue usando en disco sin problemas.
+- **Pruebas:**
+  - `tests/verify-live-barrios.test.js`: 7/7, contra un Cloudflare simulado. Pasa el caso correcto y pide todo con anti-caché. Falla, como debe, en cada pieza rota:
+    - sin 404 real (estilo SPA);
+    - sin `_redirects`;
+    - con un barrio faltante o con un H1 distinto;
+    - con 308;
+    - sin el bloque en la página madre.
+  - `tests/barrios-pages.test.js`: 47/47 (3 pruebas nuevas, con control positivo).
+  - **Control positivo contra `152a796`:**
+    - el archivo de barrios da 3 fallas;
+    - `verify-live-barrios.test.js` no carga sin el script;
+    - con el script pero con el workflow anterior falla 1.
+  - **Suite completa:** 172 archivos, 171 pasan y 1 falla; 1.414 pruebas, 1.412 pasan y 2 fallan. Las 2 son las conocidas de `pricing-import-app`.
+  - `check:versions`: 0.4.59 en orden. `build`: correcto.
+  - **Deploy sin red** con el catálogo real: exit 0. Las aserciones del paquete pasan, y tanto el bloque del workflow como el script sobre ese paquete (servido por un Cloudflare simulado) terminan bien.
+- **Vistas previas regeneradas:** `/tmp/sahten-barrios-preview` y `/tmp/sahten-barrios-preview-real` (0 rutas con «/» inicial).
+- **Estado de publicación:** no publicado. PR #170 en borrador. La rama del hero no está integrada (el director avisará).
+- **Resumen:** Implementado: M-1, B-1 a B-4 y B-7 · Probado: 7 + 47 pruebas con control positivo, suite completa (2 fallas conocidas) · Publicado: no · Pendiente: OK del dueño, integrar el hero cuando se indique, verificar en Cloudflare después de publicar.
+
+---
+
 ## 2026-12-08 — Páginas de barrio: correcciones del revisor (cobertura, verificación en vivo, títulos) — Claude (Claude Code)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Tercera tanda para el PR #170, encargada por el director.
