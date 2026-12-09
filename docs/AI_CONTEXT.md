@@ -57,7 +57,7 @@ src/            app, core puro, módulos, online, delivery, payments, promotions
 src-tauri/      Rust: ventana, plugins, asociación .sahten, actualizador, impresión (printing.rs)
 supabase/       schema.sql, payments.sql, photos.sql, migrations/ (32), functions/{sahten-delivery,sahten-payments,sahten-promotions}
 scripts/        make-*.mjs, check-*.mjs, release-notes.mjs, build-brand-kit.py, deploy/ (empaquetado de la web)
-scripts/deploy/ sahten-safe-checkout, sahten-safe-promo-checkout, editorial-home/shell, catalog-integrity, indexnow, build-sahten-cuenta
+scripts/deploy/ sahten-safe-checkout, sahten-safe-promo-checkout, editorial-home/shell/hero, barrios-pages/data/geo (páginas por barrio, 404, _redirects; vista previa: barrios-preview), catalog-integrity, indexnow, build-sahten-cuenta, home-preview (vista previa local de la portada)
 tests/          Vitest: 150 archivos *.test.js + helpers/fixtures (app-harness.js construye la app real en jsdom)
 docs/           guías por funcionalidad, SEO-GEO-AEO.md (también funciona como registro histórico), brand/, sahten/, delivery/
 media/          recursos de la home editorial

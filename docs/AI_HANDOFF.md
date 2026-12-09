@@ -29,6 +29,467 @@
 
 ---
 
+## 2026-12-08 — Integración: hero rotativo (#171) dentro de páginas de barrio (#170) — Claude (Claude Code, director)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), sesión directora.
+- **Objetivo solicitado:** juntar la portada rotativa y las páginas de barrio en un solo cambio para publicarlas en un único deploy. Los enlaces del hero a `/delivery-y-retiro/<slug>/` dependen de las páginas de barrio (revisión de #171, B1).
+- **Estado inicial observado:** `feat/seo-barrios` en `8878e52` (contiene `feat/seo-portada-restaurant` `7fd159e`); `feat/home-hero-rotativo` en `4c4e751` (ya mergeó `7fd159e`). Sin cambios locales.
+- **Archivos modificados / creados:** merge de `feat/home-hero-rotativo`. Se resolvieron conflictos solo de documentación, conservando todo: `CHANGELOG.md` (las dos líneas), `docs/AI_HANDOFF.md` (todas las entradas de las dos ramas, sin borrar ninguna), `docs/SEO-GEO-AEO.md` (las dos secciones) y `docs/AI_CONTEXT.md` (una sola línea de `scripts/deploy/`). En `.github/workflows/sahten-promo-checkout.yml` quité la segunda aparición de `scripts/deploy/barrios-geo.json` en `paths` (M9). Nuevo: `tests/hero-barrios-integracion.test.js` (M5): cada slug de `HERO_BARRIOS` tiene página en `BARRIO_SLUGS` y viceversa, y la nota de dirección del hero es igual a `ADDRESS_NOTE`; con control positivo.
+- **Decisiones del dueño (08/12/2026, por formulario):**
+  - Superficies: el hero muestra una promo si la sección de promociones de la web la muestra. No filtra por `advertising.placement` (valores en código: `ticket`, `cart`, `checkout`, `menu`).
+  - Beneficio del 10 % apagado y mensaje con un porcentaje que ya no se aplica: se oculta esa placa (es lo que implementa `4c4e751`).
+  - Colores `#183d23`, `#122e1a`, `#0e2414` y `#e9dcb8`: se quedan, registrados en `docs/brand/sahten/README.md`.
+  - El enlace «Videos» de la cabecera común se queda en las páginas de barrio.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Área (10 archivos: hero-barrios-integracion, home-hero, barrios-pages, verify-live-barrios, editorial-home-schema, editorial-web, delivery-page-deploy, seo, deployment-catalog-integrity, public-promotion-programs): 10/10, 176/176.
+  - Suite completa `npx vitest run`: 173/174 archivos, 1455/1457 pruebas; fallan solo las 2 conocidas de `tests/pricing-import-app.test.js` (`xlsx`).
+  - `npm run check:versions`: 0.4.59. `npm run build`: compila.
+  - Vistas previas regeneradas sin red: `home-preview.mjs` → `/tmp/integ-home-preview`; `barrios-preview.mjs --catalogo` → `/tmp/sahten-barrios-preview-real`.
+  - No corrido aquí: deploy real ni verificación contra Cloudflare real (requieren publicar).
+- **Estado de publicación o despliegue:** no publicado. PR #170 (borrador) ahora incluye #171 y #169. Mergear #170 a `main` dispara el deploy de las tres cosas juntas.
+- **Resumen:** Implementado: integración · Probado: suite y área arriba · Publicado: nada · Pendiente: OK del dueño para publicar.
+- **Instrucciones para continuar:** antes de mergear, confirmar que el `canonical_deployment` de Cloudflare sigue en `f78b49e0` (pin del deploy). Con el OK explícito del dueño, mergear #170 (o #169 → #171 → #170 en ese orden si se prefieren PR separados). El workflow verifica en vivo y hace rollback si falla. Después: Rich Results Test de la portada y de una página de barrio, y enviar el sitemap en Search Console.
+
+## 2026-12-08 — Páginas de barrio: observaciones de la segunda revisión (M-1, B-1 a B-4, B-7) — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. La segunda revisión aprobó el PR #170 con observaciones; las transmitió el director.
+- **Archivos:**
+  - Nuevos: `scripts/deploy/verify-live-barrios.mjs` y `tests/verify-live-barrios.test.js`.
+  - Modificados:
+    - `.github/workflows/sahten-promo-checkout.yml`: llama al script y lo suma a `paths`.
+    - `scripts/deploy/barrios-pages.mjs` y `scripts/deploy/barrios-data.mjs`.
+    - `tests/barrios-pages.test.js`.
+    - `.gitignore`, `CHANGELOG.md`, `docs/SEO-GEO-AEO.md` y esta entrada.
+- **Implementación:**
+  - **M-1:** la verificación posterior a publicar pasó a `verify-live-barrios.mjs`. No tiene dependencias, porque el job de deploy no corre `npm ci`; solo usa `node:fs` y `node:path`. Todas las consultas, incluidas las redirecciones, llevan `?verify=<run>`.
+    - **Decisión: exige 301 exacto.** Cloudflare Pages devuelve el código escrito en `_redirects`; un 308 indica que respondió otra cosa (por ejemplo, la normalización de barras), así que también falla.
+  - **B-1:** `FAMILY_NAMES` suma Choukri, «María T.», Ortega Levi, Campos Lozada y «Daniel J.», a partir del párrafo «Datos personales públicos confirmados» de `docs/SEO-GEO-AEO.md`. El crédito del pie común (Daniel J. Campos Lozada · Noamdan) está fuera del `<main>` y no se controla, como antes.
+  - **B-2:** sin «48 h» escrito a mano.
+    - Agregué el marcador `{{catering_horas}}`, derivado del mismo dato publicado que `{{catering_anticipacion}}` («Mínimo 48 horas de anticipación» → «48 h»). Lo uso en la descripción, en la descripción general y en el paso 2.
+    - Así se conserva la redacción del paso que aprobó el dueño («Hacelo con 48 h de anticipación.»).
+    - Los textos de arriba (h1, descripción, respuesta, concepto) ahora también resuelven marcadores, y el armado falla si falta el dato.
+  - **B-3:** la página madre dice «Hacemos delivery en estos barrios alrededor del local; la cobertura de cada dirección depende del recorrido.».
+    - El bloque pasa `barriosIndexProblems` (cobertura total, cifras, dieta, nombres) y el armado falla si no.
+    - `COVERAGE_CLAIM` también rechaza «Repartimos en estos siete barrios».
+    - Solo se controla el bloque que agrega el deploy. El texto libre de zona del dueño sigue con su corrección propia (`accurateDeliveryPage`), que conserva a propósito oraciones como «Hacemos envíos a todo Vicente López».
+  - **B-4:** el CHANGELOG aclara que la foto principal de Vicente López es la foto publicada del local y que en el resto es un plato de la carta.
+  - **B-7:** `.sahten-cuenta-deploy/` entra en `.gitignore`. La genera `tests/sahten-cuenta-portal.test.js`, que la sigue usando en disco sin problemas.
+- **Pruebas:**
+  - `tests/verify-live-barrios.test.js`: 7/7, contra un Cloudflare simulado. Pasa el caso correcto y pide todo con anti-caché. Falla, como debe, en cada pieza rota:
+    - sin 404 real (estilo SPA);
+    - sin `_redirects`;
+    - con un barrio faltante o con un H1 distinto;
+    - con 308;
+    - sin el bloque en la página madre.
+  - `tests/barrios-pages.test.js`: 47/47 (3 pruebas nuevas, con control positivo).
+  - **Control positivo contra `152a796`:**
+    - el archivo de barrios da 3 fallas;
+    - `verify-live-barrios.test.js` no carga sin el script;
+    - con el script pero con el workflow anterior falla 1.
+  - **Suite completa:** 172 archivos, 171 pasan y 1 falla; 1.414 pruebas, 1.412 pasan y 2 fallan. Las 2 son las conocidas de `pricing-import-app`.
+  - `check:versions`: 0.4.59 en orden. `build`: correcto.
+  - **Deploy sin red** con el catálogo real: exit 0. Las aserciones del paquete pasan, y tanto el bloque del workflow como el script sobre ese paquete (servido por un Cloudflare simulado) terminan bien.
+- **Vistas previas regeneradas:** `/tmp/sahten-barrios-preview` y `/tmp/sahten-barrios-preview-real` (0 rutas con «/» inicial).
+- **Estado de publicación:** no publicado. PR #170 en borrador. La rama del hero no está integrada (el director avisará).
+- **Resumen:** Implementado: M-1, B-1 a B-4 y B-7 · Probado: 7 + 47 pruebas con control positivo, suite completa (2 fallas conocidas) · Publicado: no · Pendiente: OK del dueño, integrar el hero cuando se indique, verificar en Cloudflare después de publicar.
+
+---
+
+## 2026-12-08 — Páginas de barrio: correcciones del revisor (cobertura, verificación en vivo, títulos) — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Tercera tanda para el PR #170, encargada por el director.
+- **Estado inicial:** rama `feat/seo-barrios` en `c05332a`. La base avanzó a `7fd159e` (control real de la ficha Restaurant y verificación en vivo de la portada).
+- **Merge de la base** (`589f470`, sin rebase ni force push):
+  - Conflictos solo en `CHANGELOG.md` y en este archivo. Quedó la línea nueva de la portada de la base más la línea de barrios.
+  - En este archivo se conservaron todas las entradas: las dos de barrios arriba y después la de la base y las anteriores.
+- **Archivos modificados:**
+  - `scripts/deploy/barrios-data.mjs`, `scripts/deploy/barrios-pages.mjs`, `scripts/deploy/barrios-preview.mjs` y `scripts/deploy/sahten-safe-promo-checkout.mjs`.
+  - `.github/workflows/sahten-promo-checkout.yml` (verificación en vivo).
+  - `tests/barrios-pages.test.js`.
+  - `CHANGELOG.md`, `docs/SEO-GEO-AEO.md` y esta entrada.
+- **Implementación:**
+  1. **Cobertura real.** La zona la decide el recorrido (`src/core/delivery.js:92-97`); si pasa de 6,5 km cae en Zona 5, pausada. Ejemplo verificado: el centro de Martínez está a 4,4 km en línea recta y a 5,52 km de recorrido.
+     - Saqué de todas las páginas «Todo <barrio> está dentro del radio de 6,5 km» y las afirmaciones equivalentes: preguntas de Vicente López, La Lucila, Martínez y Núñez, pie del mapa, y `desc` del SVG de cada barrio y del de conjunto.
+     - El círculo punteado se rotula ahora como «referencia de 6,5 km en línea recta».
+     - Martínez y Belgrano llevan la respuesta textual pedida y una descripción y una pregunta sobre el recorrido.
+     - `barrioPageProblems` rechaza «todo <barrio> está/queda dentro».
+  2. **Verificación posterior a publicar** (workflow, después de lo que agregó `7fd159e`). Comprueba que:
+     - las 7 URLs `/delivery-y-retiro/<slug>/` respondan 200 con el mismo H1 del paquete;
+     - `/no-existe-sahten/` dé 404;
+     - `/delivery/` y `/historia/` den 301 hacia su destino;
+     - la página madre tenga `data-barrios-madre`.
+     Si algo falla, el paso falla y corre el rollback existente. Cambié también el texto del `echo`.
+  3. **Textos de arriba según la carta.**
+     - `headline()` devuelve h1, descripción, respuesta y concepto. Si falta un plato requerido usa `h1Base`, `descripcionBase`, `respuestaBase` y `conceptoBase`. Olivos y Núñez tienen versiones generales nuevas.
+     - Con la versión general no se muestra el botón secundario a la sección de esos platos, y un botón `#sección` sin sección se quita.
+     - Belgrano ya no nombra «mamul» en la descripción; `requiere` = yabra, muhammara, baklava.
+  4. **`lastmod` estable.** `barrioContentHash(html)` calcula una huella sin `?v=`. El sitemap la guarda como `<!--sahten-hash:…-->` y conserva el `lastmod` anterior si la huella no cambió. El deploy y la vista previa pasan las huellas.
+  5. **Títulos:** «Comida árabe con delivery en <Barrio> | SAHTEN», de 50 a 53 caracteres. `buildBarrioPage` falla si un título pasa de 60.
+  6. **`<head>` revisado:** `barrioPageProblems` revisa importes, condiciones de envío o mínimo y palabras prohibidas en el `<title>` y en las descripciones (meta, Open Graph y Twitter).
+  7. **Pasos del catering de Martínez:** sin cambios, aprobados por el dueño.
+- **Pruebas realizadas y resultados:**
+  - `tests/barrios-pages.test.js`: 44/44.
+  - **Control positivo:** el mismo archivo contra `589f470` (merge sin las correcciones) da 8 fallas (títulos, Martínez, `lastmod`, cobertura, Martínez y Belgrano, textos generales, 60 caracteres, `<head>`) y 36 pasadas. Además cada prueba nueva incluye su caso que debe fallar.
+  - **Suite completa:** 171 archivos, 170 pasan y 1 falla; 1.404 pruebas, 1.402 pasan y 2 fallan. Las 2 son las conocidas de `pricing-import-app` (`xlsx` ausente).
+  - Pruebas que leen la documentación y del área, corridas otra vez después de editar los docs: 9 archivos, 130/130.
+  - `check:versions`: 0.4.59 en orden. `build`: correcto.
+  - **Deploy sin red** (`fetch` simulado, catálogo real): exit 0, y las aserciones del paquete pasan con 29 productos.
+  - **Verificación en vivo**, corrida con un Cloudflare Pages simulado que sirve el paquete, `_redirects` y `404.html`:
+    - Pasa en el caso correcto.
+    - Falla, como debe, sin `_redirects`, con la portada devuelta con 200 en una ruta inexistente (estilo SPA) y con un barrio faltante.
+  - **No probado:** el comportamiento real de Cloudflare Pages, que requiere publicar.
+- **Vistas previas regeneradas:**
+  - `/tmp/sahten-barrios-preview`: menú de prueba.
+  - `/tmp/sahten-barrios-preview-real`: catálogo real, rutas relativas, 0 `href`/`src` con «/» inicial.
+- **Estado de publicación:** no publicado. PR #170 en borrador, con la base mergeada. La rama del hero no está integrada, por indicación del director.
+- **Resumen:** Implementado: correcciones 1–6 y merge de `7fd159e` · Probado: 44 pruebas del barrio con control positivo, suite completa (2 fallas conocidas), deploy y verificación en vivo simulados · Publicado: no · Pendiente: OK del dueño; integrar la rama del hero cuando el director avise; verificar en Cloudflare después de publicar.
+
+---
+
+## 2026-12-08 — Páginas de barrio: ajustes del dueño (dos tandas, 18:06 y 18:10–18:15) — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Ajustes aprobados por el dueño y transmitidos por el director para el PR #170, en la misma rama `feat/seo-barrios`, con commits nuevos.
+- **Objetivo solicitado:**
+  1. **Florida:** sacar «a menos de 100 m» y usar el dato del dueño, «a metros de Av. Maipú», solo en Florida.
+  2. **Martínez:** «dos caminos» (juntada en casa / evento), con el H1 nuevo.
+  3. **La Lucila:** sin nombres de la familia; resumen propio de la historia con enlace.
+  4. **Tipografía de marca:** DM Sans, y Lora itálica solo como acento.
+  5. **Botón principal:** «Pedí ahora», salvo en Martínez y Belgrano, que dicen «Validá tu dirección y pedí». Debajo va un aviso chico de dirección, envío y mínimo.
+  6. **Imagen principal** del menú vivo, elegida por id para cada barrio.
+  7. **La Lucila:** más compacta.
+  8. **Videos e imágenes que no son de producto:** revisar y sacar.
+  9. **Vista previa** con el catálogo real, con rutas relativas.
+- **Archivos modificados:**
+  - `scripts/deploy/barrios-data.mjs`: textos de Florida, Martínez y La Lucila; `botonPrincipal`, `imagenPrincipal` y `textos['dos-caminos']`.
+  - `scripts/deploy/barrios-pages.mjs`:
+    - Sección principal con foto, en `heroImage`.
+    - `ADDRESS_NOTE`, `PROTECTED_PHOTO` y `FAMILY_NAMES`.
+    - La sección `dos-caminos` reemplaza a `catering`.
+    - La historia resumida.
+    - El rango «hasta X km» cuando el mínimo redondea a 0.
+    - La 404 con `root` configurable.
+  - `scripts/deploy/editorial-shell.mjs`: acepta `root: './'`.
+  - `media/sahten-editorial/barrios.css`.
+  - `scripts/deploy/barrios-preview.mjs`: flags `--menu`, `--catalogo` y `--salida`.
+  - `tests/barrios-fixture.js`: sin las portadas de video como fotos; agrega `withTestPhotos` y `barriosMenuFromCatalog`.
+  - `tests/barrios-pages.test.js`.
+  - `CHANGELOG.md` y `docs/SEO-GEO-AEO.md`.
+- **Implementación y decisiones:**
+  - **Florida:**
+    - Respuesta y descripción con «Gral. Julio A. Roca 1489, a metros de Av. Maipú».
+    - La pregunta de distancia solo da el máximo y la mediana.
+    - El mapa no muestra «punto más cercano»; los vecinos y la página madre dicen «hasta 2,5 km».
+    - Una prueba exige que «Maipú» no aparezca en otro barrio y que «100 m» no aparezca en ninguno.
+  - **Martínez:**
+    - H1 «Comida árabe en Martínez: tablas para compartir y catering para eventos».
+    - Respuesta de una sola línea.
+    - Dos tarjetas: «¿Una juntada en casa?» con el botón «Ver tablas», que lleva a `#tablas` (o a `/pedir/` si no hay tablas), y «¿Un evento?» con 3 pasos, «Consultar por WhatsApp» y «Más sobre el catering».
+    - Después va la grilla de tablas.
+    - **El title sigue el modelo común** «Comida árabe con delivery en Martínez | SAHTEN Gastronomía Árabe», como pedía el brief original y como prueban los tests. La descripción se reescribió.
+  - **La Lucila:**
+    - 2 oraciones propias con hechos publicados: nació en familia, recetas sirias heredadas, cocina en Vicente López.
+    - Enlace «Leé nuestra historia».
+    - La pregunta sobre las recetas va sin nombres.
+    - Foto de familia 4:5 en 240 px (200 px en celular), con alt «Foto de familia de Sahten» y sin pie.
+    - `barrioPageProblems` hace fallar el deploy si aparece Marcel, Marcelle, Wakil, María Teresa o Kamisso en el cuerpo, el `<head>` o un alt.
+  - **Tipografía:** fuera Georgia y Times. Lora itálica (`fonts/lora-latin-italic.woff2`, OFL) solo en «Recetas de familia», «Un recorrido por la carta siria» y las preguntas de las tarjetas de Martínez.
+  - **Imagen principal:**
+    - Vicente López: `site.images.historia` con su alt publicado, que no tiene nombres.
+    - Florida: `shawarma_carne`. Olivos: `p1779299917243`. La Lucila: `fatay`. Martínez: `tabla_celebrar`. Núñez: `falafel`. Belgrano: `yabra`.
+    - Medidas 800×600, `fetchpriority="high"` y sin lazy; las demás imágenes van con lazy.
+    - Si el producto no existe, no tiene foto o la foto es protegida, la sección se arma sin imagen.
+    - El plato de la portada no se repite en la grilla con fotos de su página, pero sigue nombrado en las preguntas.
+  - **Videos (punto D):**
+    - Ninguna página de barrio tiene bloques de video.
+    - Las imágenes «que no se entendían» eran de mi menú de prueba, que usaba las portadas de los videos (`editorial/celebrar.jpg`, `compartir.jpg` y `supermix.jpg`) como fotos de producto. Ya no las usa, y el deploy rechaza portadas de video, fotos protegidas y `<video>`.
+    - El enlace «Videos» del menú de la cabecera común (va a `#cocina` de la portada) está en todas las páginas del sitio. No lo saqué, porque cambiaría la cabecera común solo en los barrios; queda a decisión del dueño.
+- **Pruebas realizadas y resultados:**
+  - `tests/barrios-pages.test.js`: 38/38.
+  - **Control positivo:** el mismo archivo corrido contra `b981c03` (antes de los ajustes) da 11 fallas y 27 pasadas.
+  - **Suite completa** (`npx vitest run`): 171 archivos, 170 pasan y 1 falla; 1.394 pruebas, 1.392 pasan y 2 fallan. Las 2 son las conocidas de `tests/pricing-import-app.test.js`.
+  - Como el CHANGELOG y la documentación se editaron mientras corría la suite, repetí las pruebas que los leen (`notes`, `qa-checklist`, `release-notes`) junto con las del área: 9 archivos, 120/120.
+  - `npm run check:versions`: 0.4.59 en orden. `npm run build`: correcto.
+  - **Deploy de punta a punta sin red** (`fetch` simulado, menú armado con el catálogo real): exit 0. Las aserciones del paquete del workflow pasaron con 29 productos.
+  - **Capturas** a 390 y 1366 px con Chrome headless, con las fotos de Supabase reemplazadas en el navegador por una imagen local:
+    - Sin desborde horizontal.
+    - CLS medido entre 0,0005 y 0,025 por página. No viene de la foto principal, que tiene medidas fijas; lo atribuyo a la carga de fuentes y al estado del local en la cabecera.
+- **Vistas previas:**
+  - `node scripts/deploy/barrios-preview.mjs` deja `/tmp/sahten-barrios-preview`: menú de prueba con $1.000 ficticios, sin fotos de platos y con la franja de aviso.
+  - `node scripts/deploy/barrios-preview.mjs --catalogo /home/claude/informe-sahten/catalogo-real.txt` deja `/tmp/sahten-barrios-preview-real`:
+    - Precios y URLs reales de Supabase, sin franja.
+    - Todas las rutas internas relativas; el script falla si queda un `href` o `src` con «/» inicial.
+    - El catálogo tiene 29 productos. Las categorías son las del menú de prueba y solo afectan los enlaces `#pedido/<categoría>`.
+- **Estado de publicación:** no publicado. PR #170 en borrador. Mergear dispara el deploy; el pin sigue en `f78b49e0`.
+- **Resumen:** Implementado: ajustes 1–4 y A–E · Probado: 38 pruebas del barrio con control positivo, suite completa (2 fallas conocidas), deploy sin red · Publicado: no · Pendiente: OK del dueño; decidir si el enlace «Videos» de la cabecera común se mantiene; verificación en vivo después de publicar.
+
+---
+
+## 2026-12-08 — Páginas de zona de servicio por barrio, 404 real y redirecciones — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador por encargo del director. Brief aprobado por el dueño el 08/12/2026: «Hagamos todos los barrios de una vez. No esperes a tener los datos para armar» y «que las páginas sean diferentes entre cada una, con un UX distinto, basado en la competencia y lo que necesita cada barrio».
+- **Objetivo solicitado:**
+  - Siete páginas en `/delivery-y-retiro/<slug>/`, cada una con su concepto, su orden de secciones y su acento de marca.
+  - La página madre con «Barrios donde repartimos».
+  - Las siete URLs en el sitemap.
+  - `404.html` real y `_redirects` 301 para `/delivery/` y `/historia/`.
+  - Todo dentro del deploy (`scripts/deploy/`), con la cabecera y el pie comunes.
+- **Estado inicial observado:**
+  - Worktree `/home/claude/wt/barrios`, rama `feat/seo-barrios` creada desde `feat/seo-portada-restaurant` (`9c86190`, PR #169 en borrador) y rebasada al final sobre `3de4948` (FAQPage condicionado y pin a `f78b49e0`, del director). No se tocó `/home/claude/wt/home-schema`.
+  - Insumos fuera del repo, en `/home/claude/informe-sahten/`: `investigacion-barrios.md`, `barrios-geo.json` y el informe SEO del 08/12/2026 (secciones 3 y 4).
+  - Sin red hacia `sahten.online` ni `*.pages.dev`: el proxy los bloquea.
+- **Archivos creados:**
+  - `scripts/deploy/barrios-geo.json`: copia textual del insumo, con fuente OSM.
+  - `scripts/deploy/barrios-data.mjs`: contenido editorial en JSON puro, con marcadores `{{…}}`.
+  - `scripts/deploy/barrios-pages.mjs`: generador, mapa SVG, chequeo `barrioPageProblems`, página madre, 404, `_redirects` y sitemap.
+  - `scripts/deploy/barrios-preview.mjs`: vista previa sin red.
+  - `media/sahten-editorial/barrios.css`.
+  - `tests/barrios-fixture.js`: menú de prueba con ids, nombres y descripciones reales; precios ficticios de $1.000.
+  - `tests/barrios-pages.test.js`: 30 pruebas.
+- **Archivos modificados:**
+  - `scripts/deploy/sahten-safe-promo-checkout.mjs`: arma barrios, 404 y `_redirects`, suma el bloque de barrios a la madre y el sitemap, e informa en el reporte.
+  - `scripts/deploy/editorial-shell.mjs`: opción `root` validada para páginas a dos niveles (`'../../'`) y para la 404 (`'/'`). Sin ella, el comportamiento anterior no cambia.
+  - `scripts/deploy/editorial-home.mjs`: `barrios.css` entra en el hash de versión de recursos.
+  - `.github/workflows/sahten-promo-checkout.yml`: rutas nuevas en `on:` y aserciones del paquete para barrios, madre, 404 y `_redirects`. `preserved.length` sigue en 11.
+  - `CHANGELOG.md`, `docs/SEO-GEO-AEO.md` (regla y estado), `docs/AI_CONTEXT.md` (lista de `scripts/deploy/`) y esta entrada.
+- **Implementación:**
+  - **Contenido común:**
+    - Respuesta directa arriba y aviso de validar la dirección.
+    - Mapa SVG propio: polígono del barrio resaltado, vecinos tenues, local marcado, anillo de 6,5 km, escala, norte, `<title>` y `<desc>`.
+    - Distancias mínima, mediana y máxima del JSON, «en línea recta; la tienda confirma con el recorrido».
+    - 3 o 4 preguntas visibles por barrio.
+    - Vecinos calculados por límite compartido de los polígonos.
+    - Botón a `../../pedir/` sin UTM.
+    - Sección `resenas` oculta mientras no haya datos.
+  - **Conceptos:**
+    - Vicente López: pedido directo, retiro y beneficio solo si `editorialBenefitEnabled`.
+    - Florida: mapa grande, «88 %» de la investigación.
+    - Olivos: grilla de shawarmas y combos de la carta.
+    - La Lucila: `site.historia` publicada, foto de familia y platos para llevar.
+    - Martínez: tablas y catering de `site.catering`, con 48 horas y WhatsApp.
+    - Núñez: garbanzos y verduras, con «Consultá ingredientes».
+    - Belgrano: recorrido numerado por recetas del catálogo.
+  - **SEO:**
+    - Título «Comida árabe con delivery en <Barrio> | SAHTEN Gastronomía Árabe», descripción única, canonical y Open Graph.
+    - `BreadcrumbList` y `WebPage` con `about` = `https://sahten.online/#restaurant` y `spatialCoverage` = `Place` dentro de `AdministrativeArea`.
+    - Sin Restaurant ni LocalBusiness en las páginas de barrio.
+  - **Controles del deploy:** falla si aparece un importe fuera de `[data-precio]`, «envío gratis» o «pedido mínimo», vegano, vegetariano, sin gluten, sin TACC, celíaco o alérgenos, o un negocio con otra dirección. Las descripciones del menú pierden las oraciones con esos textos antes de publicarse.
+- **Decisiones tomadas y motivos:**
+  - Los textos editoriales los escribí yo con datos confirmados:
+    - Dirección, Sitto Marcelle Wakil y María Teresa, catering con 48 horas: `docs/SEO-GEO-AEO.md` §2.
+    - Distancias: del JSON.
+    - «88 %» de Florida: de `investigacion-barrios.md`.
+    - Que Florida es localidad del partido de Vicente López y Martínez del de San Isidro: del JSON (OSM).
+  - Florida dice «a menos de 100 m del límite» porque `minKm` = 0 se redondea a 0,1 km.
+  - Si un plato que nombra el título sale de la carta, se usa `h1Base` en lugar de publicar algo falso.
+  - La 404 lleva la cabecera común con GA4, como el resto de las páginas; las llamadas de GA4 no se tocaron.
+  - `barrios-data.mjs` quedó en `scripts/deploy/` por ahora; la migración al editor está anotada en su encabezado.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - `npx vitest run tests/barrios-pages.test.js`: 30/30.
+  - Control positivo contra la base (`feat/seo-portada-restaurant`):
+    - Sin los módulos nuevos, el archivo no carga.
+    - Con el generador pero sin los cambios de `editorial-shell.mjs` y del script de deploy, fallan 3 (raíz de la cabecera, 404 y armado del deploy) y pasan 27.
+    - Cada `describe` tiene además su caso que debe fallar: copia con nombre cambiado (similitud mayor a 0,5), montos, «vegana», «sin TACC» y LocalBusiness con dirección en Olivos.
+  - Área: `barrios-pages`, `seo`, `editorial-home-schema`, `delivery-page-deploy`, `editorial-web`, `deployment-catalog-integrity` y `web-nav`: 7 archivos, 98/98 antes del rebase y 103/103 después (la base sumó pruebas de FAQPage).
+  - `npx vitest run` (suite completa), antes del rebase: 171 archivos, 170 pasan y 1 falla; 1.381 pruebas, 1.379 pasan y 2 fallan.
+  - `npx vitest run` (suite completa), sobre el commit rebasado: 171 archivos, 170 pasan y 1 falla; 1.386 pruebas, 1.384 pasan y 2 fallan.
+  - En las dos corridas, las 2 fallas son las conocidas de `tests/pricing-import-app.test.js` (`xlsx` ausente).
+  - `npm run check:versions`: 0.4.59 en orden.
+  - `npm run build`: correcto.
+  - `SAHTEN_ONLINE=false npm run build`: no se corrió, porque no se tocó código de la app.
+  - **Script de deploy de punta a punta sin red:** `node --import <fetch simulado> scripts/deploy/sahten-safe-promo-checkout.mjs`, con un deploy fijado y un menú en vivo armados desde el menú de prueba.
+    - Terminó bien antes y después del rebase: salen 7 páginas de barrio, `404.html` y `_redirects`, y el sitemap tiene 12 URLs.
+    - El bloque de aserciones del paquete del workflow, extraído y corrido sobre esa salida, pasó: «Safe checkout verified: 43 products».
+  - Similitud máxima entre pares: 0,26 (Vicente López / Florida).
+  - **Revisión visual:** capturas a 390 y 1366 px con Chrome headless. Sin desborde horizontal (`scrollWidth` = ancho). Contraste AA de los pares usados: mínimo 4,75.
+  - **NO se pudo:**
+    - Correr contra el deploy fijado real ni contra el menú en vivo: no hay red.
+    - Verificar el comportamiento de `404.html` y `_redirects` en Cloudflare Pages: requiere publicar.
+- **Problemas encontrados:**
+  - El nombre de producto «Arabe Clásico» sin tilde y «Aristelos/Aristilos» vienen de la carta. No se corrigieron; Aristilos se dejó afuera de Belgrano.
+  - `.sahten-cuenta-deploy/` aparece sin seguimiento después de la suite; lo genera una prueba existente y no se incluyó.
+- **Funcionalidades pendientes:**
+  - El dueño carga reseñas y fotos reales por barrio (`resenas` y `fotos` en `barrios-data.mjs`; hoy vacías y ocultas).
+  - Migrar `barrios-data.mjs` al editor (`site.barrios`).
+  - Después de publicar:
+    - Verificar en vivo las 7 URLs con 200, `/no-existe/` con 404, y `/delivery/` y `/historia/` con 301.
+    - Validar en Rich Results Test.
+    - Enviar el sitemap en Search Console.
+- **Estado de publicación o despliegue:** no publicado.
+  - Rama `feat/seo-barrios`, PR #170 en borrador contra `feat/seo-portada-restaurant` (PR #169).
+  - **El merge a `main` dispara `sahten-promo-checkout.yml`** (rutas `scripts/deploy/**` y `media/sahten-editorial/**`), es decir, el deploy.
+  - El pin ya apunta a `f78b49e0…` (entrada siguiente, del director); esta rama no lo toca. Si la producción cambia antes de publicar, hay que volver a leer `canonical_deployment` y actualizar `SOURCE_DEPLOYMENT_ID`, `PINNED_URL` y la aserción del workflow.
+- **Resumen:** Implementado: 7 páginas de barrio, madre, sitemap, 404 y `_redirects` · Probado: 30 pruebas nuevas, suite completa (solo las 2 fallas conocidas), deploy sin red de punta a punta · Publicado: no · Pendiente: OK del dueño, confirmar el pin, verificación en vivo, reseñas y fotos por barrio.
+- **Instrucciones para continuar:**
+  - Vista previa: `node scripts/deploy/barrios-preview.mjs [menu.json] [carpeta]`. Sin `menu.json` usa el menú de prueba; la salida por defecto es `/tmp/sahten-barrios-preview`.
+  - Para verla: `python3 -m http.server 4173 -d /tmp/sahten-barrios-preview` y abrir `http://localhost:4173/delivery-y-retiro/<slug>/`.
+  - Para cambiar textos: editar `scripts/deploy/barrios-data.mjs` y correr `npx vitest run tests/barrios-pages.test.js`. El umbral de similitud y los términos prohibidos están ahí.
+
+---
+## 2026-12-08 — Hero: correcciones de la revisión independiente del PR #171 — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Observaciones del revisor sobre la cabeza `a6e8617`, transmitidas por el director.
+- **Estado inicial observado:** rama en `a6e8617`. La base `feat/seo-portada-restaurant` avanzó a `7fd159e` (control real de la ficha Restaurant).
+- **Base:** se mergeó `7fd159e` (commit `2081fec`), sin rebase ni force push. Los conflictos de `CHANGELOG.md` (línea de SEO de la base + línea del hero) y de este archivo se resolvieron conservando todas las entradas: las de esta rama quedan arriba de la entrada nueva de la base.
+- **Archivos modificados (commit `76092ca`):** `src/online/editorial-state.js`, `scripts/deploy/editorial-hero.mjs`, `scripts/deploy/editorial-home.mjs` (solo un comentario), `media/sahten-editorial/home-runtime.js`, `media/sahten-editorial/production.css`, `tests/home-hero.test.js`, `docs/brand/sahten/README.md`. En el commit de documentación: `CHANGELOG.md` y esta entrada.
+- **Implementación:**
+  - **I1, guardas comerciales:** `editorialCampaignOffer(menu,c,now)` reúne las guardas que tenía `editorialCampaignMarkup`: tienda y precios visibles, efectivo o transferencia habilitados, algún producto disponible y `extraPercent > 0`. Devuelve el total (beneficio + extra). La usan la sección de promociones (con la misma salida que antes) y `editorialHeroPromos`. Además, el hero no publica una placa cuyo `advertising.message` anuncie un porcentaje distinto de ese total: con el beneficio del 10 % apagado, «Hasta 15%» dejaría de ser cierto. La sección la sigue mostrando con su propio total recalculado («Hasta 5% total»). Si el dueño prefiere otra conducta, se cambia en ese punto.
+  - **`advertising.placement`** (valores en el código: `ticket`, `cart`, `checkout`, `menu`; editor en `src/ui/promotions-editor.js:25`, nombres en `src/core/promotion-context.js`: «Ticket de cliente», «Carrito», «Checkout», «Menú web»): el hero **no** lo filtra, igual que la sección de promociones. Elegir una superficie (por ejemplo, exigir `menu`) queda para el dueño.
+  - **I2:** prueba que ejecuta el runtime real con `fetch` simulado. La consulta del runtime a `/rest/v1/menus` trae una campaña apagada y la placa desaparece.
+  - **M3:** la primera placa nunca recibe `aria-hidden` ni `inert`. Sus enlaces quedan fuera del foco por `visibility:hidden` y su `h1` queda con `visibility:visible`; la placa sigue con opacidad 0.
+  - **M4:** el aviso en línea (`HERO_JS_FLAG`) agrega `hero-js` antes de pintar (CLS 0). En `DOMContentLoaded`, después de los scripts diferidos, si el carrusel no marcó `is-ready`, saca `hero-js` y vuelve a la versión sin JavaScript. Los controles no se ven hasta `is-ready`, y `is-ready` se marca al final de la inicialización. Se eligió esto en lugar de agregar `hero-js` recién desde el runtime, porque eso causaría un salto de diseño en cada carga.
+  - **M1:** el dueño aprobó `#183d23`, `#122e1a`, `#0e2414` y `#e9dcb8` para la portada. Quedan registrados en `docs/brand/sahten/README.md` y los comentarios ya no dicen «solo colores de marca». `export/` no se tocó.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Controles positivos: sin las guardas compartidas en el hero fallan 6 pruebas; sin el chequeo del porcentaje, 2; sin el `dispatchEvent('sahten:menu')`, la de I2; con `aria-hidden` en la primera placa, la de M3; sin la vuelta atrás del aviso, una de M4; sin `is-ready`, la otra de M4. Después de cada uno se restauró el código y se comparó con la copia.
+  - `tests/home-hero.test.js`: 40/40. Área del revisor (7 archivos: `home-hero`, `editorial-web`, `deployment-catalog-integrity`, `editorial-home-schema`, `delivery-page-deploy`, `seo`, `public-promotion-programs`): 119/119.
+  - Suite completa sobre `76092ca`: 170/171 archivos, 1398/1400 pruebas; fallan solo las 2 conocidas de `pricing-import-app` (`xlsx`).
+  - `npm run build`: compila. `npm run check:versions`: 0.4.59.
+  - Script compartido de `/pedir/` (`/tmp/rev-scripts/shared.mjs` del revisor): compila; mismo resultado que en `a6e8617`.
+  - Evidencia final del navegador en `/tmp/hero-evidencia-final/<cabeza final>/` (capturas y `chequeos.json` con control positivo por chequeo); ver el informe al director.
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR #171 en borrador. **No publicado.** No se integró con `feat/seo-barrios` (lo hace el director).
+- **Pendiente:** decidir con el dueño si el hero debe filtrar por `advertising.placement` y si, con el beneficio apagado, prefiere ocultar la placa (lo actual) o mostrar el total recalculado.
+
+## 2026-12-08 — Hero: productos reales de las campañas en las pruebas e ids fuera del catálogo — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Pedido del director para el PR #171, después de que el dueño corrigiera las campañas en la app (sincronizado y verificado en Supabase por el director).
+- **Productos reales:** `central-tables` → `tabla_compartir`, `tabla_celebrar`. `weekly-meals` → `p1779467294622` (Promo Fatay (3U)), `p1779997171373`, `sandwich_falafel`, `arabe_clasico`, `shawarma_pollo`. `p1779997171373` y `arabe_clasico` no están en el catálogo vivo.
+- **Archivos modificados:** `tests/home-hero-fixture.js` (esos `productIds`; los dos ids ausentes quedan fuera del menú de prueba, `HERO_FIXTURE_NOT_IN_CATALOG`; fotos reales de `p1779467294622`, `sandwich_falafel` y `shawarma_pollo`), `tests/home-hero.test.js` (31 pruebas), esta entrada. El código de producción no cambió: `editorialHeroPromos` ya buscaba cada id en el catálogo y descartaba los que no estaban.
+- **Pruebas realizadas y resultados:**
+  - Prueba nueva: un id de campaña que no está en el catálogo no rompe la placa ni aparece (ni su id, ni «undefined», ni otro nombre). Una campaña con todos sus ids fuera del catálogo no tiene placa y las demás siguen.
+  - Control positivo: si los ids ausentes entran como productos con su id por nombre, fallan 4 pruebas, entre ellas la nueva; se restauró.
+  - `tests/home-hero.test.js`: 31/31. Área (6 archivos): 101/101. Suite completa: no se volvió a correr (solo cambiaron el menú de prueba y las pruebas).
+  - Chrome (vista previa con fotos reales): martes 08/12 y 2.º viernes 11/12, 4 placas sin desbordes ni errores a 390 y 1366 px. «Lunes a miércoles» muestra 3 fotos en mosaico (Promo Fatay (3U), Sandwich de Falafel, Shawarma de Pollo) sin «y N más»; Tablas muestra 2 en collage.
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR #171 en borrador. **No publicado.**
+
+## 2026-12-08 — Hero: fotos de las promos más grandes según la cantidad — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Pedido del dueño (21:52): «tendría que ser más grande, es lo lógico». PR #171.
+- **Archivos modificados:** `src/online/editorial-state.js` (`data-count` 1, 2 o 3 en la lista de productos; imágenes 800×600), `media/sahten-editorial/production.css`, `tests/home-hero-fixture.js` (foto real de `p1779997050112`, bajada por el director), `tests/home-hero.test.js` (30 pruebas), `CHANGELOG.md`, esta entrada.
+- **Implementación:** tarjetas 4:3 redondeadas, con el nombre sobre la foto, en lugar de círculos chicos.
+  - 1 producto: una tarjeta de hasta 520 px de ancho (unos 520×390 a 1366 px, del orden de la imagen de la placa 1).
+  - 2 productos: collage de dos tarjetas del 70 % del ancho, superpuestas en diagonal; el nombre de la primera va arriba para que la segunda no lo tape.
+  - 3 productos: mosaico con una tarjeta grande y dos medianas.
+  - Diagramación apilada (una sola promo visible): fila de tarjetas de 190 px de alto.
+  - «y N más» va como etiqueta naranja.
+  - Todas las medidas salen de la proporción (`aspect-ratio`, columnas de la grilla, márgenes en %), sin depender de la carga de la imagen: sin salto de diseño.
+  - En 390 px las tarjetas ocupan el ancho útil (hasta 390 px) debajo o encima del texto.
+- **Pruebas realizadas y resultados:**
+  - Control positivo: la prueba nueva («las fotos crecen según cuántas haya…») falla contra el código de `bd645ec`.
+  - `tests/home-hero.test.js`: 30/30. Área (6 archivos): 100/100. Suite completa: no se volvió a correr (solo cambian el markup y el CSS de las fotos de las promos).
+  - Chrome (vista previa con fotos reales), sin desbordes ni errores de consola a 390 y 1366 px:
+    - martes 08/12: 3 fotos en mosaico y 2 en collage;
+    - 2.º viernes 11/12;
+    - variante con 1 foto;
+    - viernes 04/12 con una sola promo (diagramación apilada).
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR #171 en borrador. **No publicado.**
+
+## 2026-12-08 — Hero: mensaje completo de cada promo, configuración real en las pruebas y solo productos con foto — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Correcciones del director y regla del dueño (21:45, «no pongas productos sin fotos en los hero») para el PR #171.
+- **Estado inicial observado:** rama en `add9cd9`. El director leyó en Supabase (solo lectura) la configuración real de las dos campañas habilitadas: `central-tables` (central_weekends, mensaje «Segundo y tercer viernes y sábado · Hasta 15% en tablas seleccionadas», anticipo 4) y `weekly-meals` (lun–mié, mensaje «Hasta 15% con efectivo o transferencia en platos seleccionados», anticipo 4), ambas con canales online y mostrador.
+- **Causa del mensaje incompleto en la captura:** el código ya mostraba `advertising.message` completo. El menú de prueba tenía el mensaje de `INITIAL_CAMPAIGNS` («Hasta 15% en platos seleccionados»), no el real.
+- **Archivos modificados:** `tests/home-hero-fixture.js` (configuración real de las dos campañas), `src/online/editorial-state.js` (solo productos con foto; «y N más» cuenta los demás; sin productos con foto, ícono de promoción de la marca y «N productos participan»), `media/sahten-editorial/production.css` (estilo de ese ícono; se quitó el círculo vacío), `tests/home-hero.test.js` (29 pruebas), esta entrada.
+- **Decisiones tomadas y motivos:** si una campaña no tiene ningún producto con foto, la placa se muestra igual con su nombre, su mensaje completo y su botón. En el lugar de los productos va el ícono de promoción de la marca (el de `editorialPromoIcon`, el mismo de las tarjetas de beneficios) en un círculo naranja, con «N productos participan». No se nombran productos sin foto. Con el anticipo de 4 días en las dos campañas, «Lunes a miércoles» se ve todas las semanas (vigente de lunes a miércoles, «Se viene» de jueves a domingo): es la configuración del dueño y el anticipo se cambia desde la app (Promociones › anuncio › «Días de anticipo en ticket»).
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Control positivo, «mensaje entero»: recortando « con efectivo o transferencia» del mensaje fallan 2 pruebas; se restauró. «Producto sin foto»: contra el código de `add9cd9` fallan 3 (fotos reservadas, ningún producto sin foto y campaña sin fotos).
+  - `tests/home-hero.test.js`: 29/29. Área (6 archivos): 99/99. Suite completa: no se volvió a correr (solo cambiaron funciones del hero y sus pruebas; la última, sobre `f1f2f6a`, dio 1379/1382, con las 2 de `xlsx` y 1 inestable ajena).
+  - Chrome (vista previa con fotos reales): martes 08/12 y 2.º viernes 11/12, 4 placas sin desbordes ni errores a 390 y 1366 px. Variante sin fotos para la campaña semanal: muestra la placa con el ícono.
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR #171 en borrador. **No publicado.**
+- **Resumen:** Implementado: mensaje textual verificado, configuración real en las pruebas, solo productos con foto · Probado: 29/29, área 99/99, Chrome · Publicado: no · Pendiente: OK del dueño y publicar después de las páginas de barrio.
+
+## 2026-12-08 — Hero: promos dinámicas, fondos alternados, mapa de delivery mejorado y fotos reales en la vista previa — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Pedidos del dueño transmitidos por el director para el PR #171, en la misma rama `feat/home-hero-rotativo`.
+- **Objetivo solicitado:** (1) sacar la placa «Las tablas»; (2) una placa por cada campaña pública que corresponda (calendario o anticipo), en lugar de la promo fija de tablas; (3) dos placas seguidas nunca con el mismo fondo ni la misma diagramación, con la regla en código; (4) mejorar el mapa de delivery: recorridos animados, barrio levantado con rótulo «hasta X km» y enlace, inclinación según el puntero en escritorio, pulso del local; (5) accesibilidad y rendimiento iguales o mejores. Además, la vista previa tiene que usar las fotos reales de producto (el dueño vio la portada del video en la placa 1 y no le gustó).
+- **Estado inicial observado:** rama en `82daa9c`, PR #171 en borrador. La configuración real de las campañas **no se pudo leer**: el proxy de la sesión rechaza `dtnbokdrxojdcvguuidk.supabase.co` (403) y `sahten.online`. Se usó lo que consta en el repo: `INITIAL_CAMPAIGNS` (`src/core/promotions.js`), la auditoría del 04/11/2026 (`weekly-meals` 15 % lun–mié y `central-tables`, habilitadas) y `menuJson.js` (publica `advanceDays`, con 4 si no hay valor).
+- **Archivos modificados:** `src/online/editorial-state.js` (`editorialHeroPromos`, `editorialHeroPromoSlide`, `editorialHeroLayout`, `editorialHeroShortName`; se quitaron `editorialHeroPromo`, `editorialHeroPromoMarkup`, `editorialPrice` y `HERO_TABLES_CAMPAIGN`), `scripts/deploy/editorial-hero.mjs` (sin tablas ni lugar fijo de promo; mapa con recorridos, capa de barrio levantado, rótulos con km y enlace, envoltura para la inclinación; diagramación aplicada en el armado), `media/sahten-editorial/home-runtime.js` (placas de promo creadas y quitadas en el navegador, regla de fondos, rótulos al pasar/tocar/enfocar, inclinación con el mouse), `media/sahten-editorial/production.css` (fondos `orange`/`green`/`cream`/`deep`, diagramaciones `right`/`left`/`stack`, mapa), `scripts/deploy/home-preview.mjs` (fotos reales desde `SAHTEN_PREVIEW_FOTOS`), `tests/home-hero-fixture.js` (fotos reales por producto, campaña `weekly-meals` de prueba), `tests/home-hero.test.js` (26 pruebas), `CHANGELOG.md`, `docs/SEO-GEO-AEO.md` §5, esta entrada. No cambió `scripts/deploy/editorial-home.mjs` (la placa 1 ya tomaba la foto de `tabla_celebrar` del menú).
+- **Implementación:**
+  - Promos: `editorialHeroPromos(menu,now)` devuelve las campañas `enabled`, `kind:'public'`, `advertising.enabled`, canal online, con algún producto disponible, vigentes (`activeCampaigns`) o con fecha dentro de su anticipo (`scheduleMatches` día por día, `localDateParts`, hora de Buenos Aires). Ordena las vigentes primero, después por fecha y por prioridad. Cada placa muestra nombre, `advertising.message` (porcentajes destacados tal cual), hasta 3 productos en el orden de la campaña (primero los que tienen foto) más «y N más», y el botón: vigente → `pedir/?beneficio=<id>#pedido` («Elegir productos»); «Se viene» → `pedir/#pedido/<categoría>` («Ver productos»). El indicador usa el nombre hasta « · ».
+  - Fondos y diagramación: `editorialHeroLayout(kinds)`. El hero va naranja con la imagen a la derecha y delivery verde con el mapa a la izquierda. Cada promo toma el primer fondo (crema, verde oscuro, naranja, verde) y la primera diagramación (derecha, izquierda, apilada) que no repitan la placa anterior ni, si es la última, la primera. Verde y verde oscuro cuentan como el mismo fondo. Resultado: 0 promos → naranja/der, verde/izq; 1 → + crema/apilada; 2 → + crema/der, verde oscuro/izq. En el celular, «izquierda» pone la imagen o el mapa arriba.
+  - Mapa: recorridos (curvas desde el local hasta el centro de cada barrio, del más cercano al más lejano), capa de «barrio levantado» a mayor altura con sombra, rótulos con «hasta X km del local» (`maxKm` de `barrios-geo.json`, línea recta) y «Ver el barrio ↗». El rótulo aparece al pasar el mouse, al enfocar el nombre en la lista o al tocar: el primer toque muestra el rótulo y el segundo abre la página. Hay inclinación leve (`--px`/`--py`) solo con mouse y sin movimiento reducido; en pantallas táctiles queda el balanceo lento. El pulso del local es más suave.
+- **Decisiones tomadas y motivos:**
+  - Con el anticipo por defecto de 4 días, «Lunes a miércoles» se anuncia como «Se viene · desde el lunes» de jueves a domingo. «Un jueves sin promo» solo ocurre si su `advanceDays` es menor que 4. **Hay que confirmar con el dueño el anticipo real de esa campaña** (no se pudo leer). La captura «jueves sin promo» usa una variante del menú de prueba con anticipo de 3 días, y está indicado así.
+  - En las pruebas, «hasta X km» es la única cifra permitida en la placa de delivery, además del 7 del título. Sigue sin haber `$`, «tarifa», «envío gratis» ni «costo».
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Control positivo: `tests/home-hero.test.js` contra el código de `82daa9c` (cambios de código guardados con `git stash` y restaurados) da 20 fallas y 6 aprobadas. Las aprobadas son guardas que ya se cumplían: la placa 1, la foto, las fotos reservadas y los chequeos auxiliares. Mutación: con `heroImg.src='editorial/celebrar.jpg'` fallan 2 (placa 1 y «nunca una portada de video»); se restauró.
+  - `tests/home-hero.test.js`: 26/26. Área (`home-hero`, `editorial-web`, `deployment-catalog-integrity`, `editorial-home-schema`, `delivery-page-deploy`, `seo`): 6 archivos, 96/96.
+  - Suite completa: 169/171 archivos, 1379/1382 pruebas. Fallan las 2 conocidas de `pricing-import-app` (`xlsx`) y 1 de `tests/sync-progress.test.js` («cuenta una foto solo después de que terminó la transferencia»), que no toca archivos de este cambio. Corrida sola, falló 1 de 3 veces (depende de un `setTimeout` de 10 ms): es inestable.
+  - `npm run check:versions`: 0.4.59 en orden. `npm run build`: compila.
+  - Chrome sin interfaz (vista previa con fotos reales):
+    - Fechas: martes 08/12 → `weekly-meals` vigente + `central-tables` «Se viene · desde el viernes 11/12»; viernes 11/12 → `central-tables` vigente + `weekly-meals` «Se viene · desde el lunes 14/12»; jueves 03/12 con anticipo 3 → solo hero + delivery.
+    - Sin desbordes ni errores de consola en ninguna placa a 390 y 1366 px. LCP: la foto de `tabla_celebrar`.
+    - CLS 0,0007 / 0,0003: solo la carga de fuentes, como antes.
+    - Sin JS: placas 1 y 2 visibles, sin controles. Movimiento reducido: no rota ni anima. Teclado: pausa al enfocar.
+    - Rótulo comprobado con mouse (Olivos, 1366) y con toque (Belgrano, 390; el primer toque no navega).
+  - Peso del hero: JS 9,1 KB (3,2 KB gzip) + funciones de estado 5,6 KB (2,6 KB gzip); CSS 17,3 KB (4,6 KB gzip).
+  - No probado: menú y campañas reales, producción, Safari/iOS, lectores de pantalla reales.
+- **Problemas encontrados:** configuración real de campañas no verificable desde la sesión (proxy). `p1779997050112` («Promo Compartir para Dos») no tiene foto en la carpeta de fotos reales: en la vista previa sale un círculo vacío; en producción toma la foto que tenga en el menú.
+- **Funcionalidades pendientes:** confirmar el anticipo de `weekly-meals` y los textos de interfaz con el dueño; revisión; publicar después de las páginas de barrio; quitar el `barrios-geo.json` duplicado de los `paths` al integrar con #170.
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR #171 en borrador. **No publicado.**
+- **Resumen:** Implementado: promos dinámicas, regla de fondos y diagramación, mapa con recorridos, rótulos e inclinación, sin placa de tablas · Probado: 26/26, área 96/96, suite 1379/1382 (2 `xlsx` + 1 inestable ajena), build, versiones, Chrome en 3 fechas · Publicado: no · Pendiente: anticipo real de `weekly-meals`, OK del dueño.
+- **Instrucciones para continuar:** vista previa con fotos reales: `cd /home/claude/wt/hero && SAHTEN_PREVIEW_FOTOS=/home/claude/revision-barrios/fotos node scripts/deploy/home-preview.mjs "" /tmp/sahten-home-preview && python3 -m http.server 4174 -d /tmp/sahten-home-preview`. Fechas con Playwright (`page.clock.install`): martes `2026-12-08T15:00:00-03:00`, 2.º viernes `2026-12-11T20:00:00-03:00`. Para un jueves sin promociones hace falta un menú con anticipo menor que 4 para `weekly-meals` (se pasa como primer argumento un `menu.json`).
+
+## 2026-12-08 — Hero rotativo: «Pedí ahora» en la placa de delivery y `paths` del workflow — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Ajuste del dueño transmitido por el director para el PR #171, en la misma rama `feat/home-hero-rotativo`.
+- **Objetivo solicitado:** en la placa «Delivery en 7 barrios», reemplazar «Validá tu dirección en la tienda para consultar la cobertura disponible. Ir a la tienda» por un botón principal «Pedí ahora» (a `pedir/`) y, debajo, en letra chica: «Al pedir ponés tu dirección y ves el envío y el mínimo antes de confirmar.» (el criterio de las páginas de barrio cercanas). Sumar `scripts/deploy/editorial-hero.mjs` y `scripts/deploy/barrios-geo.json` a los `paths` del workflow solo si no genera conflicto con `feat/seo-barrios`.
+- **Estado inicial observado:** rama en `7e9966a`, sin cambios pendientes salvo `.sahten-cuenta-deploy/` (lo crea la suite). `feat/seo-barrios` (PR #170) en `c05332a`, sobre la misma base `3de4948`; agrega `barrios-pages.mjs`, `barrios-data.mjs` y `barrios-geo.json` a los `paths` **después de `editorial-shell.mjs`** y usa el mismo texto (`ADDRESS_NOTE` en `barrios-pages.mjs`).
+- **Archivos modificados:** `scripts/deploy/editorial-hero.mjs` (`HERO_ADDRESS_NOTE`, botón `.button.primary` «Pedí ahora» y aviso `.hero-note-small`; `buildHeroRotator(d,menu)` ya no recibe el texto de cobertura), `scripts/deploy/editorial-home.mjs` (la llamada sin ese parámetro), `media/sahten-editorial/production.css` (`.hero-actions`, `.hero-note-small` y el retraso de la 5.ª pieza de la animación), `tests/home-hero.test.js`, `.github/workflows/sahten-promo-checkout.yml`, `CHANGELOG.md` y esta entrada.
+- **Decisiones tomadas y motivos:** en el workflow, las dos rutas van **después de `src/online/editorial-state.js`** en las dos listas (`pull_request` y `push`). Así no tocan el mismo lugar que la rama de barrios. Al integrar las dos ramas, `scripts/deploy/barrios-geo.json` queda **dos veces** en cada lista. Es inofensivo, pero conviene borrar una al integrar la segunda. La prueba de la placa ya no prohíbe la palabra «mínimo» (el aviso la nombra sin cifra); sigue prohibiendo `$`, km, «tarifa», «envío gratis/sin cargo», «costo» y `publishedAmount`.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Control positivo: `tests/home-hero.test.js` actualizado contra la placa anterior (cambios de código guardados con `git stash` y restaurados): 2 fallan («…el botón «Pedí ahora»» y el control del chequeo de importes, que usa el aviso nuevo) y 20 pasan. Con el cambio: 22/22.
+  - Área (`home-hero`, `editorial-web`, `deployment-catalog-integrity`, `editorial-home-schema`, `delivery-page-deploy`, `seo`): 6 archivos, 92/92. No se corrió la suite completa: no cambió código fuera de la portada.
+  - Mezcla simulada con `git merge-tree --write-tree` contra `c05332a` (`feat/seo-barrios`): el workflow, `editorial-home.mjs` y `barrios-geo.json` se mezclan sin conflicto. Hay conflicto en `CHANGELOG.md`, `docs/AI_CONTEXT.md`, `docs/AI_HANDOFF.md` y `docs/SEO-GEO-AEO.md`; ya existía con `7e9966a` porque las dos ramas agregan entradas en los mismos lugares.
+  - Chrome sin interfaz (vista previa): las 4 placas sin desbordes a 390 px (666 px) y 1366 px (496 px). CLS 0,0007 / 0,0003, solo por la carga de fuentes, como antes. Sin JS: placas 1 a 3 visibles.
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR #171 en borrador. **No publicado.**
+- **Resumen:** Implementado: «Pedí ahora» + aviso chico; rutas del hero en el workflow · Probado: 22/22, área 92/92, mezcla simulada · Publicado: no · Pendiente: lo mismo de la entrada siguiente (páginas de barrio primero, OK del dueño), y quitar el `barrios-geo.json` duplicado de los `paths` al integrar.
+- **Instrucciones para continuar:** al integrar #170 y #171, revisar `paths` en `sahten-promo-checkout.yml` y dejar una sola línea `scripts/deploy/barrios-geo.json` en cada lista.
+
+## 2026-12-08 — Portada: hero rotativo (delivery en 7 barrios, tablas, promo de tablas) — Claude (Claude Code)
+
+- **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador por encargo del director. Brief aprobado por el dueño (audio del 08/12/2026).
+- **Objetivo solicitado:** sumar un hero rotativo en la portada sin quitar el actual: placas de delivery en los barrios (mapa «3D» liviano), las tablas y la promoción de las tablas; todo dinámico, accesible y sin datos escritos a mano.
+- **Estado inicial observado:** worktree `/home/claude/wt/hero`, rama `feat/home-hero-rotativo` desde `3de4948` (`feat/seo-portada-restaurant`, PR #169). La referencia remota no estaba en el clon (`git fetch origin feat/seo-portada-restaurant` → `FETCH_HEAD` = `3de4948`). En `/home/claude/wt/barrios` otro agente tiene cambios **sin confirmar** (páginas de barrio, `editorial-home.mjs` línea 5, `editorial-shell.mjs`, `sahten-safe-promo-checkout.mjs`, el workflow y `scripts/deploy/barrios-geo.json`); no se tocaron.
+- **Archivos inspeccionados:** `scripts/deploy/editorial-home.mjs`, `editorial-shell.mjs`, `sahten-safe-promo-checkout.mjs`, `media/sahten-editorial/home-approved.html`, `design.css`, `production.css`, `home-runtime.js`, `analytics.js`, `src/online/editorial-state.js`, `src/core/promotions.js`, `src/core/ticket-advertising.js`, `src/online/menuJson.js`, `.github/workflows/sahten-promo-checkout.yml`, `tests/editorial-web.test.js`, `tests/editorial-home-schema.test.js`.
+- **Archivos modificados / creados:** nuevos `scripts/deploy/editorial-hero.mjs` (armado de las placas), `scripts/deploy/barrios-geo.json` (copia idéntica byte a byte de `/home/claude/informe-sahten/barrios-geo.json`, la misma que usa la rama de barrios), `scripts/deploy/home-preview.mjs` (vista previa sin red), `tests/home-hero.test.js` (22 pruebas), `tests/home-hero-fixture.js` (menú de prueba). Modificados: `scripts/deploy/editorial-home.mjs` (importa y llama `buildHeroRotator`; suma los dos archivos nuevos a la huella local de versión en una línea aparte), `src/online/editorial-state.js` (`editorialPrice`, `editorialHeroPromo`, `editorialHeroDate`, `editorialHeroPromoMarkup`, `HERO_TABLES_CAMPAIGN`), `media/sahten-editorial/home-runtime.js` (avisa `sahten:menu` al actualizar el menú vivo y suma el carrusel), `media/sahten-editorial/production.css` (estilos del hero), `CHANGELOG.md`, `docs/SEO-GEO-AEO.md` §5, `docs/AI_CONTEXT.md` §3, esta entrada.
+- **Implementación:**
+  - `buildHeroRotator(d,menu,{coverageText})` envuelve la `section.hero` de la maqueta en `section#inicio.hero-rotator` (`aria-roledescription="carrusel"`, `aria-label`). El hero queda **igual** como primera placa (`role="group"`, `aria-roledescription="placa"`), solo pierde el `id` (pasa al carrusel; `#s-hero` sigue justo antes). Se agregan las placas `delivery` (si `menu.delivery.enabled!==false`), `tablas` (si hay alguna de `tabla_compartir` / `tabla_celebrar` sin retirar) y el lugar vacío y oculto de `promo` (si `promotions.enabled` y la campaña `central-tables` está habilitada), más la barra de controles con los indicadores ya armados.
+  - Sin salto de diseño: un script en línea al comienzo del carrusel agrega `hero-js` a `<html>` antes de pintar. Con esa clase las placas 2 a 4 se superponen (`position:absolute; inset:0`) sobre la primera, que define la altura; sin JavaScript quedan apiladas debajo y la promo no se ve (no se puede saber la fecha).
+  - Mapa: 7 polígonos (unidades de 10 m, origen en el local) dibujados en 5 SVG apilados con `translateZ` (4 capas de espesor + la cara superior, que enlaza a cada barrio con `tabindex="-1"`), planta inclinada con `perspective`/`rotateX`/`rotateZ`, etiquetas y el pin «SAHTEN» de pie (contrarrotados). Animación de entrada barrio por barrio (del más cercano al más lejano por mediana de distancia), pulso del local y balanceo lento. Sin librerías ni WebGL; el SVG es `aria-hidden` y la lista de 7 enlaces es la versión accesible.
+  - Promo: `editorialHeroPromo` usa `activeCampaigns`/`scheduleMatches`/`localDateParts` (hora de Buenos Aires) y, si el anuncio está habilitado, el anticipo `advertising.advanceDays` igual que el ticket (`null` → 4, tope 14). Exige campaña pública, canal online, `showPrices` y algún producto participante disponible. Texto: `name` y `advertising.message`; los porcentajes del mensaje se destacan tal como están. El runtime la reevalúa al cargar, cada minuto y cuando llega el menú vivo (`sahten:menu`), que también actualiza el precio de las tablas.
+  - Carrusel: avance cada 9 s atado a la barra de progreso (la pausa congela la barra); se detiene con el mouse encima, con foco de teclado (queda en «Reanudar», patrón WAI-ARIA), con la pestaña oculta o con «Pausar». Anterior/siguiente, indicadores (`aria-current`), flechas del teclado en los controles, deslizar en pantallas táctiles. Placas ocultas con `aria-hidden` + `inert`; `aria-live` en `polite` solo en pausa. Con `prefers-reduced-motion: reduce` no rota sola (sin barra, sin botón de pausa) ni anima; anterior/siguiente funcionan.
+- **Decisiones tomadas y motivos:**
+  - `aria-roledescription` en español («carrusel», «placa») porque la página es `es-AR` (el brief decía `carousel`); el revisor puede pedir el literal si el director lo prefiere.
+  - Textos de interfaz nuevos (no son datos del negocio): «DELIVERY DESDE VICENTE LÓPEZ», «LLEGAMOS A 7 barrios.», «PARA COMPARTIR», «LAS tablas.», «Para picar entre todos. Pedilas online, con retiro en el local o delivery.», «SE VIENE · DESDE EL …», «PROMOCIÓN VIGENTE», «Elegir tablas» / «Ver las tablas». La oración de cobertura es `COVERAGE_CHECK` de `editorial-home.mjs`. Confirmar con el dueño si quiere otra redacción.
+  - Enlace de cada tabla: `pedir/#pedido/<categoría>`; la tienda no tiene enlace directo a un producto.
+  - Estilos al final de `production.css` (ya se carga): no se agrega otra hoja que bloquee el pintado.
+  - Naranja sobre verde (3,66:1) solo en textos grandes; «Hasta 15%» va sobre fondo naranja con texto verde (4,95:1) y «Pedir» en crema.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:**
+  - Control positivo: `tests/home-hero.test.js` contra el código fuente original (cambios guardados con `git stash` y restaurados): 21 fallan, 1 pasa (la guarda de fotos reservadas, que debe pasar siempre). Mutaciones: sin el filtro de fotos reservadas falla 1 («aunque una tabla del menú traiga una de esas fotos…»); con anticipo 0 fallan 2 (anticipo y hora de Buenos Aires). Código restaurado y revisado con `git diff`.
+  - `npx vitest run tests/home-hero.test.js`: 22/22. Área (`home-hero`, `editorial-web`, `deployment-catalog-integrity`, `editorial-home-schema`, `delivery-page-deploy`, `seo`): 6 archivos, 92/92.
+  - Suite completa `npx vitest run`: 170/171 archivos, 1376/1378 pruebas; fallan las 2 conocidas de `tests/pricing-import-app.test.js` (sustituto de `xlsx`). Después de la suite solo cambiaron dos reglas de color en `production.css` (contraste); el área se volvió a correr: 6 archivos, 92/92 (incluye `home-hero` 22/22).
+  - `npm run check:versions`: «Versiones en orden: 0.4.59». `npm run build`: compila. (`SAHTEN_ONLINE=false npm run build` no se corrió: no se tocó código de la app.)
+  - Chrome sin interfaz (Playwright, vista previa con el menú de prueba): primera placa con la misma altura y posiciones que antes (390 px: hero 666 px, imagen en y=470; 1366 px: hero 496 px, imagen 586×440); el carrusel suma 56 px de controles debajo. LCP: la imagen del hero en ambos anchos. CLS: 0,0007 (390) y 0,0003 (1366), solo del cambio de fuente en el `h1` y la cabecera, que ya estaba antes (0,0008 / 0,0003); ningún elemento del hero se corre. Sin desbordes en las 4 placas a 390 y 1366. Sin JS: placas 1 a 3 visibles, promo y controles ocultos. Movimiento reducido: no rota en 11 s, `h1` sin animación, «siguiente» funciona. Teclado: Tab al botón del hero → «Reanudar» y sin rotación en 10 s. Placas ocultas: 0 enlaces enfocables.
+  - Peso agregado: JS del carrusel 6,2 KB (2,4 KB gzip), CSS 13,4 KB (3,8 KB gzip), HTML del hero 11 KB (2,9 KB gzip).
+  - No probado: el paquete real del CI con el menú vivo y las fotos reales de Supabase (la proporción de la foto define la altura del hero); la portada publicada; lectores de pantalla reales; Safari/iOS.
+- **Problemas encontrados:**
+  1. Los 7 enlaces apuntan a `/delivery-y-retiro/<slug>/`, que todavía no existen en producción (las arma la rama de barrios, sin confirmar en `/home/claude/wt/barrios`). Publicar el hero antes daría 404.
+  2. `scripts/deploy/editorial-hero.mjs` y `scripts/deploy/barrios-geo.json` no están en los `paths` de `.github/workflows/sahten-promo-checkout.yml`. Este PR igual corre el job `package` porque toca `editorial-home.mjs`, `editorial-state.js` y `media/sahten-editorial/**`, pero un cambio futuro solo en esos dos archivos no dispararía el flujo. No se editó el workflow porque la rama de barrios también lo modifica; conviene sumarlos al integrar.
+  3. `editorial-home.mjs` también lo cambia la rama de barrios (línea 5). Acá se agregó una línea nueva después de la 6 y la llamada al hero cerca de la imagen: debería mezclarse sin conflicto, pero hay que mirarlo al integrar.
+- **Funcionalidades pendientes:** revisión del revisor; capturas del lector-medidor; decidir textos de interfaz con el dueño; publicar (OK del dueño) después de las páginas de barrio; verificar en vivo con las fotos reales.
+- **Estado de publicación o despliegue:** rama `feat/home-hero-rotativo`, PR en borrador contra `feat/seo-portada-restaurant`. **No publicado.** Al mergear a `main` corre `deploy` (toca rutas de `sahten-promo-checkout.yml`) y `CHANGELOG.md` dispara `release-on-version.yml` (el tag `v0.4.59` ya existe: no publica instaladores).
+- **Resumen:** Implementado: hero rotativo con 4 placas · Probado: 22 pruebas nuevas con controles positivos, área 92/92, suite 1376/1378, build, versiones, Chrome a 390/1366 · Publicado: no · Pendiente: páginas de barrio publicadas antes, revisión, OK del dueño.
+- **Instrucciones para continuar:**
+  1. Vista previa: `cd <worktree> && node scripts/deploy/home-preview.mjs "" /tmp/sahten-home-preview && python3 -m http.server 4174 -d /tmp/sahten-home-preview` y abrir `http://localhost:4174/`. Con un `menu.json` real: `node scripts/deploy/home-preview.mjs ruta/menu.json /tmp/salida`. Para ver la promo vigente, fijar la fecha con Playwright (`page.clock.install(time='2026-12-11T20:00:00-03:00')`); sin promo: `2026-12-04T20:00:00-03:00`.
+  2. Antes de publicar: mergear y publicar las páginas de barrio; sumar `scripts/deploy/editorial-hero.mjs` y `scripts/deploy/barrios-geo.json` a los `paths` del workflow; confirmar el pin del deploy (`canonical_deployment`).
+  3. Después de publicar: en `https://sahten.online/` comprobar un solo `h1`, la imagen del hero como LCP, los 7 enlaces de barrio con 200 y, un 2.º o 3.er viernes/sábado (o hasta 4 días antes), la placa de promoción.
+
 ## 2026-12-08 — Portada: control real de la ficha Restaurant y verificación en vivo (observaciones del revisor, PR #169) — Claude (Claude Code)
 
 - **Fecha y agente:** 08/12/2026, Claude (Claude Code), subagente programador. Encargo del director tras la revisión del PR #169.

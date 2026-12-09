@@ -86,11 +86,14 @@ function refineInformationalPage(d,page,root) {
 }
 
 /** Solo la edición Sahten; no se integra en la plantilla general de la app. */
-export function applyEditorialShell(html,{page,homeFooter,version,cartStorageKey,hoursScript='',measurementId=''}) {
+// `root`: prefijo hasta la raíz del sitio. Por defecto './' (portada y tienda) o '../' (páginas de primer nivel);
+// las páginas de barrio usan '../../' y la 404, que se sirve en cualquier ruta, '/'.
+export function applyEditorialShell(html,{page,homeFooter,version,cartStorageKey,hoursScript='',measurementId='',root:rootOverride=''}) {
   if(measurementId&&!/^G-[A-Z0-9]+$/.test(measurementId))throw new Error('ID de medición GA4 inválido');
+  if(rootOverride&&!/^(?:\/|\.\/|(?:\.\.\/)+)$/.test(rootOverride))throw new Error('Raíz inválida para la cabecera común: '+rootOverride);
   const dom=new JSDOM(html),d=dom.window.document;
   try{
-    const before=seoSignature(d),order=page==='pedir',home=page==='home',root=home||order?'./':'../';
+    const before=seoSignature(d),order=page==='pedir',home=page==='home',root=rootOverride||(home||order?'./':'../');
     const alreadyRefined=d.body.dataset.editorialShell===page;
     d.body.dataset.editorialShell=page;
     const header=order?d.getElementById('s-nav'):d.querySelector('body > header');

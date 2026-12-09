@@ -12,4 +12,6 @@ src-tauri/target
 supabase/.temp/
 
 sahten-promo-export/
+# Salida de scripts/deploy/build-sahten-cuenta.mjs (la genera tests/sahten-cuenta-portal.test.js)
+.sahten-cuenta-deploy/
 sahten-export/
