@@ -13,9 +13,10 @@ import {BARRIO_SLUGS,REDIRECTS,buildBarrioPage,assertBarrioPageClean,barrioConte
 import {localDateParts,scheduleMatches,activeCampaigns} from '../../src/core/promotions.js';
 import {salesPaused} from '../../src/core/sales-availability.js';
 import {parseStorefrontCart,storefrontCartKey,storefrontCartLabel} from '../../src/online/storefront.js';
+import {productionSourceFromEnv} from './production-source.mjs';
 
-const SOURCE_DEPLOYMENT_ID='b10ab796-2c8a-4f75-bc8b-a90bca96939d'; // producción vigente desde el 09/12 04:31 UTC (#172, #173), verificada en Cloudflare (canonical_deployment)
-const PINNED_URL='https://b10ab796.sahten-menu.pages.dev';
+// Producción de origen: la lee el workflow de Cloudflare (canonical_deployment) antes de armar; ver production-source.mjs.
+const {id:SOURCE_DEPLOYMENT_ID,url:PINNED_URL}=productionSourceFromEnv();
 const FILES=[
  '/apple-touch-icon.png','/brand/sahten-comida-arabe-og-1200x630.png',
  '/brand/sahten-icon-192.png','/brand/sahten-icon-512.png',

@@ -12,6 +12,7 @@ on:
       - "scripts/deploy/barrios-data.mjs"
       - "scripts/deploy/barrios-geo.json"
       - "scripts/deploy/verify-live-barrios.mjs"
+      - "scripts/deploy/production-source.mjs"
       - "src/online/editorial-state.js"
       - "scripts/deploy/editorial-hero.mjs"
       - "src/online/storefront.js"
@@ -31,6 +32,7 @@ on:
       - "scripts/deploy/barrios-data.mjs"
       - "scripts/deploy/barrios-geo.json"
       - "scripts/deploy/verify-live-barrios.mjs"
+      - "scripts/deploy/production-source.mjs"
       - "src/online/editorial-state.js"
       - "scripts/deploy/editorial-hero.mjs"
       - "src/online/storefront.js"
@@ -66,6 +68,25 @@ jobs:
       - run: npm run check:versions
       - run: npm test
       - run: npm run build
+      - name: Leer la producción de origen en Cloudflare
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || '897988dca067b1fdc6daf228fce49ab7' }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CF_TOKEN" || -z "$CF_ACCOUNT" ]]; then
+            echo "::error::Cloudflare no está autorizado: no se puede leer la producción de origen."
+            exit 1
+          fi
+          curl --fail --silent --show-error -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/pages/projects/sahten-menu" > "$RUNNER_TEMP/sahten-project.json"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const {productionSourceFromProject}=await import('./scripts/deploy/production-source.mjs');
+          const {id,url}=productionSourceFromProject(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/sahten-project.json','utf8')));
+          fs.appendFileSync(process.env.GITHUB_ENV,'SAHTEN_SOURCE_DEPLOYMENT_ID='+id+'\nSAHTEN_SOURCE_URL='+url+'\n');
+          console.log('Producción de origen: '+id);
+          NODE
+          rm -f "$RUNNER_TEMP/sahten-project.json"
       - name: Preservar portada, fotos y preparar checkout con promociones
         run: node scripts/deploy/sahten-safe-promo-checkout.mjs
       - name: Revisar integridad del paquete antes de publicación
@@ -74,7 +95,8 @@ jobs:
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
           const r=JSON.parse(fs.readFileSync('sahten-promo-export/_deployment-report.json','utf8'));
-          assert.equal(r.sourceDeploymentId,'b10ab796-2c8a-4f75-bc8b-a90bca96939d');
+          assert.equal(r.sourceDeploymentId,process.env.SAHTEN_SOURCE_DEPLOYMENT_ID);
+          assert.match(r.sourceDeploymentId,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
           assert.match(r.analyticsMeasurementId,/^G-[A-Z0-9]+$/);
           assert.ok(r.products>0);
           assert.equal(r.catalogPreserved,true);
