@@ -71,7 +71,7 @@ export function installPromotionsEditor(w=window) {
   const upsellEditor=createReviewedUpsellEditor(w,()=>get().upsells,()=>{if(tab==='extras')render();});
   const recEditor=createLiveRecommendationEditor(w,()=>{if(!localFormDirty)render();});
   let live={published:false,campaigns:[]},liveTicket=null,liveManagement=null,liveLoaded=false,
-    liveBusy=false,liveError='',liveContext='',lastLiveAt=0,liveEditDirty=false,liveSaveBusy=false,liveSaveFeedback='';
+    liveBusy=false,liveError='',liveContext='',lastLiveAt=0,liveEditDirty=false,liveSaveBusy=false,liveSaveFeedback='',liveEdits=0,renders=0;
   const liveCatalog=()=>publishedPromotionCatalog(get().campaigns,
     liveLoaded&&!liveError?live:null,liveManagement||liveTicket);
   const liveNames=()=>Object.fromEntries((liveManagement?.products||catalog(w)).map(p=>[p.id,p.name]));
@@ -373,6 +373,7 @@ export function installPromotionsEditor(w=window) {
       +'</section>';
   }
   function render() {
+    renders++;
     ensureLiveContext();
     const root=w.document?.getElementById?.('promotions-editor');if(!root)return;
     if(renderedTab!==null)viewStates.set(renderedTab,capturePromotionView(root));
@@ -531,7 +532,7 @@ export function installPromotionsEditor(w=window) {
         render();
       }
     });
-    root.querySelector('.promo-live-editor')?.addEventListener('input',()=>{liveEditDirty=true;});
+    root.querySelector('.promo-live-editor')?.addEventListener('input',()=>{liveEditDirty=true;liveEdits++;});
     root.querySelector('[data-live-search]')?.addEventListener('input',ev=>{
       const q=ev.target.value.toLowerCase();
       root.querySelectorAll('.promo-live-products .promo-checkbox').forEach(el=>{
@@ -545,6 +546,7 @@ export function installPromotionsEditor(w=window) {
       const el=root.querySelector('.promo-live-editor'),id=el?.dataset.campaignId,
         c=liveCatalog().find(x=>x.id===id),revision=live.campaigns?.find(x=>x.id===id)?.revision??null;
       if(!c||!canOperate()||liveSaveBusy||!liveApi()?.updatePromotionCampaignDetails)return;
+      const editsAtStart=liveEdits,ctx=currentLiveContext();   // lo escrito después de esto no va en este guardado
       const value=key=>el.querySelector('[data-live-field="'+key+'"]')?.value??'';
       const checked=key=>!!el.querySelector('[data-live-field="'+key+'"]')?.checked;
       const selected=(key)=>[...el.querySelectorAll('[data-live-'+key+']:checked')].map(x=>x.getAttribute('data-live-'+key));
@@ -571,22 +573,32 @@ export function installPromotionsEditor(w=window) {
       if(yes!==true)return;
       liveSaveBusy=true;liveSaveFeedback='Validando y guardando en el servidor…';
       const status=el.querySelector('[role="status"]');if(status)status.textContent=liveSaveFeedback;
-      let saved=false;
+      let saved=false,painted=false;
       try{
         await liveApi().updatePromotionCampaignDetails(id,changes,revision);
-        // Los campos del editor en vivo también marcaban localFormDirty y refreshLive() salía sin dibujar:
-        // la tarjeta quedaba en «Validando y guardando en el servidor…» aunque el servidor ya había guardado.
-        liveEditDirty=false;if(!otherFormDirty)localFormDirty=false;
-        liveSaveFeedback='Cambios publicados y sincronizados. Los demás equipos verán la actualización.';saved=true;
-        // Un refresco que empezó antes de guardar traería la versión anterior: se espera (hasta 10 s) y se lee de nuevo.
-        if(liveBusy)await Promise.race([liveIdle(),new Promise(resolve=>w.setTimeout(resolve,10000))]);
-        await refreshLive();
+        saved=true;liveSaveBusy=false;
+        if(liveEdits!==editsAtStart){
+          // Se escribió mientras se guardaba: se conserva lo escrito y la tarjeta sigue con cambios sin guardar.
+          // Solo se actualiza la revisión publicada, para que el próximo guardado no choque con este.
+          liveSaveFeedback='Cambios publicados. Tenés cambios nuevos sin guardar en esta campaña.';
+          try{const updated=await liveApi().readPromotionCampaignStates?.();if(updated&&Array.isArray(updated.campaigns)&&ctx===currentLiveContext())live=updated;}catch{}
+        }else{
+          // Los campos del editor en vivo también marcaban localFormDirty y refreshLive() salía sin dibujar:
+          // la tarjeta quedaba en «Validando y guardando en el servidor…» aunque el servidor ya había guardado.
+          liveEditDirty=false;if(!otherFormDirty)localFormDirty=false;
+          liveSaveFeedback='Cambios publicados y sincronizados. Los demás equipos verán la actualización.';
+          // Un refresco que empezó antes de guardar traería la versión anterior: se espera (hasta 10 s) y se lee de nuevo.
+          if(liveBusy)await Promise.race([liveIdle(),new Promise(resolve=>w.setTimeout(resolve,10000))]);
+          const before=renders;await refreshLive();painted=renders!==before;
+        }
       }catch(err){
         if(!saved)liveSaveFeedback='No se guardó: '+String(err?.message||err).slice(0,220)+'. Revisá el conflicto o el margen.';
       }finally{
         liveSaveBusy=false;
-        if(saved&&!liveEditDirty&&!localFormDirty)render();   // si falló, se conserva lo escrito en la tarjeta
-        else{const p=root.querySelector('.promo-live-editor [role="status"]');if(p)p.textContent=liveSaveFeedback;}
+        if(!painted){   // un solo dibujo: si refreshLive ya dibujó, no se repite
+          if(saved&&!liveEditDirty&&!localFormDirty)render();   // si falló o hay cambios nuevos, se conserva lo escrito
+          else{const p=root.querySelector('.promo-live-editor [role="status"]');if(p)p.textContent=liveSaveFeedback;}
+        }
       }
     });
     root.querySelectorAll('[data-live-open]').forEach(button=>button.addEventListener('click',()=>{

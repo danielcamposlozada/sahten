@@ -70,11 +70,15 @@ function renderMenuOnline() {
   if (!panel) return;
   // Mientras se escribe en un campo de esta pantalla, un redibujo que no pidió el usuario (sincronización, disponibilidad)
   // no la rearma: el formulario se movía y el clic siguiente caía en otro control. Se actualiza lo que no tiene el foco.
+  // Queda pendiente y se rearma al salir del campo (focusout), después de su «change».
   if (panel.querySelector('.mo') && _sbEditing()) {
+    _sbMarkStale();
     const list = document.getElementById('mo-list');
     if (list && list.contains(document.activeElement)) { _moAvailabilityStatus(); _moRenderStatus(); } else _moRefresh();
+    _renderWhenFree('panel-menuonline', renderMenuOnline, () => currentPanel === 'menuonline');
     return;
   }
+  delete _deferredRenders['panel-menuonline'];
   _sbRemember(panel);
   panel.innerHTML = `
     <div class="mo">
@@ -94,7 +98,7 @@ function renderMenuOnline() {
           </div>
           <p class="mo-availability-help">Los interruptores de producto se envían en vivo y muestran u ocultan solo en la web. Las categorías y los ajustes generales requieren «Publicar catálogo en la tienda». Para pausarlos en Mostrador y web, usá «Pausar ventas» en Productos. Los precios se publican aparte.</p>
           <div id="mo-availability" role="status" aria-live="polite"></div><div id="mo-list"></div>
-          <details class="mo-settings" id="mo-settings">
+          <details class="mo-settings" id="mo-settings" data-sb-details="menu-settings" ${_sbUi.details['menu-settings'] ? 'open' : ''}>
             <summary>Ajustes del menú</summary>
             <div class="mo-fields">
               <label class="f">Título<input type="text" class="custom-input" data-mo-set="title" value="${_esc(MENU_CONFIG.title)}"></label>

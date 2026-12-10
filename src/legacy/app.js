@@ -3712,6 +3712,26 @@ function _editingFieldIn(id) {
   return !!(el && a && a.matches && a.matches('input,select,textarea') && el.contains(a));
 }
 
+// Redibujo que no pidió el usuario sobre un contenedor: si hay foco en uno de sus campos, queda pendiente y corre al
+// salir del contenedor, después de los «change» del campo (focusout + setTimeout 0). Si el foco pasa a otro campo del
+// mismo contenedor, sigue esperando. `valid()` dice si todavía corresponde (por ejemplo, la misma pestaña abierta).
+const _deferredRenders = {};
+function _renderWhenFree(id, fn, valid) {
+  if (!_editingFieldIn(id)) { delete _deferredRenders[id]; fn(); return true; }
+  _deferredRenders[id] = { fn, valid };
+  const el = document.getElementById(id);
+  if (el && !el._sahtenDeferWatch) { el._sahtenDeferWatch = true; el.addEventListener('focusout', () => setTimeout(() => _runDeferredRender(id), 0)); }
+  return false;
+}
+function _runDeferredRender(id) {
+  const job = _deferredRenders[id]; if (!job || _editingFieldIn(id)) return;
+  delete _deferredRenders[id];
+  if (job.valid && !job.valid()) return;
+  job.fn();
+  const msg = 'La pantalla se actualizó con los datos más recientes.';
+  if (typeof window.sahtenToast === 'function') window.sahtenToast(msg); else if (typeof window._posToast === 'function') window._posToast(msg);
+}
+
 function _ajNavTab(tabId) {
   const t = _ajTab(tabId); tabId = t.id;
   window._ajLast = Object.assign(window._ajLast || {}, { [t.group]: tabId });
@@ -3724,8 +3744,9 @@ function _ajNavTab(tabId) {
   _renderAjustesTabs(tabId);
 
   // Volver a mostrar la misma pestaña (por ejemplo, después de una sincronización) no la redibuja mientras se escribe
-  // en ella: el formulario se movía y el clic siguiente caía en otro control.
-  if (['tienda','delivery'].includes(tabId) && typeof _renderTiendaOnline === 'function' && !_editingFieldIn('aj-tab-' + tabId)) _renderTiendaOnline();
+  // en ella: el formulario se movía y el clic siguiente caía en otro control. Se redibuja al salir del campo.
+  window._ajCurrentTab = tabId;
+  if (['tienda','delivery'].includes(tabId) && typeof _renderTiendaOnline === 'function') _renderWhenFree('aj-tab-' + tabId, _renderTiendaOnline, () => window._ajCurrentTab === tabId && currentPanel === 'ajustes');
   if (['archivo','respaldos','app','ayuda'].includes(tabId) && SAHTEN.projectUi) SAHTEN.projectUi.renderBackupPanel();
   if (tabId === 'tiers') renderTiers();
   if (tabId === 'canales') renderChannels();

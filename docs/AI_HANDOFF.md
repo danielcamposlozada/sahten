@@ -29,6 +29,25 @@
 
 ---
 
+## 2026-12-09 — Editores estables, segunda vuelta: correcciones de la revisión del #177 — Claude (Claude Code, programador)
+
+- **Fecha y agente:** 09/12/2026, Claude (Claude Code), subagente programador. Misma rama `fix/app-editores-estables`, sobre `ae289b6`.
+- **Pedido:** la revisión independiente rechazó por ahora el #177. Puntos: B1 (bloqueante), I1, I2, M3 y M1.
+- **B1, horarios (`src/delivery/hours.js`):** `ae289b6` podía guardar un horario viejo. Si había foco en un campo, el formulario estaba sin cambios y llegaba un horario remoto, el borrador quedaba con el horario y la revisión viejos y «Guardar» seguía habilitado. El guardado pisaba la configuración local; el servidor lo rechazaba por conflicto, pero el proyecto ya había quedado pisado.
+  - Ahora `stale` es por calendario. `conflictOf(kind)` trata como conflicto `stale[kind]` o cualquier diferencia entre `forms[kind].revision` y `revisions[kind]`, aunque el formulario no tenga cambios. En ese caso «Guardar» se deshabilita, aparece el aviso «Este horario cambió en otro equipo» y el botón «Usar horario de la web». El click también lo verifica.
+  - Al salir del contenedor (`focusout` + `setTimeout 0`, si el foco no pasa a otro campo del mismo formulario), si quedó `stale` y el formulario no tiene cambios, se llama a `mount()` con lo remoto.
+  - `ensure()` limpia `stale` al cambiar de proyecto o tienda.
+- **I1, promociones (`src/ui/promotions-editor.js`):** contador `liveEdits`. Si se escribió mientras `updatePromotionCampaignDetails` estaba en curso, no se limpian los flags ni se redibuja. Se conserva lo escrito y la tarjeta dice «Cambios publicados. Tenés cambios nuevos sin guardar en esta campaña.». Solo se relee `readPromotionCampaignStates`, para que el próximo guardado lleve la revisión nueva (la prueba lo comprueba: `r2`).
+- **M1:** el `finally` ya no dibuja si `refreshLive()` dibujó (contador `renders`), y `liveSaveBusy` baja antes del refresco. Queda un solo dibujo después de guardar.
+- **I2, redibujos diferidos (`src/legacy/app.js`):** nuevos `_renderWhenFree(id, fn, valid)` y `_runDeferredRender`. Si hay foco en un campo del contenedor, el redibujo queda pendiente y corre al salir (`focusout` + `setTimeout 0`, después de los `change`). Si el foco pasa a otro campo del mismo contenedor, sigue esperando. Al redibujar, aparece el aviso «La pantalla se actualizó con los datos más recientes.».
+  - Lo usan `_ajNavTab` (con `valid`: misma pestaña y panel Ajustes) y `renderMenuOnline` (con `valid`: panel Menú Online).
+  - En el Sitio web, `_sbUi.shown` guarda el contenido que se ve. Si en el salteo cambió por debajo, `_sbUi.stale` bloquea las escrituras `data-sb-l` y los borrados `data-sb-del` por índice, con un aviso, hasta redibujar.
+  - Caso Pagos de la tienda: con foco en el porcentaje y un `paymentBenefit` remoto, al salir del campo el formulario muestra lo remoto y «Guardar beneficio» guarda el estado remoto. **No se tocó `_tiendaSaveBenefit` ni ninguna lógica de pagos o descuentos.**
+- **M3:** «Ajustes del menú» (`data-sb-details="menu-settings"`) y, en `src/delivery/admin.js`, «Ubicación y protección operativa» y «Servicio de rutas por calles» (`data-admin-details`) recuerdan si estaban abiertos. En `admin.js` solo cambian el atributo, el estado `openDetails` y `remember(host)` en `mount()`/`render()`; ninguna lógica de delivery.
+- **Pruebas:** `tests/editores-estables.test.js` pasa de 6 a 11. Se rehízo la de horarios con foco, que antes afirmaba el guardado viejo, y se agregaron Pagos de la tienda, la lista del Sitio web, las secciones de menú y admin, escritura durante el guardado y un solo dibujo. Control positivo contra `ae289b6` (stash de `src/`): las 6 nuevas o rehechas fallan y las 5 de la vuelta anterior pasan. Con solo `admin.js` de `ae289b6`, la de M3 falla en la parte de admin. `npx vitest run`: 178 archivos (177 pasan, 1 falla); 1482 pruebas (1480 pasan, 2 fallan). Las 2 son las de `tests/pricing-import-app.test.js` por el `xlsx` de reemplazo (`utils.book_new is not a function`), las mismas que en `origin/main`. `npm run check:versions`: «Versiones en orden: 0.4.59». `npm run check:legacy`: 13/13 ok. `npm run build` y `SAHTEN_ONLINE=false npm run build`: compilan.
+- **Decisión a revisar:** el aviso del redibujo diferido aparece cada vez que corre uno, aunque no haya cambiado nada visible, porque no se compara el contenido. Si molesta, se puede limitar.
+- **Estado:** no publicado; sin subir versión. Pendiente: prueba manual en la app de escritorio (macOS).
+
 ## 2026-12-09 — Editores de la app estables: secciones plegables y guardado de promociones — Claude (Claude Code, programador)
 
 - **Fecha y agente:** 09/12/2026, Claude (Claude Code), subagente programador del director.

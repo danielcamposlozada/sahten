@@ -6,7 +6,7 @@ import {beforeAll,describe,it,expect,vi,afterEach} from 'vitest';
 import {JSDOM} from 'jsdom';
 import {buildTestBundle,openApp,loadRawDemo} from './app-harness.js';
 import {installServiceHours} from '../src/delivery/hours.js';
-import {sahtenOpeningHours,sahtenDeliveryHours} from '../src/delivery/preset.js';
+import {sahtenOpeningHours,sahtenDeliveryHours,sahtenDeliveryPolicy,SAHTEN_CENTER} from '../src/delivery/preset.js';
 import {kv} from '../src/project/kv.js';
 import {installPromotionsEditor} from '../src/ui/promotions-editor.js';
 
@@ -40,23 +40,29 @@ describe('Horarios y delivery: «Editar días y turnos» no se cierra solo', () 
       expect(s.det('opening').open).toBe(false);
     }finally{s.close();}
   });
-  it('un horario que llega de la web no redibuja mientras hay foco en un campo; al salir, se muestra', () => {
+  it('un horario que llega con foco en un campo no redibuja, bloquea Guardar con aviso y al salir del campo muestra el de la web', async () => {
     const s=setup();try{
+      const events=[];s.w.addEventListener('sahten:service-hours',e=>events.push(e.detail));
       s.api.applyRemote({delivery:{hours:s.cfg().deliveryHours,revision:'r1'}},s.cfg());
       s.det('delivery').open=true;
       const input=s.$('[data-service-period="delivery:w1:0:start"]');input.focus();
       const newer=sahtenDeliveryHours();newer.weekly[1][0].start='17:00';
       s.api.applyRemote({delivery:{hours:newer,revision:'r2'}},s.cfg());
-      expect(input.isConnected).toBe(true);expect(s.w.document.activeElement).toBe(input);
-      expect(input.value).toBe('18:00');
-      // Lo que se ve es lo que se guarda: el borrador no cambió por debajo.
-      s.$('[data-hours-save="delivery"]').click();
-      expect(s.cfg().deliveryHours.weekly[1][0].start).toBe('18:00');
-      s.api.applyRemote({delivery:{hours:newer,revision:'r2'}},s.cfg());
-      s.$('#afuera').focus();
-      s.api.applyRemote({delivery:{hours:newer,revision:'r2'}},s.cfg());
+      // No se mueve nada mientras se escribe…
+      expect(input.isConnected).toBe(true);expect(s.w.document.activeElement).toBe(input);expect(input.value).toBe('18:00');
+      // …pero no se puede guardar el horario viejo encima del nuevo, y se avisa.
+      const save=s.$('[data-hours-save="delivery"]');
+      expect(save.disabled).toBe(true);
+      expect(s.$('[data-hours-status="delivery"]').textContent).toContain('otro equipo');
+      expect(s.$('[data-hours-reload="delivery"]').hidden).toBe(false);
+      save.click();
+      expect(events).toHaveLength(0);expect(s.cfg().deliveryHours.weekly[1][0].start).toBe('17:00');
+      // Al salir del campo se redibuja con lo de la web y se puede volver a guardar.
+      s.$('#afuera').focus();await wait(10);
       expect(s.$('[data-service-period="delivery:w1:0:start"]').value).toBe('17:00');
       expect(s.det('delivery').open).toBe(true);
+      expect(s.$('[data-hours-save="delivery"]').disabled).toBe(false);
+      expect(s.$('[data-hours-status="delivery"]').textContent).not.toContain('otro equipo');
     }finally{s.close();}
   });
 });
@@ -101,6 +107,64 @@ describe('app real: Sitio web y Ajustes no se cierran ni se mueven solos', () =>
   },60000);
 });
 
+describe('app real: redibujos diferidos al salir del campo', () => {
+  beforeAll(()=>buildTestBundle(),120000);
+  const leaflet=w=>{const layer=()=>({addTo(){return this;},bindPopup(){return this;},bindTooltip(){return this;},on(){return this;},setLatLngs(){return this;},getLatLngs(){return [[]];},remove(){}});w.L={map:()=>({setView(){return this;},on(){return this;},remove(){},removeLayer(){},fitBounds(){return this;},invalidateSize(){}}),tileLayer:layer,marker:layer,polygon:layer,polyline:layer,circle:layer,circleMarker:layer,divIcon:()=>({}),latLngBounds:()=>({extend(){return this;},isValid:()=>false}),DomEvent:{stopPropagation(){}}};w.SAHTEN.libs.leaflet=async()=>{};};
+  it('Pagos de la tienda: con foco en el porcentaje, un beneficio remoto se muestra al salir del campo y no se pisa al guardar', async () => {
+    const {window:w}=await openApp();try{
+      loadRawDemo(w);w.sahtenTour&&w.sahtenTour.close();leaflet(w);
+      w.eval("_ajNavTab('tienda')");await wait(20);
+      const $=s=>w.document.querySelector(s);
+      expect($('#tienda-benefit-enabled').checked).toBe(false);
+      const percent=$('#tienda-benefit-percent');percent.focus();
+      const cfg=w._getTiendaConfig();cfg.paymentBenefit={enabled:true,percent:15,channels:{online:true,mostrador:false},revision:'remota'};w._saveTiendaConfig(cfg);
+      w.eval("showPanel('ajustes')");                         // lo que hace la app al aplicar datos de la nube
+      expect(percent.isConnected).toBe(true);expect(w.document.activeElement).toBe(percent);
+      percent.blur();await wait(20);
+      expect($('#tienda-benefit-enabled').checked).toBe(true);
+      expect($('#tienda-benefit-pos').checked).toBe(false);
+      expect($('#tienda-benefit-percent').value).toBe('15');
+      [...w.document.querySelectorAll('#aj-tab-tienda button')].find(b=>b.textContent.includes('Guardar beneficio')).click();
+      expect(w._getTiendaConfig().paymentBenefit).toMatchObject({enabled:true,percent:15,channels:{online:true,mostrador:false}});
+    }finally{w.close();}
+  },60000);
+  it('Sitio web: una lista que cambió por debajo no se escribe por índice y se muestra al salir del campo', async () => {
+    const {window:w}=await openApp();try{
+      loadRawDemo(w);w.sahtenTour&&w.sahtenTour.close();
+      w.eval("showPanel('menuonline'); renderMenuOnline(); _moTab('site');");
+      const $=s=>w.document.querySelector(s);
+      $('[data-sb-open=resenas]').click();
+      if(!$('[data-sb-l="resenas.items"][data-i="0"][data-k=text]'))$('[data-sb-add="resenas.items"]').click();
+      const field=$('[data-sb-l="resenas.items"][data-i="0"][data-k=text]');field.focus();
+      w.eval("_moSite().resenas.items.unshift({text:'Reseña de otro equipo',author:'Ana',source:'Google'})");
+      w.eval('renderMenuOnline()');                          // sincronización mientras se escribe
+      expect(field.isConnected).toBe(true);
+      field.value='Lo que escribo';field.dispatchEvent(new w.Event('input',{bubbles:true}));
+      expect(w.eval('_moSite().resenas.items[0].text')).toBe('Reseña de otro equipo');
+      field.blur();await wait(20);
+      expect(field.isConnected).toBe(false);
+      expect($('[data-sb-l="resenas.items"][data-i="0"][data-k=text]').value).toBe('Reseña de otro equipo');
+    }finally{w.close();}
+  },60000);
+  it('«Ajustes del menú» y las secciones plegables de delivery geográfico recuerdan si estaban abiertas', async () => {
+    const {window:w}=await openApp();try{
+      loadRawDemo(w);w.sahtenTour&&w.sahtenTour.close();leaflet(w);
+      w.eval("showPanel('menuonline'); renderMenuOnline();");
+      w.document.getElementById('mo-settings').open=true;
+      w.eval('renderMenuOnline()');
+      expect(w.document.getElementById('mo-settings').open).toBe(true);
+      w._saveTiendaConfig({...w._getTiendaConfig(),address:SAHTEN_CENTER.address,deliveryV2:sahtenDeliveryPolicy()});
+      w.eval("_ajNavTab('delivery')");await wait(20);
+      const section=title=>[...w.document.querySelectorAll('#delivery-admin details')].find(d=>d.querySelector('summary').textContent.includes(title));
+      expect(section('Ubicación y protección operativa').open).toBe(false);
+      section('Ubicación y protección operativa').open=true;section('Servicio de rutas por calles').open=true;
+      w.SAHTEN.delivery.admin.mount();await wait(20);
+      expect(section('Ubicación y protección operativa').open).toBe(true);
+      expect(section('Servicio de rutas por calles').open).toBe(true);
+    }finally{w.close();}
+  },60000);
+});
+
 describe('Promociones: guardar una campaña publicada vuelve a «Guardado»', () => {
   afterEach(()=>kv.clear());
   function setup({slowRefresh=false}={}){
@@ -112,19 +176,20 @@ describe('Promociones: guardar una campaña publicada vuelve a «Guardado»', ()
     const doc={source:'published_management',published:true,campaigns:[item],products:[{id:'baklava',name:'Baklava',price:7350}],
       paymentPercent:10,ticket:{enabled:true,advertise:true}};
     const state={published:true,campaigns:[{id:item.id,enabled:true,revision:'r1'}]};
-    let gate=null;
+    let gate=null,updateGate=null;
     const api={
       info:()=>({signedIn:true}),
       readPromotionCampaignStates:vi.fn(async()=>{if(gate)await gate.promise;return structuredClone(state);}),
       readPromotionTicketCampaigns:vi.fn(async()=>null),
       readPromotionCampaignDetails:vi.fn(async()=>structuredClone(doc)),
-      updatePromotionCampaignDetails:vi.fn(async(id,changes)=>{Object.assign(doc.campaigns[0],changes);state.campaigns[0].revision='r2';return {saved:true};})
+      updatePromotionCampaignDetails:vi.fn(async(id,changes)=>{if(updateGate)await updateGate.promise;Object.assign(doc.campaigns[0],changes);state.campaigns[0].revision='r2';return {saved:true};})
     };
     w.SAHTEN={project:{session:{readOnly:false}},online:{role:()=>'owner',controller:api}};
     w.sahtenConfirm=vi.fn(async()=>true);
     const editor=installPromotionsEditor(w);editor.render();
     const hold=()=>{let resolve;gate={promise:new Promise(r=>resolve=r)};return ()=>{const g=gate;gate=null;resolve();return g;};};
-    return {w,api,item,doc,editor,hold,$:s=>w.document.querySelector(s),close:()=>dom.window.close()};
+    const holdUpdate=()=>{let resolve;updateGate={promise:new Promise(r=>resolve=r)};return ()=>{updateGate=null;resolve();};};
+    return {w,api,item,doc,editor,hold,holdUpdate,$:s=>w.document.querySelector(s),close:()=>dom.window.close()};
   }
   async function openAndEdit(s,name){
     await vi.waitFor(()=>expect(s.$('[data-open-promo="'+s.item.id+'"]')).not.toBeNull());
@@ -160,6 +225,36 @@ describe('Promociones: guardar una campaña publicada vuelve a «Guardado»', ()
       await vi.waitFor(()=>expect(s.api.readPromotionCampaignStates).toHaveBeenCalledTimes(2));
       await vi.waitFor(()=>expect(s.$('.promo-live-editor [role="status"]').textContent).toContain('Cambios publicados y sincronizados'));
       expect(s.$('[data-live-save]').disabled).toBe(false);
+    }finally{s.close();}
+  });
+  it('lo que se escribe mientras se guarda no se pierde: queda marcado como cambio sin guardar', async () => {
+    const s=setup();try{
+      await openAndEdit(s,'Postres todos los días');
+      const release=s.holdUpdate();
+      s.$('[data-live-save]').click();
+      await vi.waitFor(()=>expect(s.api.updatePromotionCampaignDetails).toHaveBeenCalled());
+      const field=s.$('[data-live-field="name"]');field.value='Postres de la semana';
+      field.dispatchEvent(new s.w.Event('input',{bubbles:true}));
+      release();
+      await vi.waitFor(()=>expect(s.$('.promo-live-editor [role="status"]').textContent).toContain('cambios nuevos sin guardar'));
+      expect(s.$('[data-live-field="name"]')).toBe(field);expect(field.value).toBe('Postres de la semana');
+      expect(s.$('[data-live-save]').disabled).toBe(false);
+      // El siguiente guardado manda lo nuevo con la revisión que dejó el primero.
+      s.$('[data-live-save]').click();
+      await vi.waitFor(()=>expect(s.api.updatePromotionCampaignDetails).toHaveBeenCalledTimes(2));
+      expect(s.api.updatePromotionCampaignDetails.mock.calls[1][1].name).toBe('Postres de la semana');
+      expect(s.api.updatePromotionCampaignDetails.mock.calls[1][2]).toBe('r2');
+    }finally{s.close();}
+  });
+  it('después de guardar se dibuja una sola vez', async () => {
+    const s=setup();try{
+      await openAndEdit(s,'Postres todos los días');
+      const root=s.$('#promotions-editor');let draws=0;
+      new s.w.MutationObserver(list=>{draws+=list.filter(m=>m.target===root&&m.addedNodes.length).length;}).observe(root,{childList:true});
+      s.$('[data-live-save]').click();
+      await vi.waitFor(()=>expect(s.$('.promo-live-editor [role="status"]').textContent).toContain('Cambios publicados y sincronizados'));
+      await wait(30);
+      expect(draws).toBe(1);
     }finally{s.close();}
   });
 });

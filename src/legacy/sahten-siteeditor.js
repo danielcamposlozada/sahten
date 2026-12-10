@@ -2,9 +2,18 @@
 // SITIO WEB — editor modular (pestaña «Sitio web» de Menú Online): cada sección es una tarjeta que se enciende, se mueve y se edita,
 // con la vista previa REAL de la página al lado (la misma que se publica).
 // ═══════════════════════════════════════════════════════════
-const _sbUi = { open: 'hero', device: 'desktop', timer: null, scroll: 0, focus: null, bound: false, googleMsg: '', details: {} };
+const _sbUi = { open: 'hero', device: 'desktop', timer: null, scroll: 0, focus: null, bound: false, googleMsg: '', details: {}, shown: '', stale: false };
 // Secciones plegables (<details data-sb-details="…">) abiertas o cerradas, por clave estable: sobreviven a cada redibujo.
 function _sbRemember(root) { if (root) root.querySelectorAll('details[data-sb-details]').forEach(d => { _sbUi.details[d.dataset.sbDetails] = d.open; }); }
+// Contenido del sitio tal como se ve en el editor. Si cambió por debajo mientras se escribía (sincronización), las
+// listas por índice (reseñas, pasos, preguntas…) quedan viejas en pantalla: no se escriben ni se borran por índice
+// hasta redibujar, que ocurre al salir del campo.
+function _sbSnapshot() { try { return JSON.stringify(_moSite()); } catch (e) { return ''; } }
+function _sbMarkStale() { if (_sbUi.shown && _sbSnapshot() !== _sbUi.shown) _sbUi.stale = true; }
+function _sbStaleNotice() {
+  const msg = 'Esta sección cambió en otro equipo. Al salir del campo se muestra la versión nueva; revisá lo que estabas escribiendo.';
+  if (typeof window.sahtenToast === 'function') window.sahtenToast(msg); else if (typeof window._posToast === 'function') window._posToast(msg);
+}
 // El usuario está escribiendo en un campo del editor: los redibujos que no pidió esperan.
 function _sbEditing() { const a = document.activeElement, host = document.getElementById('panel-menuonline'); return !!(host && a && a.matches && a.matches('input,select,textarea') && host.contains(a)); }
 const _sbKey = { get: () => { try { return localStorage.getItem('sahten-google-key') || ''; } catch (e) { return ''; } }, set: v => { try { localStorage.setItem('sahten-google-key', v); } catch (e) { /* */ } } };
@@ -89,6 +98,7 @@ function _sbRenderList() {
       ${open ? `<div class="sb-edit"><div class="sb-desc">${_esc(x.desc)}</div>${_SB_FIELDS[id].map(f => _sbRenderField(S, id, f)).join('')}</div>` : ''}
     </section>`;
   }).join('');
+  _sbUi.stale = false; _sbUi.staleWarned = false; _sbUi.shown = _sbSnapshot();
 }
 
 function _sbRenderTop() {
@@ -129,6 +139,7 @@ function _sbRender() {
 }
 
 function _sbChanged({ list = false, top = false, preview = true } = {}) {
+  if (!_sbUi.stale) _sbUi.shown = _sbSnapshot();
   _saveMenuConfig(); if (typeof _moRenderStatus === 'function') _moRenderStatus();
   if (list) _sbRenderList(); if (top) _sbRenderTop(); if (preview) _sbSchedulePreview();
 }
@@ -151,7 +162,7 @@ function _sbBind(host) {
     if (t.dataset.sbOpen) { _sbUi.open = _sbUi.open === t.dataset.sbOpen ? null : t.dataset.sbOpen; if (_sbUi.open) _sbUi.focus = _sbUi.open; _sbRenderList(); if (_sbUi.open) _sbSchedulePreview(0); }
     else if (t.dataset.sbMove) { const id = t.dataset.sbMove, i = S.order.indexOf(id), j = i + +t.dataset.d; if (j < 0 || j >= S.order.length) return; S.order.splice(i, 1); S.order.splice(j, 0, id); _sbChanged({ list: true }); }
     else if (t.dataset.sbAdd) { const [m, k] = t.dataset.sbAdd.split('.'); S[m][k].push({}); _sbChanged({ list: true }); }
-    else if (t.dataset.sbDel) { const [m, k] = t.dataset.sbDel.split('.'); S[m][k].splice(+t.dataset.i, 1); _sbChanged({ list: true }); }
+    else if (t.dataset.sbDel) { if (_sbUi.stale) { _sbStaleNotice(); return; } const [m, k] = t.dataset.sbDel.split('.'); S[m][k].splice(+t.dataset.i, 1); _sbChanged({ list: true }); }
     else if (t.dataset.sbImgdel) { delete SAHTEN_IMAGES['site_' + t.dataset.sbImgdel]; if (typeof scheduleSave === 'function') scheduleSave(); _sbChanged({ list: true }); }
     else if (t.dataset.sbGoogle !== undefined) _sbGoogle();
     else if (t.dataset.sbExport !== undefined) _sbExport();
@@ -173,7 +184,7 @@ function _sbBind(host) {
     const t = e.target; const S = _moSite();
     if (t.dataset.sbGkey !== undefined) { _sbKey.set(t.value.trim()); return; }
     if (t.dataset.sb) { const [m, k] = t.dataset.sb.split('.'); S[m][k] = t.value; const h = t.closest('.sb-mod'); const sm = h && h.querySelector('.sb-title small'); if (sm) sm.textContent = _sbSummary(m, S[m]); _sbChanged({}); }
-    else if (t.dataset.sbL) { const [m, k] = t.dataset.sbL.split('.'); const L = S[m][k]; const i = +t.dataset.i; while (L.length <= i) L.push({}); L[i][t.dataset.k] = t.value; _sbChanged({}); }
+    else if (t.dataset.sbL) { if (_sbUi.stale) { if (!_sbUi.staleWarned) { _sbUi.staleWarned = true; _sbStaleNotice(); } return; } const [m, k] = t.dataset.sbL.split('.'); const L = S[m][k]; const i = +t.dataset.i; while (L.length <= i) L.push({}); L[i][t.dataset.k] = t.value; _sbChanged({}); }
   });
   // arrastrar y soltar secciones
   let drag = null;
