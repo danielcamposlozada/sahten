@@ -9,7 +9,13 @@ const days = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábad
 
 /** Dos calendarios independientes. Guardar envía únicamente el calendario elegido. */
 export function installServiceHours(w) {
-  let host, context = '', revisions = {}, forms = {};
+  let host, context = '', revisions = {}, forms = {}, stale = false;
+  // «Editar días y turnos» abierto o cerrado, por calendario (clave estable, no posición). Sobrevive a cada redibujo,
+  // también cuando Ajustes vuelve a armar el contenedor entero (por ejemplo, después de una sincronización).
+  const open = { opening: true, delivery: false };
+  const remember = root => root?.querySelectorAll?.('details[data-hours-details]').forEach(d => { open[d.dataset.hoursDetails] = d.open; });
+  // El usuario está escribiendo en un campo de este formulario: no se redibuja hasta que salga.
+  const editing = () => { const a = w.document.activeElement; return !!(host?.isConnected && a && host.contains(a) && a.matches('input,select,textarea')); };
   const identity = () => JSON.stringify([w.SAHTEN.project.session.id, w.SAHTEN.online?.conn()?.url, w.SAHTEN.online?.conn()?.storeId]);
   const ensure = () => { const next = identity(); if (next !== context) { context = next; revisions = {}; forms = {}; } };
   const canEdit = () => !w.SAHTEN.project.session.readOnly && (!w.document.body.dataset.role || ['owner','admin'].includes(w.document.body.dataset.role));
@@ -29,7 +35,7 @@ export function installServiceHours(w) {
     refreshStatus(); return true;
   }
   function applyRemote(remote, before) {
-    ensure(); const cfg = w._getTiendaConfig(); let changed = false;
+    ensure(); const cfg = w._getTiendaConfig(); let changed = false; const hold = editing();
     for (const kind of Object.keys(fields)) {
       const row = remote?.[kind]; if (!row) continue;
       if (w.SAHTEN.online?.hoursPublisher?.info().changes[kind] || !row.hours || !validDeliveryHours(row.hours)) continue;
@@ -40,9 +46,11 @@ export function installServiceHours(w) {
         if (kind === 'delivery' && cfg.deliveryV2) cfg.deliveryV2 = {...cfg.deliveryV2,hours:copy(row.hours)};
         changed = true;
       }
-      if (forms[kind] && !forms[kind].dirty) { forms[kind].hours = copy(row.hours); forms[kind].revision = revisions[kind];forms[kind].invalid=false; }
+      // Con el foco en el formulario, la pantalla y el borrador siguen iguales: lo que se ve es lo que se guarda.
+      if (forms[kind] && !forms[kind].dirty) { if (hold) stale ||= forms[kind].revision !== revisions[kind] || JSON.stringify(forms[kind].hours) !== JSON.stringify(row.hours); else { forms[kind].hours = copy(row.hours); forms[kind].revision = revisions[kind];forms[kind].invalid=false; } }
     }
-    if (changed) { persist(cfg); if (host?.isConnected && !Object.values(forms).some(f=>f.dirty)) mount(); }
+    if (changed) persist(cfg);
+    if ((changed || stale) && !hold && host?.isConnected && !Object.values(forms).some(f=>f.dirty)) mount();
     refreshStatus();
   }
   function ack(kind, row) { ensure(); revisions[kind] = row.revision; if (forms[kind]) forms[kind].revision = row.revision; }
@@ -60,8 +68,8 @@ export function installServiceHours(w) {
     }
   }
   function mount() {
-    ensure(); host = w.document.getElementById('service-hours-settings'); if (!host) return;
-    const cfg = w._getTiendaConfig();
+    ensure(); remember(host); host = w.document.getElementById('service-hours-settings'); if (!host) return;
+    const cfg = w._getTiendaConfig(); stale = false;
     for (const kind of Object.keys(fields)) if (!forms[kind]?.dirty) {
       const raw=configured(cfg,kind),invalid=!validDeliveryHours(raw);
       const hours=invalid?{...emptyServiceHours(),enabled:true}:copy(raw);
@@ -71,9 +79,10 @@ export function installServiceHours(w) {
   }
   function render() {
     const periods = (kind,scope,list) => list.map((p,i)=>`<div class="delivery-benefit-row"><label>Desde<input type="time" data-service-period="${kind}:${scope}:${i}:start" value="${esc(p.start)}"></label><label>Hasta<input type="time" data-service-period="${kind}:${scope}:${i}:end" value="${esc(p.end)}"></label><button type="button" class="btn" data-service-remove="${kind}:${scope}:${i}" aria-label="Quitar turno ${i+1}">Quitar turno</button></div>`).join('');
+    remember(host);
     host.innerHTML = Object.entries(fields).map(([kind])=>{
       const h=forms[kind].hours;
-      return `<section class="card service-hours-card"><div class="card-header"><h3>${kind==='opening'?'Apertura y retiro en local':'Horario de delivery'}</h3></div><div class="card-body"><p>${kind==='opening'?'Define cuándo se aceptan retiros desde la web. En Mostrador se avisa fuera de horario, pero se permite cobrar.':'Se usa solo para entregas a domicilio. Puede ser distinto de la apertura del local; pausar delivery no cambia este horario.'}</p><label class="delivery-switch"><input type="checkbox" data-service-enabled="${kind}" ${h.enabled?'checked':''}> Respetar este horario</label><label>Zona horaria<input data-service-zone="${kind}" value="${esc(h.timeZone)}" placeholder="America/Argentina/Buenos_Aires"></label><details ${kind==='opening'?'open':''}><summary>Editar días y turnos</summary><div class="delivery-hours-days">${h.weekly.map((list,day)=>`<section><strong>${days[day]}</strong>${list.length?'':' · cerrado'}${periods(kind,'w'+day,list)}<button type="button" class="btn" data-service-add="${kind}:w${day}">Agregar turno</button></section>`).join('')}</div><p>Un turno que cierra antes de su inicio termina al día siguiente. El cierre es exacto.</p><h4>Feriados y fechas especiales</h4>${h.exceptions.map((ex,i)=>`<section><label>Fecha<input type="date" data-service-date="${kind}:${i}" value="${esc(ex.date)}"></label>${ex.periods.length?'':'<p>Cerrado este día</p>'}${periods(kind,'e'+i,ex.periods)}<button type="button" class="btn" data-service-add="${kind}:e${i}">Agregar turno especial</button><button type="button" class="btn" data-service-exception-remove="${kind}:${i}">Quitar fecha</button></section>`).join('')}<button type="button" class="btn" data-service-exception="${kind}">Agregar fecha especial</button></details><div class="delivery-admin-actions"><button type="button" class="btn btn-accent" data-hours-save="${kind}">Guardar horario y aplicar en web</button><button type="button" class="btn" data-hours-retry="${kind}" hidden>Reintentar</button><button type="button" class="btn" data-hours-reload="${kind}" hidden>Usar horario de la web</button></div><p role="status" aria-live="polite" data-hours-status="${kind}"></p></div></section>`;
+      return `<section class="card service-hours-card"><div class="card-header"><h3>${kind==='opening'?'Apertura y retiro en local':'Horario de delivery'}</h3></div><div class="card-body"><p>${kind==='opening'?'Define cuándo se aceptan retiros desde la web. En Mostrador se avisa fuera de horario, pero se permite cobrar.':'Se usa solo para entregas a domicilio. Puede ser distinto de la apertura del local; pausar delivery no cambia este horario.'}</p><label class="delivery-switch"><input type="checkbox" data-service-enabled="${kind}" ${h.enabled?'checked':''}> Respetar este horario</label><label>Zona horaria<input data-service-zone="${kind}" value="${esc(h.timeZone)}" placeholder="America/Argentina/Buenos_Aires"></label><details data-hours-details="${kind}" ${open[kind]?'open':''}><summary>Editar días y turnos</summary><div class="delivery-hours-days">${h.weekly.map((list,day)=>`<section><strong>${days[day]}</strong>${list.length?'':' · cerrado'}${periods(kind,'w'+day,list)}<button type="button" class="btn" data-service-add="${kind}:w${day}">Agregar turno</button></section>`).join('')}</div><p>Un turno que cierra antes de su inicio termina al día siguiente. El cierre es exacto.</p><h4>Feriados y fechas especiales</h4>${h.exceptions.map((ex,i)=>`<section><label>Fecha<input type="date" data-service-date="${kind}:${i}" value="${esc(ex.date)}"></label>${ex.periods.length?'':'<p>Cerrado este día</p>'}${periods(kind,'e'+i,ex.periods)}<button type="button" class="btn" data-service-add="${kind}:e${i}">Agregar turno especial</button><button type="button" class="btn" data-service-exception-remove="${kind}:${i}">Quitar fecha</button></section>`).join('')}<button type="button" class="btn" data-service-exception="${kind}">Agregar fecha especial</button></details><div class="delivery-admin-actions"><button type="button" class="btn btn-accent" data-hours-save="${kind}">Guardar horario y aplicar en web</button><button type="button" class="btn" data-hours-retry="${kind}" hidden>Reintentar</button><button type="button" class="btn" data-hours-reload="${kind}" hidden>Usar horario de la web</button></div><p role="status" aria-live="polite" data-hours-status="${kind}"></p></div></section>`;
     }).join('');
     if (!canEdit()) host.querySelectorAll('input,button').forEach(el=>el.disabled=true);
     host.oninput = host.onchange = e => {

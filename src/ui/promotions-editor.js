@@ -58,7 +58,9 @@ function runPreview(state,w,method,productId) {
 export function installPromotionsEditor(w=window) {
   let selected='weekly-meals', simulationProduct='p1779467294622',simulationMethod='transferencia', tab='overview', overviewFilter='all', syncFeedback='', campaignFeedback='', cursor=new Date();
   const get=()=>load();
-  let localFormDirty=false;
+  // localFormDirty: cualquier campo escrito desde el último render. otherFormDirty: uno que no es del editor de la campaña
+  // publicada (ese lo sigue liveEditDirty). Al publicar la campaña, solo otherFormDirty frena el refresco.
+  let localFormDirty=false,otherFormDirty=false;
   const viewStates=new Map();
   let renderedTab=null;
   let draftEditing=null, couponEditing=null, publishFeedback='',publishBusy=false,recInitialized=false;
@@ -82,6 +84,8 @@ export function installPromotionsEditor(w=window) {
   const canOperate=()=>!w.SAHTEN?.project?.session?.readOnly
     && ['owner','admin'].includes(w.SAHTEN?.online?.role?.())
     && w.SAHTEN?.online?.controller?.info?.()?.signedIn===true;
+  let liveWaiters=[];
+  const liveIdle=()=>liveBusy?new Promise(resolve=>liveWaiters.push(resolve)):Promise.resolve();
   async function refreshLive(){
     ensureLiveContext();
     if(liveBusy||liveEditDirty||localFormDirty)return;
@@ -104,7 +108,7 @@ export function installPromotionsEditor(w=window) {
       if(context===currentLiveContext()){
         liveError=String(err?.message||'No se pudo leer el estado de la tienda.').slice(0,250);liveLoaded=true;lastLiveAt=0;
       }
-    }finally{liveBusy=false;if(!liveEditDirty&&!localFormDirty)render();}
+    }finally{liveBusy=false;if(!liveEditDirty&&!localFormDirty)render();const waiting=liveWaiters;liveWaiters=[];waiting.forEach(resolve=>resolve());}
   }
   // Un switch disponible únicamente cuando el checkout publicó la campaña.
   // No cambia flags locales de forma optimista.
@@ -374,7 +378,7 @@ export function installPromotionsEditor(w=window) {
     if(renderedTab!==null)viewStates.set(renderedTab,capturePromotionView(root));
     const previousView=renderedTab===tab?viewStates.get(tab):null;
     renderedTab=tab;
-    localFormDirty=false;
+    localFormDirty=false;otherFormDirty=false;
     const state=get();
     const published=liveLoaded&&!liveError&&live.published?liveCatalog():[];
     const campaigns=published.length?[...published,...(state.campaigns||[]).filter(x=>!published.some(p=>p.id===x.id))]:(state.campaigns||[]);
@@ -395,7 +399,7 @@ export function installPromotionsEditor(w=window) {
       + '<p class="promo-caution">El tablero consulta las campañas reales de la tienda. Los borradores que aún no cumplen requisitos no pueden aplicar descuentos ni emitir cupones.</p>';
     restorePromotionView(root,viewStates.get(tab),{restoreFocus:!!previousView});
     root.oninput=event=>{
-      if(event.target.matches('input,select,textarea')&&!event.target.matches('[data-live-search]'))localFormDirty=true;
+      if(event.target.matches('input,select,textarea')&&!event.target.matches('[data-live-search]')){localFormDirty=true;if(!event.target.closest('.promo-live-editor'))otherFormDirty=true;}
     };
     recEditor.bind(root);upsellEditor.bind(root);policyEditor.bind(root);loyaltyEditor.bind(root);
     root.querySelectorAll('[data-upsell-open]').forEach(b=>b.addEventListener('click',()=>{tab='extras';render();upsellEditor.refresh();}));
@@ -567,14 +571,23 @@ export function installPromotionsEditor(w=window) {
       if(yes!==true)return;
       liveSaveBusy=true;liveSaveFeedback='Validando y guardando en el servidor…';
       const status=el.querySelector('[role="status"]');if(status)status.textContent=liveSaveFeedback;
+      let saved=false;
       try{
         await liveApi().updatePromotionCampaignDetails(id,changes,revision);
-        liveEditDirty=false;liveSaveFeedback='Cambios publicados y sincronizados. Los demás equipos verán la actualización.';
+        // Los campos del editor en vivo también marcaban localFormDirty y refreshLive() salía sin dibujar:
+        // la tarjeta quedaba en «Validando y guardando en el servidor…» aunque el servidor ya había guardado.
+        liveEditDirty=false;if(!otherFormDirty)localFormDirty=false;
+        liveSaveFeedback='Cambios publicados y sincronizados. Los demás equipos verán la actualización.';saved=true;
+        // Un refresco que empezó antes de guardar traería la versión anterior: se espera (hasta 10 s) y se lee de nuevo.
+        if(liveBusy)await Promise.race([liveIdle(),new Promise(resolve=>w.setTimeout(resolve,10000))]);
         await refreshLive();
       }catch(err){
-        liveSaveFeedback='No se guardó: '+String(err?.message||err).slice(0,220)+'. Revisá el conflicto o el margen.';
-        const p=el.querySelector('[role="status"]');if(p)p.textContent=liveSaveFeedback;
-      }finally{liveSaveBusy=false;}
+        if(!saved)liveSaveFeedback='No se guardó: '+String(err?.message||err).slice(0,220)+'. Revisá el conflicto o el margen.';
+      }finally{
+        liveSaveBusy=false;
+        if(saved&&!liveEditDirty&&!localFormDirty)render();   // si falló, se conserva lo escrito en la tarjeta
+        else{const p=root.querySelector('.promo-live-editor [role="status"]');if(p)p.textContent=liveSaveFeedback;}
+      }
     });
     root.querySelectorAll('[data-live-open]').forEach(button=>button.addEventListener('click',()=>{
       selected=button.dataset.liveOpen;liveEditDirty=false;tab='campaigns';render();

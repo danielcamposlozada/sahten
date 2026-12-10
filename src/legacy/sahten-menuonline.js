@@ -68,6 +68,14 @@ function _moWarnings(p) {
 function renderMenuOnline() {
   const panel = document.getElementById('panel-menuonline');
   if (!panel) return;
+  // Mientras se escribe en un campo de esta pantalla, un redibujo que no pidió el usuario (sincronización, disponibilidad)
+  // no la rearma: el formulario se movía y el clic siguiente caía en otro control. Se actualiza lo que no tiene el foco.
+  if (panel.querySelector('.mo') && _sbEditing()) {
+    const list = document.getElementById('mo-list');
+    if (list && list.contains(document.activeElement)) { _moAvailabilityStatus(); _moRenderStatus(); } else _moRefresh();
+    return;
+  }
+  _sbRemember(panel);
   panel.innerHTML = `
     <div class="mo">
       <div id="mo-status"></div>

@@ -3706,6 +3706,12 @@ function _renderAjustesTabs(activeTab) {
   });
 }
 
+// ¿Hay un campo con foco dentro de este contenedor? Lo usan los redibujos que no pidió el usuario.
+function _editingFieldIn(id) {
+  const a = document.activeElement, el = document.getElementById(id);
+  return !!(el && a && a.matches && a.matches('input,select,textarea') && el.contains(a));
+}
+
 function _ajNavTab(tabId) {
   const t = _ajTab(tabId); tabId = t.id;
   window._ajLast = Object.assign(window._ajLast || {}, { [t.group]: tabId });
@@ -3717,7 +3723,9 @@ function _ajNavTab(tabId) {
   window._ajSkipTabs = false;
   _renderAjustesTabs(tabId);
 
-  if (['tienda','delivery'].includes(tabId) && typeof _renderTiendaOnline === 'function') _renderTiendaOnline();
+  // Volver a mostrar la misma pestaña (por ejemplo, después de una sincronización) no la redibuja mientras se escribe
+  // en ella: el formulario se movía y el clic siguiente caía en otro control.
+  if (['tienda','delivery'].includes(tabId) && typeof _renderTiendaOnline === 'function' && !_editingFieldIn('aj-tab-' + tabId)) _renderTiendaOnline();
   if (['archivo','respaldos','app','ayuda'].includes(tabId) && SAHTEN.projectUi) SAHTEN.projectUi.renderBackupPanel();
   if (tabId === 'tiers') renderTiers();
   if (tabId === 'canales') renderChannels();

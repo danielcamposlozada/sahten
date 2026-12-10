@@ -2,7 +2,11 @@
 // SITIO WEB — editor modular (pestaña «Sitio web» de Menú Online): cada sección es una tarjeta que se enciende, se mueve y se edita,
 // con la vista previa REAL de la página al lado (la misma que se publica).
 // ═══════════════════════════════════════════════════════════
-const _sbUi = { open: 'hero', device: 'desktop', timer: null, scroll: 0, focus: null, bound: false, googleMsg: '' };
+const _sbUi = { open: 'hero', device: 'desktop', timer: null, scroll: 0, focus: null, bound: false, googleMsg: '', details: {} };
+// Secciones plegables (<details data-sb-details="…">) abiertas o cerradas, por clave estable: sobreviven a cada redibujo.
+function _sbRemember(root) { if (root) root.querySelectorAll('details[data-sb-details]').forEach(d => { _sbUi.details[d.dataset.sbDetails] = d.open; }); }
+// El usuario está escribiendo en un campo del editor: los redibujos que no pidió esperan.
+function _sbEditing() { const a = document.activeElement, host = document.getElementById('panel-menuonline'); return !!(host && a && a.matches && a.matches('input,select,textarea') && host.contains(a)); }
 const _sbKey = { get: () => { try { return localStorage.getItem('sahten-google-key') || ''; } catch (e) { return ''; } }, set: v => { try { localStorage.setItem('sahten-google-key', v); } catch (e) { /* */ } } };
 
 // Cómo se edita cada sección: [tipo, ruta, etiqueta, ayuda|filas, ...]. tipos: text · area · image · list
@@ -71,7 +75,8 @@ function _sbRenderField(S, id, f) {
 function _sbRenderList() {
   const el = document.getElementById('sb-list'); if (!el) return;
   const S = _moSite(); const meta = Object.fromEntries(SAHTEN_SITE.SITE_MODULES.map(x => [x.id, x]));
-  el.innerHTML = '<details class="sb-seo"><summary style="padding:16px;font-weight:700;cursor:pointer">Buscadores y enlaces compartidos</summary><div style="padding:16px">' + _SB_FIELDS.seo.map(f => _sbRenderField(S, 'seo', f)).join('') + '<p>Los cambios de título, descripción y dirección requieren volver a publicar la carpeta web para actualizar lo que reciben los buscadores.</p></div></details>' + S.order.map((id, idx) => {
+  _sbRemember(el);
+  el.innerHTML = '<details class="sb-seo" data-sb-details="seo"' + (_sbUi.details.seo ? ' open' : '') + '><summary style="padding:16px;font-weight:700;cursor:pointer">Buscadores y enlaces compartidos</summary><div style="padding:16px">' + _SB_FIELDS.seo.map(f => _sbRenderField(S, 'seo', f)).join('') + '<p>Los cambios de título, descripción y dirección requieren volver a publicar la carpeta web para actualizar lo que reciben los buscadores.</p></div></details>' + S.order.map((id, idx) => {
     const x = meta[id]; const m = S[id]; const fixed = !!x.fixed; const on = fixed || m.on; const open = _sbUi.open === id;
     return `<section class="sb-mod ${on ? '' : 'off'} ${open ? 'open' : ''}" data-mod="${id}" draggable="true">
       <div class="sb-head">
@@ -111,6 +116,7 @@ function _sbPreview() {
 
 function _sbRender() {
   const host = document.getElementById('mo-tab-site'); if (!host) return;
+  _sbRemember(host);
   host.innerHTML = `<div class="sb">
     <div class="sb-left"><div id="sb-top"></div><div id="sb-list"></div>
       <div class="sb-help">Las secciones se muestran en este orden, de arriba hacia abajo. Arrastrá ⋮⋮ o usá ▲▼ para moverlas.</div></div>
