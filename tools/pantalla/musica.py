@@ -12,7 +12,7 @@ import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
 
 SR = 44100
-BPM = 100
+BPM = int(__import__("os").environ.get("BPM", 100))  # la versión rápida usa 112
 E8 = 60 / BPM / 2  # duración de una corchea (s)
 
 

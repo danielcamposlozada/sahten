@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../../..');
 const OUT = path.resolve(DIR, '../out');
-const PACE = 1.5; // reloj más lento para poder leer (decisión del dueño, 26/11)
+const argv = process.argv, PACE = argv.includes('--pace') ? Number(argv[argv.indexOf('--pace') + 1]) : 1.5; // 1.5: reloj más lento para leer (decisión del dueño, 26/11)
 const FPS = 30, stills = process.argv.includes('--stills'), story = process.argv.includes('--story');
 const BARRIOS = ['Vicente López', 'Olivos', 'Florida', 'La Lucila', 'Martínez', 'Núñez', 'Belgrano']; // confirmados por el dueño (26/11)
 
@@ -29,7 +29,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const url = pathToFileURL(path.join(DIR, 'delivery.html')).href;
 if (story) await page.addInitScript(() => { window.STORY = true; });
-const OUTV = story ? path.join(OUT, 'story') : OUT; fs.mkdirSync(OUTV, { recursive: true });
+const OUTV = argv.includes('--out') ? path.join(OUT, argv[argv.indexOf('--out') + 1]) : story ? path.join(OUT, 'story') : OUT; fs.mkdirSync(OUTV, { recursive: true });
 
 // 1) Ubicar los barrios con las etiquetas del propio mapa.
 await page.goto(url);

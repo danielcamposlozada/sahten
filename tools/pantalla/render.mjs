@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { VIDEOS, PACE } from './videos.mjs';
+import { VIDEOS, PACE as PACE_TV } from './videos.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -22,7 +22,8 @@ const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const stills = args.includes('--stills');
 const story = args.includes('--story'); // versión para story de Instagram (zonas seguras)
-const OUTV = story ? path.join(OUT, 'story') : OUT;
+const OUTV = args.includes('--out') ? path.join(OUT, args[args.indexOf('--out') + 1]) : story ? path.join(OUT, 'story') : OUT;
+const PACE = args.includes('--pace') ? Number(args[args.indexOf('--pace') + 1]) : PACE_TV; // --pace 1.2 → versión más ágil
 const FPS = Number(args.includes('--fps') ? args[args.indexOf('--fps') + 1] : 30);
 
 async function rest(p, body) {
