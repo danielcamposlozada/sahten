@@ -29,6 +29,26 @@
 
 ---
 
+## 2026-12-11 — Versión 0.4.60 (app) y estado de cierre del trabajo web/SEO — Claude (Claude Code, director)
+
+- **Pedido del dueño:** «necesito que todo se actualice si y todo se complete lo que es de tu parte» (11/12/2026 11:08), en respuesta a «¿Mergeo el PR #177? … versión nueva, la 0.4.60».
+- **Hecho:**
+  - #177 se mergeó a `main` (`a3cbe39`). Tuvo dos revisiones independientes; la segunda lo aprobó con observaciones menores (m1 a m5 en el PR).
+  - Rama `release/0.4.60`: versiones a 0.4.60 en `package.json`, `package-lock.json` (raíz y `packages[""]`), `src-tauri/tauri.conf.json`, `Cargo.toml`, `Cargo.lock` (sahten) y `APP_VERSION`. Todo lo que estaba en «Sin publicar» del `CHANGELOG.md` pasa a `## 0.4.60`.
+  - Al mergearla, `release-on-version.yml` publica los instaladores firmados v0.4.60, y la app los ofrece como actualización.
+- **Pruebas en este entorno:**
+  - `check:versions` dice 0.4.60. `check:legacy` 13/13. Los dos builds compilan.
+  - `release-notes.mjs 0.4.60` arma las notas.
+  - La suite completa no terminó en 590 s en este entorno (timeout), así que valen el CI del PR y el job `tests` del workflow de release.
+- **Estado de la web y del SEO:** ver las entradas del 09/12. Quedan programadas dos tareas: la revisión de indexación (14/12/2026 15:17) y la medición por barrio (03/03/2027 15:23). Dependen de la computadora del dueño con Chrome.
+- **Pendientes del dueño:**
+  - Responder las 2 opiniones de Google (decidió no hacerlo por ahora).
+  - Horario de las fiestas y rango de precios en la ficha.
+  - Reseñas y fotos por barrio.
+  - Pedido de prueba desde el celular.
+  - Decidir si se retoman los reportes.
+  - Confirmar con Pedile por WhatsApp.
+
 ## 2026-12-09 — Editores estables, segunda vuelta: correcciones de la revisión del #177 — Claude (Claude Code, programador)
 
 - **Fecha y agente:** 09/12/2026, Claude (Claude Code), subagente programador. Misma rama `fix/app-editores-estables`, sobre `ae289b6`.
