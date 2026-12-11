@@ -26,8 +26,8 @@ export const VIDEOS = [
     id: '02-lunes-a-miercoles', title: 'Lunes a miércoles · Platos seleccionados',
     requires: { campaign: 'weekly-meals' },
     scenes: [
-      { type: 'hook', dur: 4.4, bg: 'green', kicker: 'Lunes a miércoles', photos: ['sandwich_falafel', 'shawarma_pollo', 'arabe_clasico'], lines: ['HASTA', '15 %'], italic: 'en platos seleccionados', badge: { top: 'LUN', mid: 'MAR', bottom: 'MIÉ' } },
-      { type: 'weekstrip', dur: 10.5, bg: 'cream', kicker: 'Lunes a miércoles', heavy: 'Hasta 15 %', italic: 'en platos seleccionados', days: [0, 1, 2], products: ['sandwich_falafel', 'shawarma_pollo', 'arabe_clasico'] },
+      { type: 'hook', dur: 4.4, bg: 'green', kicker: 'Lunes a miércoles', photos: ['sandwich_falafel', 'shawarma_pollo'], lines: ['HASTA', '15 %'], italic: 'en platos seleccionados', badge: { top: 'LUN', mid: 'MAR', bottom: 'MIÉ' } },
+      { type: 'weekstrip', dur: 10.5, bg: 'cream', kicker: 'Lunes a miércoles', heavy: 'Hasta 15 %', italic: 'en platos seleccionados', days: [0, 1, 2], products: ['sandwich_falafel', 'shawarma_pollo'] },
       { type: 'terms', dur: 5.0, bg: 'green', heading: ['Hasta 15 %'], italic: 'lunes, martes y miércoles', lines: ['Con efectivo o transferencia', 'en platos seleccionados.', 'En el local y en sahten.online.'] },
     ],
   },
@@ -44,7 +44,7 @@ export const VIDEOS = [
     id: '04-pedi-online', title: 'Pedí online: primera y segunda compra web',
     requires: { loyalty: ['first_online', 'second_online'] },
     scenes: [
-      { type: 'hook', dur: 4.4, bg: 'orange', kicker: 'Tu primer pedido web', photos: ['shawarma_mixto', 'p1779997171373', 'torta_de_chocolate'], lines: ['HASTA', '15 %'], italic: 'en sahten.online', badge: null, tag: true },
+      { type: 'hook', dur: 4.4, bg: 'orange', kicker: 'Tu primer pedido web', photos: ['shawarma_mixto', 'torta_de_chocolate'], lines: ['HASTA', '15 %'], italic: 'en sahten.online', badge: null, tag: true },
       { type: 'benefit', dur: 5.4, bg: 'pale', kicker: 'Bienvenida web', big: 'Hasta 15 %', text: 'con efectivo o transferencia, en productos participantes.', second: { big: '5 %', text: 'pagando con Mercado Pago.' }, foot: 'Desde $30.000 en productos. Envío aparte.' },
       { type: 'benefit', dur: 5.4, bg: 'cream', kicker: 'Segunda compra web', big: 'Hasta 20 %', text: 'con efectivo o transferencia, en productos participantes.', second: { big: '10 %', text: 'pagando con Mercado Pago.' }, foot: 'Desde $40.000 en productos. Tope adicional $4.000. Envío aparte.' },
       { type: 'qr', dur: 5.4, bg: 'green', heavy: 'Escaneá', italic: 'y pedí online', url: 'https://sahten.online/?utm_source=local&utm_medium=pantalla&utm_campaign=pedi-online', label: 'sahten.online' },
@@ -66,11 +66,10 @@ export const VIDEOS = [
     id: '06-para-compartir', title: 'Para compartir en la mesa',
     // Mayor ganancia por unidad y poca venta: tablas y promos para compartir.
     scenes: [
-      { type: 'hook', dur: 4.4, bg: 'orange', kicker: 'Una mesa, muchas historias', photos: ['p1779997171373', 'tabla_compartir', 'p1779997050112'], lines: ['PARA'], italic: 'compartir', badge: null, tag: true },
+      { type: 'hook', dur: 4.4, bg: 'orange', kicker: 'Una mesa, muchas historias', photos: ['tabla_compartir', 'p1779997050112'], lines: ['PARA'], italic: 'compartir', badge: null, tag: true },
       { type: 'spot', dur: 4.2, bg: 'green', product: 'tabla_compartir', heavy: 'Tabla para', italic: 'compartir', kicker: 'Lo mejor de nuestra cocina' },
-      { type: 'spot', dur: 4.2, bg: 'cream', product: 'p1779997171373', heavy: 'Promo Compartir', italic: 'clásico', kicker: 'Yabra, kibbe y hummus', mirror: true },
       { type: 'spot', dur: 4.2, bg: 'orange', product: 'p1779997050112', heavy: 'Compartir', italic: 'para dos', kicker: 'Falafel y hummus' },
-      { type: 'board', dur: 6.2, bg: 'green', heavy: 'Para', italic: 'compartir', items: ['tabla_compartir', 'p1779997171373', 'p1779997050112'] },
+      { type: 'board', dur: 6.2, bg: 'green', heavy: 'Para', italic: 'compartir', items: ['tabla_compartir', 'p1779997050112'] },
     ],
   },
   {
