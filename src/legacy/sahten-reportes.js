@@ -1014,10 +1014,8 @@ function _renderMostradorReport(){
       byFecha[fecha]=(byFecha[fecha]||0)+total;
       byFechaCount[fecha]=(byFechaCount[fecha]||0)+1;
     }
-    if(o.createdAt){
-      const hour=sahtenReportDays.orderHour(o)??0;
-      byHora[hour]=(byHora[hour]||0)+total;
-    }
+    const hour=sahtenReportDays.orderHour(o);
+    if(hour!==null)byHora[hour]=(byHora[hour]||0)+total;
     const payName=o.paymentName||'Sin especificar';
     byPago[payName]=(byPago[payName]||0)+total;
     const custName=o.customerName||'Consumidor Final';
@@ -1184,7 +1182,7 @@ function _drawMostradorReport(byFecha,byFechaCount,byHora,byPago,topProducts,byS
   if(hEl){_rc.mostHora=new Chart(hEl,{type:'bar',data:{labels:horas.map(h=>String(h).padStart(2,'0')+':00'),datasets:[{data:horasData,backgroundColor:t.accent+'88',hoverBackgroundColor:t.accent,borderRadius:4,barPercentage:0.6}]},options:{...baseOpts,scales:{...baseOpts.scales,x:{...baseOpts.scales.x,ticks:{...baseOpts.scales.x.ticks,maxTicksLimit:12,autoSkip:true}}}}});}
 
   // 3. Payment — doughnut
-  _doughnut('mostPago',byPago,t);
+  _doughnut('most-pago',byPago,t);
 
   // 4. Top products — horizontal bar
   const top15=topProducts.slice(0,15);

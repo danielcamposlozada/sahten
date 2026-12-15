@@ -29,8 +29,9 @@ export function reportDateRange(preset, now = new Date()) {
   const today = reportToday(now);
   if (!today) return { from: null, to: null };
   const t = toDate(today), y = t.getUTCFullYear(), m = t.getUTCMonth();
-  // Igual que la versión anterior: lunes = día − getDay() + 1 (un domingo da el lunes siguiente).
-  const weekStart = addDays(today, 1 - t.getUTCDay());
+  // La semana va de lunes a domingo: un domingo pertenece a la semana que empezó el lunes anterior
+  // (antes daba el lunes siguiente y «Esta semana» quedaba vacía los domingos).
+  const weekStart = addDays(today, -((t.getUTCDay() + 6) % 7));
   const back = n => ({ from: addDays(today, -n), to: today });
   switch (preset) {
     case 'today': return { from: today, to: today };

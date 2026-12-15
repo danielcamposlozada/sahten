@@ -54,7 +54,8 @@ describe('Reportes › Mostrador', () => {
     expect(evo.labels).toEqual(['08/12']);
     expect(evo.datasets[0].data).toEqual([15000]);
     expect(evo.datasets[1].data).toEqual([2]);
-    // medios de pago (leyenda; el gráfico de torta de esta pestaña no se dibuja: busca 'rc-mostPago', ver handoff)
+    // medios de pago: leyenda y torta (antes la torta no se dibujaba: buscaba 'rc-mostPago')
+    expect(w.__charts['rc-most-pago'].data.datasets[0].data).toEqual([10000, 5000]);
     const pago = [...w.document.querySelectorAll('#rep-content .rep-legend-row')].map(r => [r.querySelector('.rep-legend-name').textContent, r.querySelector('.rep-legend-val').textContent]);
     expect(pago).toEqual([['Efectivo', money(w, 10000)], ['Transferencia', money(w, 5000)]]);
     expect(w.__charts['rc-most-prods'].data.labels).toEqual(['Shawarma', 'Falafel']);

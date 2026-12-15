@@ -1,7 +1,7 @@
 // Resumen «Hoy» de Inicio (solo lectura): ventas, pedidos, pendientes y ticket promedio del día.
 // Cada pedido del día cuenta con su `total`; el ticket promedio es ventas ÷ pedidos.
 // Los cancelados NO cuentan (decisión del dueño, 29/11/2026), igual que en Rentabilidad.
-// Reportes › Mostrador (src/legacy/sahten-reportes.js) usa el mismo criterio desde 08/12/2026: día de
+// Reportes › Mostrador (src/legacy/sahten-reportes.js) usa el mismo criterio (decisión del dueño del 15/12/2026): día de
 // Buenos Aires (src/core/report-days.js reutiliza localDayKey), sin cancelados y sin pedidos sin fecha en un rango.
 // Pendientes: los activos del tablero de Pedidos (activeOnlineOrders), de cualquier día.
 import { activeOnlineOrders } from '../online/order-workflow.js';

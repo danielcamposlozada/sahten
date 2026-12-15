@@ -2,7 +2,7 @@
 
 ## Sin publicar
 
-- App (Reportes › Mostrador), decisión del dueño del 15/12/2026: el reporte usa el día de Buenos Aires, como el bloque «Hoy» de Inicio. Antes cortaba el día en horario UTC y un pedido de las 21:00 en adelante figuraba del día siguiente; «Hoy», «Ayer», «Esta semana», los meses y los rangos a mano también se calculaban en UTC. Los pedidos cancelados ya no suman en ventas, cantidad de pedidos ni ticket promedio; el CSV los sigue listando con su estado. Con un rango de fechas, un pedido sin fecha no cuenta (en «Todo», sí). «Ventas por hora» muestra la hora de Buenos Aires (antes un pedido de las 13:00 figuraba a las 16:00). Los datos importados de planillas no cambian.
+- App (Reportes › Mostrador), decisión del dueño del 15/12/2026: el reporte usa el día de Buenos Aires, como el bloque «Hoy» de Inicio. Antes cortaba el día en horario UTC y un pedido de las 21:00 en adelante figuraba del día siguiente; «Hoy», «Ayer», «Esta semana», los meses y los rangos a mano también se calculaban en UTC. Los pedidos cancelados ya no suman en ventas, cantidad de pedidos ni ticket promedio; el CSV los sigue listando con su estado. Con un rango de fechas, un pedido sin fecha no cuenta (en «Todo», sí). «Ventas por hora» muestra la hora de Buenos Aires (antes un pedido de las 13:00 figuraba a las 16:00). Los botones de fecha de las pestañas de Fudo también toman el día de Buenos Aires; los datos importados de planillas no cambian. Además: «Esta semana» un domingo muestra la semana del lunes anterior (antes quedaba vacía) y la torta «Métodos de pago» del Mostrador se dibuja (antes solo se veía la leyenda).
 
 ## 0.4.60
 

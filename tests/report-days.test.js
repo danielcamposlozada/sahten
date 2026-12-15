@@ -65,8 +65,10 @@ describe('rangos de los botones', () => {
     expect(reportDateRange('last_month', at('2026-01-10T12:00:00-03:00'))).toEqual({ from: '2025-12-01', to: '2025-12-31' });
   });
 
-  it('la semana empieza el lunes, como antes (el domingo da el lunes siguiente, sin cambios)', () => {
-    expect(reportDateRange('week', at('2026-12-13T21:30:00-03:00'))).toEqual({ from: '2026-12-14', to: '2026-12-13' });
+  it('la semana va de lunes a domingo: el domingo cae en la semana del lunes anterior', () => {
+    expect(reportDateRange('week', at('2026-12-13T21:30:00-03:00'))).toEqual({ from: '2026-12-07', to: '2026-12-13' });
+    expect(reportDateRange('last_week', at('2026-12-13T21:30:00-03:00'))).toEqual({ from: '2026-11-30', to: '2026-12-06' });
+    expect(reportDateRange('week', at('2026-12-12T12:00:00-03:00'))).toEqual({ from: '2026-12-07', to: '2026-12-12' });
     expect(reportDateRange('week', at('2026-12-07T23:30:00-03:00'))).toEqual({ from: '2026-12-07', to: '2026-12-07' });
   });
 });
