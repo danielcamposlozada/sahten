@@ -29,6 +29,22 @@
 
 ---
 
+## 2026-12-15 — Rango de precios «$$» en la ficha Restaurant y publicación de 0.4.60 — Claude (Claude Code, director)
+
+- **Fecha y agente:** 15/12/2026, Claude (Claude Code).
+- **Objetivo solicitado:** «publica esa version, agrega rango de precios si» (15/12/2026 19:19). Con opciones a la vista, el dueño eligió «$$».
+- **Estado inicial observado:** `main` en `a3cbe39`; PR #178 (0.4.60) abierto y en verde.
+- **Hecho antes de esta rama:** #178 mergeado (squash, `aeec442`). Dispara «Publicar instaladores Sahten» y CI; no toca rutas del deploy web.
+- **Archivos modificados:** `src/online/seo.js` (`buildSeo`: `options.priceRange` → `schema.priceRange`, limpio y hasta 100 caracteres, solo si existe), `scripts/deploy/editorial-home.mjs` (`HOME_PRICE_RANGE='$$'` aplicado en `accurateEditorialMenu`, igual que la descripción de portada), `tests/seo.test.js`, `tests/editorial-home-schema.test.js`, `CHANGELOG.md`.
+- **Decisiones:** la ficha de Google (Perfil de Negocio) no ofrece el campo «Rango de precios» para este negocio (revisado en el editor: Acerca de, Contacto, Ubicación, Horario y Más), así que solo va en el JSON-LD. Se usa «$$» y no importes para no tener que actualizarlo con cada aumento.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:** `npx vitest run tests/seo.test.js tests/editorial-home-schema.test.js tests/home-seo-description.test.js`: 3 archivos, 37/37. Control positivo: con `seo.js` y `editorial-home.mjs` de `main` fallan 2 (la prueba nueva de `seo.test.js` y la de la ficha de portada).
+- **Estado de publicación:** rama `feat/seo-rango-precios`; al mergear a `main` corre `sahten-promo-checkout.yml` (toca `editorial-home.mjs`) y publica la web.
+- **Resumen:** Implementado: priceRange · Probado: pruebas de área con control positivo · Publicado: ver PR · Pendiente: verificar en vivo el JSON-LD con «$$».
+- **Instrucciones para continuar:** tras el deploy, `curl -s https://sahten.online/ | grep -o '"priceRange":"[^"]*"'` y lo mismo en `/menu/` (las páginas de barrio solo apuntan al `@id` del restaurante).
+
+---
+
 ## 2026-12-11 — Versión 0.4.60 (app) y estado de cierre del trabajo web/SEO — Claude (Claude Code, director)
 
 - **Pedido del dueño:** «necesito que todo se actualice si y todo se complete lo que es de tu parte» (11/12/2026 11:08), en respuesta a «¿Mergeo el PR #177? … versión nueva, la 0.4.60».

@@ -42,6 +42,7 @@ describe('ficha Restaurant en la portada publicada por el deploy',()=>{
   expect(data['@id']).toBe('https://sahten.online/#restaurant');
   expect(data.url).toBe('https://sahten.online/');
   expect(data.areaServed).toEqual(BARRIOS.map(name=>({'@type':'Place',name})));
+  expect(data.priceRange).toBe('$$');
   expect(all.filter(x=>x.data['@type']==='VideoObject')).toHaveLength(4);
  });
  it('es el mismo objeto que /menu/, con los horarios del calendario vigente (seoServiceSchema)',async()=>{
