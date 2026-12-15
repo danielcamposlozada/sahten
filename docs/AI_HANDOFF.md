@@ -29,6 +29,22 @@
 
 ---
 
+## 2026-12-15 — Reportes › Mostrador con día de Buenos Aires y sin cancelados (retomado) — Claude (Claude Code, director)
+
+- **Fecha y agente:** 15/12/2026, Claude (Claude Code).
+- **Objetivo solicitado:** el dueño eligió «Sí, corregilo» (15/12/2026) para la tarea pausada «Reportes con día de Buenos Aires y sin cancelados» (fila 11 del tablero).
+- **Estado inicial observado:** rama local `fix/reportes-dia-ba` con dos commits sin subir (`f548896`, `ebbb784`) sobre `2e25773`; sin PR, sin CHANGELOG ni handoff. Se rebasó sobre `main` (`aeec442`, 0.4.60) sin conflictos.
+- **Archivos modificados / creados:** `src/core/report-days.js` (nuevo: `reportToday`, `orderDay`, `orderHour`, `reportDateRange`, `ordersInRange`, `salesOrders`), `src/legacy/sahten-reportes.js`, `src/bridge/legacy-globals.js` (`sahtenReportDays`), `src/core/today-summary.js` (solo comentario), `tests/report-days.test.js`, `tests/reportes-app.test.js`, `CHANGELOG.md`.
+- **Implementación:** Reportes reutiliza `localDayKey` del bloque «Hoy»: rangos sobre fechas de calendario de Buenos Aires, cancelados fuera de las cifras de venta, sin fecha solo en «Todo», hora de «Ventas por hora» en Buenos Aires (commit aparte). El CSV lista los cancelados con su estado.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:** `npx vitest run tests/report-days.test.js tests/reportes-app.test.js tests/today-summary.test.js`: 3 archivos, 22/22. Control positivo: con `sahten-reportes.js` y `today-summary.js` de `main` fallan 3 de `reportes-app.test.js`. Suite completa: ver CI del PR. No se probó en la app de escritorio.
+- **Problemas encontrados:** ninguno nuevo.
+- **Estado de publicación:** rama `fix/reportes-dia-ba`, PR en borrador; necesita revisión independiente. Llega al local con la próxima versión de la app (0.4.61), que se publica solo con OK del dueño.
+- **Resumen:** Implementado: sí · Probado: área con control positivo · Publicado: no · Pendiente: revisión, merge y versión.
+- **Instrucciones para continuar:** revisar el diff, corregir observaciones, marcar listo y mergear con OK; después, rama `release/0.4.61` como la 0.4.60.
+
+---
+
 ## 2026-12-11 — Versión 0.4.60 (app) y estado de cierre del trabajo web/SEO — Claude (Claude Code, director)
 
 - **Pedido del dueño:** «necesito que todo se actualice si y todo se complete lo que es de tu parte» (11/12/2026 11:08), en respuesta a «¿Mergeo el PR #177? … versión nueva, la 0.4.60».
