@@ -1,6 +1,7 @@
 import { it, expect, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { buildIndexHtml, buildPublishFiles } from '../src/online/publish.js';
+import { buildSeo } from '../src/online/seo.js';
 
 const menu = { store: { name: 'Local de prueba', address: 'Calle 123', whatsapp: '5491112345678' }, products: [{ id: 'p', name: 'Shawarma', description: 'Pan y carne', price: 100 }], config: {}, site: { enabled: true, seo: { url: 'https://local.example/?x=1#pedido', title: 'Cocina de prueba', description: 'Cocina casera', cuisine: 'Árabe' }, faq: { items: [{ q: '¿Dónde estamos?', a: 'Calle 123' }] } } };
 it('publica metadatos, Restaurant y contenido legible sin ejecutar JavaScript, sin inventar estrellas', async () => {
@@ -105,6 +106,7 @@ it('la portada declara Restaurant con cocina, zona de reparto y perfiles válido
   const schema = jsonLd(doc, '#restaurant-schema');
   expect(schema.servesCuisine).toEqual(['Árabe', 'siria']);
   expect(schema.areaServed.map(a => a.name)).toEqual(['Belgrano', 'Núñez', 'Olivos']);
+  expect(schema).not.toHaveProperty('priceRange');
   expect(schema.sameAs).toEqual(['https://www.instagram.com/sahten.ar/', 'https://www.facebook.com/sahten']);
   expect(schema.hasMenu).toBe('https://sahten.online/menu/');
   const faq = jsonLd(doc, '#faq-schema');
@@ -233,4 +235,15 @@ it('páginas informativas actualizan solo horarios y schema desde la nube sin pe
   current={...current,enabled:false};dom.window.dispatchEvent(new dom.window.Event('focus'));
   await vi.waitFor(()=>expect(dom.window.document.querySelector('[data-service-hours="opening"]').closest('[data-service-hours-block]').hidden).toBe(true));expect(schema().openingHours).toBeUndefined();
  }finally{dom.window.close();}
+});
+
+it('publica priceRange solo si está cargado, limpio y corto', () => {
+  const menu = structuredClone(full);
+  expect(buildSeo(menu).schema).not.toHaveProperty('priceRange');
+  menu.site.seo.priceRange = '  $$  ';
+  expect(buildSeo(menu).schema.priceRange).toBe('$$');
+  menu.site.seo.priceRange = '   ';
+  expect(buildSeo(menu).schema).not.toHaveProperty('priceRange');
+  menu.site.seo.priceRange = 'x'.repeat(150);
+  expect(buildSeo(menu).schema.priceRange).toHaveLength(100);
 });
