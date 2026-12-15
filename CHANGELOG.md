@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Web (SEO): la ficha del restaurante para buscadores (datos estructurados Restaurant) de la portada, `/menu/` y `/delivery-y-retiro/` declara el rango de precios «$$» (nivel medio), decisión del dueño del 15/12/2026. Va sin importes para que no quede viejo con los aumentos. La ficha de Google Maps no tiene ese campo para el negocio. En el editor del sitio, `site.seo.priceRange` se publica solo si está cargado (hasta 100 caracteres).
+
 ## 0.4.60
 
 - App (editores estables): las secciones plegables ya no se cierran solas. Esto vale para Menú Online › «Sitio web» («Buscadores y enlaces compartidos»), «Ajustes del menú», Ajustes › Negocio › Horarios y delivery («Editar días y turnos» de «Apertura y retiro» y de «Horario de delivery») y, en «Delivery geográfico e incentivos», «Ubicación y protección operativa» y «Servicio de rutas por calles». Cada una recuerda si estaba abierta o cerrada cuando la pantalla se vuelve a dibujar, por ejemplo después de una sincronización. Antes, cada redibujo cerraba la sección y movía el formulario, y un clic podía caer en otro control, como el selector de «Cargar logo de portada» o un interruptor de delivery geográfico. Además, esas pantallas no se vuelven a dibujar mientras tenés el foco en un campo; al salir se actualiza, con un aviso. Si mientras escribís llega un horario de otro equipo, «Guardar horario» queda bloqueado con el aviso «Este horario cambió en otro equipo» y el botón «Usar horario de la web». Así no se puede guardar el horario viejo encima. Al salir del campo se muestra el de la web. En el Sitio web, si una lista (reseñas, pasos, preguntas) cambió en otro equipo mientras escribías, no se escribe ni se borra por posición hasta que salgas del campo y se muestre la versión nueva.

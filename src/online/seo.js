@@ -85,6 +85,8 @@ export function buildSeo(menu) {
   if (store.whatsapp) schema.telephone = '+' + String(store.whatsapp).replace(/\D/g, '');
   const cuisine = seoList(options.cuisine);
   if (cuisine.length) schema.servesCuisine = cuisine.length === 1 ? cuisine[0] : cuisine;
+  const priceRange = seoText(options.priceRange, 100);
+  if (priceRange) schema.priceRange = priceRange;
   const areas = seoList(options.areaServed);
   if (areas.length) schema.areaServed = areas.map(name => ({ '@type': 'Place', name }));
   if (heroImage || image) schema.image = heroImage || image;

@@ -38,9 +38,12 @@ const textWithBreaks=p=>{const c=p.cloneNode(true);c.querySelectorAll('br').forE
  * así que el cambio se aplica acá; el menu.json publicado lo arrastra a los deploys siguientes.
  */
 export const HOME_SEO_DESCRIPTION='Comida árabe casera en Vicente López: shawarma, fatay y recetas sirias. Retiro en Roca 1489 o delivery a Florida, Olivos, La Lucila, Martínez, Núñez y Belgrano.';
+/** Rango de precios de la ficha Restaurant, aprobado por el dueño el 15/12/2026: nivel medio, sin importes que envejezcan con los aumentos. */
+export const HOME_PRICE_RANGE='$$';
 export function accurateEditorialMenu(source){
  const menu=structuredClone(source);
  if(menu.site?.seo)menu.site.seo.description=HOME_SEO_DESCRIPTION;
+ if(menu.site?.seo)menu.site.seo.priceRange=HOME_PRICE_RANGE;
  menu.site.productDescriptions=descriptionRegistry;
  const faq=menu.site?.faq?.items||[];
  for(const item of faq){
