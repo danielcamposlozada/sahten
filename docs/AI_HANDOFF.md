@@ -29,6 +29,21 @@
 
 ---
 
+## 2026-12-18 — Mostrador: dirección guardada del cliente al elegirlo para delivery — Claude (Claude Code, director)
+
+- **Fecha y agente:** 18/12/2026, Claude (Claude Code).
+- **Objetivo solicitado:** «Cuando pongo el nombre de la persona para delivery no se pone la dirección automáticamente» (18/12/2026). Plan explicado y aprobado («Si haz todo eso»), junto con integrar Reportes (#180) y publicar 0.4.61.
+- **Estado inicial observado:** el flujo estaba descrito en las notas de la limpieza de clientes (23/10/2026) y en `docs/IMPORTAR-CLIENTES.md` como «próxima etapa», sin código: el selector de clientes del Mostrador solo asignaba `mostradorActiveCustomerId`.
+- **Archivos modificados / creados:** `src/core/customer-delivery.js` (nuevo: `customerSavedAddresses`, `customerAddressQuery`, `deliveryFromSavedAddress`, `exactSuggestionIndex`), `src/core/index.js`, `src/legacy/sahten-mostrador.js` (`mostradorDeliveryFromCustomer`, `_mostAutoCustomerAddress`, `_mostUseCustomerAddress`, `_mostOtherAddress`, `_mostSavedAddressesHtml`, `_mostAddrTyped`, `_mostRenderExtrasKeepFocus`; `_mostAddrInput` acepta `{autoPick}`), `tests/mostrador-direccion-cliente.test.js`, `docs/IMPORTAR-CLIENTES.md`, `CHANGELOG.md`.
+- **Decisiones:** la dirección guardada nunca se usa sin validar: se busca con el mismo buscador y solo se toma sola si hay una única sugerencia con la misma calle (números del nombre incluidos), la misma altura y, si está guardada, la misma ciudad. Las direcciones importadas no tienen coordenadas. No se guarda nada nuevo en el cliente (sin «última vez usada» ni cambio de principal).
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:** primera versión: `tests/mostrador-direccion-cliente.test.js` 10/10; con `sahten-mostrador.js` de `main` fallan las 6 de integración (control positivo). Área: customer-picker, delivery-app, mostrador-catalog, address-suggestions, customer-import + la nueva: 6 archivos, 49/49. `check:legacy` ok; `npm run build` y `SAHTEN_ONLINE=false npm run build` ok. Suite completa: ver CI del PR. No probado en la app instalada ni con el buscador real.
+- **Revisión independiente (revisor, 18/12/2026):** aprobado con observaciones. Corregido: (1) al pasar a retiro se perdía la nota del pedido; (2) la coincidencia exacta borraba los números del nombre de la calle («25 de Mayo» = «Av. de Mayo», «Ruta 8» = «Ruta 9») y no miraba la ciudad: ahora cuentan los números de la calle y, si la dirección guardada tiene ciudad, tiene que aparecer en la sugerencia; (3) la dirección del cliente corregida a mano quedaba, con su piso y referencia, al cambiar de cliente: ahora se borra igual (marca `edited`); (4) al elegir el cliente con teclado el foco quedaba en BODY: pasa a la dirección. Pruebas tras las correcciones: nueva 13/13, área 52/52; control positivo: con el código anterior fallan 5. Queda informado (H5): al reabrir una orden su dirección se trata como escrita a mano y no se borra al cambiar de cliente. Sin capturas a 390/1366 px.
+- **Estado de publicación:** rama `feat/mostrador-direccion-cliente`; sale con 0.4.61.
+- **Resumen:** Implementado: sí · Probado: área con control positivo · Publicado: no · Pendiente: revisión independiente, merge, versión.
+- **Instrucciones para continuar:** revisar, mergear y armar `release/0.4.61`. Tras publicar, verificar que `latest.json` y los `.sig` coincidan (en 0.4.60 la firma de Mac de `latest.json` no coincide: dos corridas de «Publicar instaladores» se pisaron).
+---
+
 ## 2026-12-15 — Reportes › Mostrador con día de Buenos Aires y sin cancelados (retomado) — Claude (Claude Code, director)
 
 - **Fecha y agente:** 15/12/2026, Claude (Claude Code).
