@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- App (Mostrador, delivery): al elegir el cliente se carga su dirección guardada. Va la principal con piso y referencia; si tiene otras, aparecen como botones debajo, junto a «Otra dirección». La dirección se busca sola: si una única sugerencia coincide en calle y altura, queda elegida y se calcula el envío; si no, se muestran las sugerencias para elegir. Una dirección escrita a mano no se pisa. Cambiar de cliente, pasar a Consumidor Final o a retiro borra la dirección del cliente anterior; la nota del pedido se conserva. También funciona con un cliente nuevo creado con dirección desde el Mostrador.
+
 - Web (SEO): la ficha del restaurante para buscadores (datos estructurados Restaurant) de la portada, `/menu/` y `/delivery-y-retiro/` declara el rango de precios «$$» (nivel medio), decisión del dueño del 15/12/2026. Va sin importes para que no quede viejo con los aumentos. La ficha de Google Maps no tiene ese campo para el negocio. En el editor del sitio, `site.seo.priceRange` se publica solo si está cargado (hasta 100 caracteres).
 
 ## 0.4.60

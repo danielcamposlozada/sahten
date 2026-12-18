@@ -29,6 +29,21 @@
 
 ---
 
+## 2026-12-18 — Mostrador: dirección guardada del cliente al elegirlo para delivery — Claude (Claude Code, director)
+
+- **Fecha y agente:** 18/12/2026, Claude (Claude Code).
+- **Objetivo solicitado:** «Cuando pongo el nombre de la persona para delivery no se pone la dirección automáticamente» (18/12/2026). Plan explicado y aprobado («Si haz todo eso»), junto con integrar Reportes (#180) y publicar 0.4.61.
+- **Estado inicial observado:** el flujo estaba descrito en las notas de la limpieza de clientes (23/10/2026) y en `docs/IMPORTAR-CLIENTES.md` como «próxima etapa», sin código: el selector de clientes del Mostrador solo asignaba `mostradorActiveCustomerId`.
+- **Archivos modificados / creados:** `src/core/customer-delivery.js` (nuevo: `customerSavedAddresses`, `customerAddressQuery`, `deliveryFromSavedAddress`, `exactSuggestionIndex`), `src/core/index.js`, `src/legacy/sahten-mostrador.js` (`mostradorDeliveryFromCustomer`, `_mostAutoCustomerAddress`, `_mostUseCustomerAddress`, `_mostOtherAddress`, `_mostSavedAddressesHtml`, `_mostAddrTyped`, `_mostRenderExtrasKeepFocus`; `_mostAddrInput` acepta `{autoPick}`), `tests/mostrador-direccion-cliente.test.js`, `docs/IMPORTAR-CLIENTES.md`, `CHANGELOG.md`.
+- **Decisiones:** la dirección guardada nunca se usa sin validar: se busca con el mismo buscador y solo se toma sola si hay una única sugerencia con la misma calle y altura (ciudad no se usa para desempatar). Las direcciones importadas no tienen coordenadas. No se guarda nada nuevo en el cliente (sin «última vez usada» ni cambio de principal).
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:** `tests/mostrador-direccion-cliente.test.js` 10/10; con `sahten-mostrador.js` de `main` fallan las 6 de integración (control positivo). Área: customer-picker, delivery-app, mostrador-catalog, address-suggestions, customer-import + la nueva: 6 archivos, 49/49. `check:legacy` ok; `npm run build` y `SAHTEN_ONLINE=false npm run build` ok. Suite completa: ver CI del PR. No probado en la app instalada ni con el buscador real.
+- **Estado de publicación:** rama `feat/mostrador-direccion-cliente`; sale con 0.4.61.
+- **Resumen:** Implementado: sí · Probado: área con control positivo · Publicado: no · Pendiente: revisión independiente, merge, versión.
+- **Instrucciones para continuar:** revisar, mergear y armar `release/0.4.61`. Tras publicar, verificar que `latest.json` y los `.sig` coincidan (en 0.4.60 la firma de Mac de `latest.json` no coincide: dos corridas de «Publicar instaladores» se pisaron).
+
+---
+
 ## 2026-12-15 — Rango de precios «$$» en la ficha Restaurant y publicación de 0.4.60 — Claude (Claude Code, director)
 
 - **Fecha y agente:** 15/12/2026, Claude (Claude Code).

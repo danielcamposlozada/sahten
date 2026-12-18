@@ -26,6 +26,10 @@ Las direcciones van dentro de cada cliente, con IDs propios y un único `isPrima
 
 Las cifras 248 clientes / 205 direcciones / 220 compras provienen de las notas entregadas por el dueño. **No se verificaron contra `Clientes_limpio.xlsx`, que no se importó en esta tarea.** Las pruebas usan exclusivamente datos ficticios.
 
+## Direcciones guardadas en el Mostrador (desde 0.4.61)
+
+Decisión del dueño del 18/12/2026. En Mostrador, con delivery, al elegir un cliente en el buscador de clientes se carga su dirección principal (calle, altura y ciudad), con el piso y la referencia guardados. Si el cliente tiene más de una, aparecen como botones bajo la dirección, junto a «Otra dirección». La dirección cargada se valida siempre con el buscador de direcciones: si una sola sugerencia coincide en calle y altura se toma sola (ubicación, recorrido y envío como si se hubiera elegido a mano); si no, quedan las sugerencias para elegir. Una dirección escrita a mano no se reemplaza. Cambiar de cliente, pasar a Consumidor Final o a retiro borra la dirección cargada del cliente anterior (la nota del pedido se conserva). Lógica pura en `src/core/customer-delivery.js`; integración en `src/legacy/sahten-mostrador.js`; pruebas en `tests/mostrador-direccion-cliente.test.js`. No envía datos del cliente al buscador más allá del texto de la dirección y no guarda nada nuevo en el cliente.
+
 ## Próxima etapa elegida por el dueño
 
-La identificación del cliente y selección de direcciones durante el checkout quedan pendientes. La web no busca ni revela direcciones por ingresar un teléfono. Esa función requiere verificación de identidad y controles de acceso antes de conectar datos personales.
+En la tienda web, la identificación del cliente y la selección de direcciones durante el checkout quedan pendientes. La web no busca ni revela direcciones por ingresar un teléfono. Esa función requiere verificación de identidad y controles de acceso antes de conectar datos personales.
