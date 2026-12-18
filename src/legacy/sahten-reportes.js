@@ -19,7 +19,9 @@ function _e(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt
 function _f(n){return Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:2});}
 function _fk(n){return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1000?Math.round(n/1000)+'k':String(n);}
 function _pn(v){if(typeof v==='number')return v;const s=String(v||'').replace(/[\$\s]/g,'').replace(/\./g,'').replace(',','.');return parseFloat(s)||0;}
-function _isoToday(){return new Date().toISOString().split('T')[0];}
+// Días de pedidos y rangos: calendario de Buenos Aires (src/core/report-days.js, igual que «Hoy» en Inicio).
+// _isoDate queda para fechas de calendario de planillas importadas.
+function _isoToday(){return sahtenReportDays.reportToday();}
 function _isoDate(d){return d.toISOString().split('T')[0];}
 function _addDays(iso,n){const d=new Date(iso);d.setDate(d.getDate()+n);return _isoDate(d);}
 
@@ -40,24 +42,7 @@ function _chartTheme(){
 }
 
 // ─── Date presets ─────────────────────────────────────
-function _getDateRange(preset){
-  const today=new Date();
-  const iso=d=>_isoDate(d);
-  const startOfWeek=()=>{const d=new Date(today);d.setDate(d.getDate()-d.getDay()+1);return d;};
-  const startOfMonth=()=>new Date(today.getFullYear(),today.getMonth(),1);
-  switch(preset){
-    case 'today': return{from:iso(today),to:iso(today)};
-    case 'yesterday':{const y=new Date(today);y.setDate(y.getDate()-1);return{from:iso(y),to:iso(y)};}
-    case 'week': return{from:iso(startOfWeek()),to:iso(today)};
-    case 'last_week':{const s=startOfWeek();s.setDate(s.getDate()-7);const e=new Date(s);e.setDate(e.getDate()+6);return{from:iso(s),to:iso(e)};}
-    case 'month': return{from:iso(startOfMonth()),to:iso(today)};
-    case 'last_month':{const d=new Date(today.getFullYear(),today.getMonth()-1,1);const e=new Date(today.getFullYear(),today.getMonth(),0);return{from:iso(d),to:iso(e)};}
-    case '7d':{const d=new Date(today);d.setDate(d.getDate()-6);return{from:iso(d),to:iso(today)};}
-    case '30d':{const d=new Date(today);d.setDate(d.getDate()-29);return{from:iso(d),to:iso(today)};}
-    case '90d':{const d=new Date(today);d.setDate(d.getDate()-89);return{from:iso(d),to:iso(today)};}
-    default: return{from:null,to:null};
-  }
-}
+function _getDateRange(preset){return sahtenReportDays.reportDateRange(preset);}
 
 function repSetPreset(preset){
   repPreset=preset;
@@ -1006,16 +991,12 @@ function _renderMostradorReport(){
     return;
   }
 
-  // Filter by date
-  const filtered=orders.filter(o=>{
-    if(!o.createdAt)return true;
-    const fecha=o.createdAt.split('T')[0];
-    if(repDateFrom&&fecha<repDateFrom)return false;
-    if(repDateTo&&fecha>repDateTo)return false;
-    return true;
-  });
+  // Filter by date: día de Buenos Aires; sin fecha solo cuenta en «Todo»
+  const inRange=sahtenReportDays.ordersInRange(orders,{from:repDateFrom,to:repDateTo});
 
-  if(!filtered.length){c.innerHTML=_emptyFilter();return;}
+  if(!inRange.length){c.innerHTML=_emptyFilter();return;}
+  // Ventas, órdenes, ticket, productos, descuentos, pagos y clientes: sin cancelados. El historial y los estados los muestran.
+  const filtered=sahtenReportDays.salesOrders(inRange);
 
   // Aggregate orders
   let totalVentas=0,totalDesc=0,totalEnvio=0,totalItems=0;
@@ -1028,13 +1009,13 @@ function _renderMostradorReport(){
     totalEnvio+=(o.shipping||0);
     const itemCount=(o.items||[]).reduce((s,it)=>s+(it.qty||0),0);
     totalItems+=itemCount;
-    if(o.createdAt){
-      const fecha=o.createdAt.split('T')[0];
+    const fecha=sahtenReportDays.orderDay(o);
+    if(fecha){
       byFecha[fecha]=(byFecha[fecha]||0)+total;
       byFechaCount[fecha]=(byFechaCount[fecha]||0)+1;
-      const hour=parseInt(o.createdAt.split('T')[1]?.split(':')[0])||0;
-      byHora[hour]=(byHora[hour]||0)+total;
     }
+    const hour=sahtenReportDays.orderHour(o);
+    if(hour!==null)byHora[hour]=(byHora[hour]||0)+total;
     const payName=o.paymentName||'Sin especificar';
     byPago[payName]=(byPago[payName]||0)+total;
     const custName=o.customerName||'Consumidor Final';
@@ -1046,6 +1027,8 @@ function _renderMostradorReport(){
       byProducto[name].qty+=(it.qty||0);
       byProducto[name].venta+=(it.lineTotal||it.unitPrice*(it.qty||0)||0);
     });
+  });
+  inRange.forEach(o=>{
     const st=o.status||'pendiente';
     byStatus[st]=(byStatus[st]||0)+1;
   });
@@ -1098,7 +1081,7 @@ function _renderMostradorReport(){
 
   c.innerHTML=`
   <div class="info-banner" style="margin-bottom:16px">
-    <strong>Reportes Sahten:</strong> estadísticas generadas automáticamente con las órdenes del Mostrador. No requieren importación.
+    <strong>Reportes Sahten:</strong> estadísticas generadas automáticamente con las órdenes del Mostrador. No requieren importación. Las ventas y los totales no incluyen las órdenes canceladas.
   </div>
   ${showFudoToggle}
   ${_historicalCostsBlock(filtered)}
@@ -1160,13 +1143,13 @@ function _renderMostradorReport(){
     </div>
     <div class="table-wrap"><table class="rep-prod-table">
       <thead><tr><th>#</th><th>Fecha</th><th>Cliente</th><th>Pago</th><th>Estado</th><th style="text-align:right">Items</th><th style="text-align:right">Total</th></tr></thead>
-      <tbody>${filtered.slice(0,50).map(o=>{
+      <tbody>${inRange.slice(0,50).map(o=>{
         const num=String(o.num||0).padStart(4,'0');
-        const fecha=o.createdAt?new Date(o.createdAt).toLocaleDateString('es-AR',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+        const fecha=o.createdAt?new Date(o.createdAt).toLocaleDateString('es-AR',{timeZone:sahtenReportDays.TODAY_ZONE,day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
         const items=(o.items||[]).reduce((s,it)=>s+(it.qty||0),0);
         const stLabel=statusLabels[o.status]||o.status;
         return'<tr><td style="font-family:DM Mono,monospace;font-weight:600">#'+num+'</td><td>'+fecha+'</td><td>'+_e(o.customerName||'Consumidor Final')+'</td><td>'+_e(o.paymentName||'—')+'</td><td>'+stLabel+'</td><td class="mono" style="text-align:right">'+items+'</td><td class="mono" style="text-align:right;font-weight:700">$'+_f(o.total)+'</td></tr>';
-      }).join('')}${filtered.length>50?'<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:12px">...y '+(filtered.length-50)+' órdenes más. Exportá CSV para ver todo.</td></tr>':''}</tbody>
+      }).join('')}${inRange.length>50?'<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:12px">...y '+(inRange.length-50)+' órdenes más. Exportá CSV para ver todo.</td></tr>':''}</tbody>
     </table></div>
   </div>`;
 
@@ -1199,7 +1182,7 @@ function _drawMostradorReport(byFecha,byFechaCount,byHora,byPago,topProducts,byS
   if(hEl){_rc.mostHora=new Chart(hEl,{type:'bar',data:{labels:horas.map(h=>String(h).padStart(2,'0')+':00'),datasets:[{data:horasData,backgroundColor:t.accent+'88',hoverBackgroundColor:t.accent,borderRadius:4,barPercentage:0.6}]},options:{...baseOpts,scales:{...baseOpts.scales,x:{...baseOpts.scales.x,ticks:{...baseOpts.scales.x.ticks,maxTicksLimit:12,autoSkip:true}}}}});}
 
   // 3. Payment — doughnut
-  _doughnut('mostPago',byPago,t);
+  _doughnut('most-pago',byPago,t);
 
   // 4. Top products — horizontal bar
   const top15=topProducts.slice(0,15);
@@ -1239,13 +1222,8 @@ function _exportMostradorXLSX(){
   const orders=(typeof SAHTEN_ORDERS!=='undefined')?SAHTEN_ORDERS:[];
   if(!orders.length){alert('No hay órdenes.');return;}
 
-  const filtered=orders.filter(o=>{
-    if(!o.createdAt)return true;
-    const fecha=o.createdAt.split('T')[0];
-    if(repDateFrom&&fecha<repDateFrom)return false;
-    if(repDateTo&&fecha>repDateTo)return false;
-    return true;
-  });
+  // Mismo rango que la pantalla (día de Buenos Aires). El CSV lista todas las órdenes, con su estado.
+  const filtered=sahtenReportDays.ordersInRange(orders,{from:repDateFrom,to:repDateTo});
 
   // Build CSV rows
   const showCosts = !document.body.classList.contains('role-no-costs');
@@ -1254,8 +1232,8 @@ function _exportMostradorXLSX(){
   filtered.forEach(o=>{
     const num=String(o.num||0).padStart(4,'0');
     const d=o.createdAt?new Date(o.createdAt):new Date();
-    const fecha=d.toLocaleDateString('es-AR');
-    const hora=d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+    const fecha=d.toLocaleDateString('es-AR',{timeZone:sahtenReportDays.TODAY_ZONE});
+    const hora=d.toLocaleTimeString('es-AR',{timeZone:sahtenReportDays.TODAY_ZONE,hour:'2-digit',minute:'2-digit'});
     const custName=o.customerName||'Consumidor Final';
     const custPhone=o.customerPhone||'';
     const payName=o.paymentName||'';
@@ -1279,7 +1257,7 @@ function _exportMostradorXLSX(){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
   const projName=(typeof wsGetCurrent==='function')?(wsGetCurrent()?.name||'Sahten'):'Sahten';
-  const ts=new Date().toISOString().split('T')[0];
+  const ts=_isoToday();
   a.download='Sahten_Mostrador_'+projName.replace(/[^\w-]+/g,'_')+'_'+ts+'.csv';
   a.click();
   URL.revokeObjectURL(a.href);
@@ -1337,5 +1315,5 @@ Object.assign(window,{
 
 function _paymentBenefitBlock(orders){
   const summary=SAHTEN.paymentChoices.report(orders);
-  return '<section class="payment-discount-summary" aria-label="Descuentos por medio de pago"><strong>Beneficio por efectivo o transferencia</strong><p>'+summary.count+' órdenes · descuento concedido: <b>$'+_f(summary.discount)+'</b> · productos antes del descuento: $'+_f(summary.gross)+' · venta neta de productos: $'+_f(summary.netProducts)+'</p><p>Reduce la venta neta; no se suma nuevamente como gasto. Excluye órdenes canceladas. Un medio de pago elegido no confirma un cobro.</p>'+(summary.count?'<details><summary>Ver operaciones con descuento por pago</summary><div style="overflow:auto;max-height:360px"><table><thead><tr><th>Orden</th><th>Fecha</th><th>Medio</th><th>Beneficio</th><th>Descuento</th></tr></thead><tbody>'+summary.orders.map(o=>'<tr><td>#'+_e(String(o.num||0).padStart(4,'0'))+'</td><td>'+_e((o.createdAt||'').slice(0,10))+'</td><td>'+_e(o.paymentName||o.paymentMethod||'')+'</td><td>'+_e(o.paymentDiscount.percent)+' %</td><td>$'+_f(o.paymentDiscount.amount)+'</td></tr>').join('')+'</tbody></table></div></details>':'<p>Las órdenes anteriores sin este registro no se clasifican automáticamente.</p>')+'</section>';
+  return '<section class="payment-discount-summary" aria-label="Descuentos por medio de pago"><strong>Beneficio por efectivo o transferencia</strong><p>'+summary.count+' órdenes · descuento concedido: <b>$'+_f(summary.discount)+'</b> · productos antes del descuento: $'+_f(summary.gross)+' · venta neta de productos: $'+_f(summary.netProducts)+'</p><p>Reduce la venta neta; no se suma nuevamente como gasto. Excluye órdenes canceladas. Un medio de pago elegido no confirma un cobro.</p>'+(summary.count?'<details><summary>Ver operaciones con descuento por pago</summary><div style="overflow:auto;max-height:360px"><table><thead><tr><th>Orden</th><th>Fecha</th><th>Medio</th><th>Beneficio</th><th>Descuento</th></tr></thead><tbody>'+summary.orders.map(o=>'<tr><td>#'+_e(String(o.num||0).padStart(4,'0'))+'</td><td>'+_e(sahtenReportDays.orderDay(o)||'')+'</td><td>'+_e(o.paymentName||o.paymentMethod||'')+'</td><td>'+_e(o.paymentDiscount.percent)+' %</td><td>$'+_f(o.paymentDiscount.amount)+'</td></tr>').join('')+'</tbody></table></div></details>':'<p>Las órdenes anteriores sin este registro no se clasifican automáticamente.</p>')+'</section>';
 }
