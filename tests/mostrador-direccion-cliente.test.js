@@ -31,11 +31,21 @@ describe('direcciones guardadas (funciones puras)', () => {
   it('toma una sugerencia solo si es la única con la misma altura y la misma calle', () => {
     const one = [{ label: 'Avenida Ejemplo 1234, Vicente López', full: '' }, { label: 'Ejemplo Sur 1234, Munro', full: '' }, { label: 'Avenida Ejemplo 1243, Vicente López', full: '' }];
     expect(exactSuggestionIndex('Av. Ejemplo 1234, Vicente López', one)).toBe(0);
-    expect(exactSuggestionIndex('Av. Ejemplo 1234, Vicente López', [...one, { label: 'Avenida Ejemplo 1234, Olivos' }])).toBe(-1);
+    expect(exactSuggestionIndex('Av. Ejemplo 1234, Vicente López', [...one, { label: 'Avenida Ejemplo 1234, Olivos' }])).toBe(0);
+    expect(exactSuggestionIndex('Av. Ejemplo 1234, Vicente López', [...one, { label: 'Avenida Ejemplo 1234, Vicente López', full: 'otro punto' }])).toBe(-1);
     expect(exactSuggestionIndex('Gral. Paz 500, Florida', [{ label: 'General Paz 500, Florida' }])).toBe(0);
     expect(exactSuggestionIndex('Av. Ejemplo 1234', [{ label: 'Av. Ejemplo 12345' }])).toBe(-1);
     expect(exactSuggestionIndex('Calle sin altura, Florida', one)).toBe(-1);
     expect(exactSuggestionIndex('Av. Ejemplo 1234', [])).toBe(-1);
+  });
+  it('los números del nombre de la calle y la ciudad guardada también tienen que coincidir', () => {
+    expect(exactSuggestionIndex('25 de Mayo 300, Florida', [{ label: 'Avenida de Mayo 300, Ramos Mejía' }])).toBe(-1);
+    expect(exactSuggestionIndex('25 de Mayo 300, Florida', [{ label: '25 de Mayo 300, Florida' }])).toBe(0);
+    expect(exactSuggestionIndex('Diagonal 74 1200', [{ label: 'Diagonal 73 1200' }])).toBe(-1);
+    expect(exactSuggestionIndex('Ruta 8 1500', [{ label: 'Ruta 9 1500' }])).toBe(-1);
+    expect(exactSuggestionIndex('Calle 5 100', [{ label: 'Calle 6 100' }])).toBe(-1);
+    expect(exactSuggestionIndex('Belgrano 1500, Vicente López', [{ label: 'Belgrano 1500, Florida', full: 'Belgrano 1500, Florida, Partido de San Isidro' }])).toBe(-1);
+    expect(exactSuggestionIndex('Belgrano 1500, Vicente López', [{ label: 'Belgrano 1500, Florida', full: 'Belgrano 1500, Florida, Partido de Vicente López, Buenos Aires' }])).toBe(0);
   });
 });
 
@@ -47,7 +57,7 @@ async function page() {
   w.showPanel('mostrador'); w.mostradorAddToCart(w.SAHTEN.state.products[0].id);
   w.SAHTEN.delivery.client.suggest = vi.fn(async q => q.startsWith('Av. Ejemplo')
     ? [suggestion('Avenida Ejemplo', '1234', 'Vicente López', -34.52, -58.48), suggestion('Avenida Ejemplo', '1243', 'Vicente López', -34.521, -58.481)]
-    : q.startsWith('Calle Falsa') ? [suggestion('Calle Falsa', '456', 'Olivos', -34.51, -58.49), suggestion('Calle Falsa', '456', 'Munro', -34.53, -58.52)]
+    : q.startsWith('Calle Falsa') ? [suggestion('Calle Falsa', '4560', 'Olivos', -34.51, -58.49), suggestion('Calle Falsa', '465', 'Olivos', -34.53, -58.52)]
       : []);
   return w;
 }
@@ -122,6 +132,11 @@ describe('Mostrador: al elegir el cliente se carga su dirección', () => {
       expect(delivery(w)).toBeNull();
       w.eval("mostradorSetOrderType('delivery')");
       expect(delivery(w).address).toBe('Av. Ejemplo 1234, Vicente López');
+      w.eval("_mostDeliveryField('note','Sin cebolla')");
+      w.eval("mostradorSetOrderType('retiro')");
+      expect(delivery(w)).toMatchObject({ address: '', note: 'Sin cebolla' });
+      w.eval("mostradorSetOrderType('delivery')");
+      expect(delivery(w)).toMatchObject({ address: 'Av. Ejemplo 1234, Vicente López', addressFloor: '3B', note: 'Sin cebolla' });
     } finally { w.close(); }
   });
   it('un cliente nuevo creado con dirección la carga en el delivery', async () => {
@@ -131,6 +146,26 @@ describe('Mostrador: al elegir el cliente se carga su dirección', () => {
       w.document.getElementById('qc-addr').value = 'Calle Nueva 321, Florida';
       w.mostQuickAddClientSave();
       expect(delivery(w)).toMatchObject({ address: 'Calle Nueva 321, Florida', lat: null });
+    } finally { w.close(); }
+  });
+  it('la dirección del cliente corregida a mano igual se borra al cambiar de cliente, con su piso y referencia', async () => {
+    const w = await page(); try {
+      w.eval("mostradorSetOrderType('delivery')"); pick(w, 'Ana');
+      const addr = w.document.getElementById('most-addr-input'); addr.value = 'Av. Ejemplo 1234 bis'; addr.dispatchEvent(new w.Event('input', { bubbles: true }));
+      expect(delivery(w)).toMatchObject({ address: 'Av. Ejemplo 1234 bis', addressFloor: '3B' });
+      expect([...w.document.querySelectorAll('.most-saved-address')].map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'false']);
+      pick(w, 'Beto');
+      expect(delivery(w)).toMatchObject({ address: 'Pasaje Demo 77, Florida', addressFloor: '', deliveryReference: '' });
+    } finally { w.close(); }
+  });
+  it('con teclado, después de elegir el cliente el foco pasa a la dirección', async () => {
+    const w = await page(); try {
+      w.eval("mostradorSetOrderType('delivery')");
+      const input = w.document.getElementById('most-customer-search'); input.focus(); input.value = 'Ana'; input.dispatchEvent(new w.Event('input', { bubbles: true }));
+      const key = k => w.document.getElementById('most-customer-search').dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      key('ArrowDown'); key('Enter');
+      expect(w.eval('mostradorActiveCustomerId')).toBe('ana');
+      expect(w.document.activeElement.id).toBe('most-addr-input');
     } finally { w.close(); }
   });
 });

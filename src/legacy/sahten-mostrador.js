@@ -139,7 +139,7 @@ function _mostEstimateValue(){const id=SAHTEN.project.session.id;if(mostradorEst
 function mostradorSetEstimate(value){mostradorEstimateProject=SAHTEN.project.session.id;mostradorEstimate=value;_renderCartTotals();}
 function _mostEstimateHtml(){return '<label for="most-estimate-minutes">Tiempo estimado (opcional)</label><div class="most-estimate-field"><input id="most-estimate-minutes" class="most-ship-input" type="number" inputmode="numeric" min="1" max="1440" step="1" placeholder="Minutos" value="'+_esc(_mostEstimateValue())+'" oninput="mostradorSetEstimate(this.value)"><span>'+ (mostradorOrderType==='delivery'?'Hasta la entrega':'Hasta estar listo para retirar')+'</span></div>';}
 let mostradorDelivery = null;     // {address, note, lat, lng, distKm, zone, out}
-let mostradorDeliveryFromCustomer = null; // {customerId, index}: la dirección vino de las guardadas del cliente
+let mostradorDeliveryFromCustomer = null; // {customerId, index, edited}: la dirección vino de las guardadas del cliente (edited: corregida a mano)
 let mostradorShipManual = false;
 let _mostDelMap = null, _mostAddrTimer = null, _mostAddrSugs = [], _mostAddrAbort = null, _mostAddrGeneration = 0;
 function _nextOrderNum(){ const max = SAHTEN_ORDERS.reduce((m,o)=>Math.max(m,o.num||0),0); return max+1; }
@@ -469,7 +469,7 @@ function mostradorSetShipping(v) { if(_mostTiendaCfg().deliveryV2?.active)return
 function _mostTiendaCfg(){ try { return (typeof _getTiendaConfig==='function') ? _getTiendaConfig() : {}; } catch(e){ return {}; } }
 function _mostZoneFor(lat,lng){const cfg=_mostTiendaCfg();if(cfg.deliveryV2?.active){const p=cfg.deliveryV2,zone=p.zones.find(z=>SAHTEN.core.zoneContains(p.center,z,{lat,lng}));return {zone,distKm:SAHTEN.core.haversineKm(p.center.lat,p.center.lng,lat,lng),out:!zone};} return SAHTEN.core.zoneFor(cfg,lat,lng); }
 function _mostShortAddr(d){ const a=d.address||{}; const street=[a.road||a.pedestrian||a.footway, a.house_number].filter(Boolean).join(' '); const area=a.suburb||a.neighbourhood||a.city_district||a.town||a.city||a.village||''; return [street||(d.display_name||'').split(',').slice(0,2).join(','), area].filter(Boolean).join(', '); }
-function mostradorSetOrderType(t){ mostradorOrderType=t; if(t!=='delivery'){ mostradorShipManual=false; mostradorShipping=0; if(mostradorDeliveryFromCustomer){ mostradorDelivery=null; mostradorDeliveryFromCustomer=null; } } else _mostAutoCustomerAddress(false); _renderCartExtras(); _renderCartTotals(); if(t==='delivery' && !mostradorDelivery) setTimeout(()=>document.getElementById('most-addr-input')?.focus(),50); }
+function mostradorSetOrderType(t){ mostradorOrderType=t; if(t!=='delivery'){ mostradorShipManual=false; mostradorShipping=0; if(mostradorDeliveryFromCustomer){ _mostDropCustomerAddress(); } } else _mostAutoCustomerAddress(false); _renderCartExtras(); _renderCartTotals(); if(t==='delivery' && !mostradorDelivery) setTimeout(()=>document.getElementById('most-addr-input')?.focus(),50); }
 function _mostDeliveryExtrasHtml(){
   const seg=['retiro','delivery'].map(k=>'<button type="button" onclick="mostradorSetOrderType(\''+k+'\')" style="flex:1;padding:6px 4px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;background:'+(mostradorOrderType===k?'var(--accent)':'transparent')+';color:'+(mostradorOrderType===k?'var(--on-accent)':'var(--ink)')+'">'+({retiro:'🛍️ Retiro',delivery:'🛵 Delivery'})[k]+'</button>').join('');
   let h='<div class="most-extras-row"><label>Tipo</label><div style="flex:1;display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--sand2)">'+seg+'</div></div>';
@@ -498,7 +498,7 @@ function _mostDeliveryExtrasHtml(){
 function _mostCustomerSaved(){const c=SAHTEN_CUSTOMERS.find(x=>x.id===mostradorActiveCustomerId);return c?SAHTEN.core.customerSavedAddresses(c):[];}
 function _mostSavedAddressesHtml(){
   const saved=_mostCustomerSaved(); if(!saved.length) return '';
-  const cur=mostradorDeliveryFromCustomer&&mostradorDeliveryFromCustomer.customerId===mostradorActiveCustomerId?mostradorDeliveryFromCustomer.index:-1;
+  const m=mostradorDeliveryFromCustomer,cur=m&&!m.edited&&m.customerId===mostradorActiveCustomerId?m.index:-1;
   if(saved.length<2&&cur>=0) return '';
   return '<div class="most-saved-addresses" role="group" aria-label="Direcciones guardadas del cliente" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:12px"><span style="color:var(--muted)">Direcciones guardadas:</span>'+
     saved.map((a,i)=>'<button type="button" class="btn most-saved-address" data-saved-address="'+i+'" aria-pressed="'+(i===cur)+'" onclick="_mostUseCustomerAddress('+i+')" style="min-height:36px;font-size:12px'+(i===cur?';border-color:var(--accent);font-weight:700':'')+'">'+_esc(a.label+(a.floor?' · '+a.floor:'')+(a.isPrimary?' · Principal':''))+'</button>').join('')+
@@ -508,9 +508,9 @@ function _mostSavedAddressesHtml(){
 function _mostUseCustomerAddress(i){
   const saved=_mostCustomerSaved()[i]; if(!saved) return;
   mostradorDelivery=SAHTEN.core.deliveryFromSavedAddress(saved,mostradorDelivery);
-  mostradorDeliveryFromCustomer={customerId:mostradorActiveCustomerId,index:i};
+  mostradorDeliveryFromCustomer={customerId:mostradorActiveCustomerId,index:i,edited:false};
   mostradorShipManual=false; mostradorShipping=0;
-  _renderCartExtras(); _renderCartTotals();
+  _renderCartExtras(); _renderCartTotals(); _mostFocusAddressIfLost();
   _mostAddrInput(saved.query,false,{autoPick:saved.query});
 }
 function _mostOtherAddress(){
@@ -523,12 +523,17 @@ function _mostAutoCustomerAddress(render=true){
   if(mostradorOrderType!=='delivery') return;
   const auto=mostradorDeliveryFromCustomer;
   if(auto&&auto.customerId===mostradorActiveCustomerId) return;
-  if(auto){ const note=mostradorDelivery?.note||''; mostradorDelivery=note?{address:'',note,lat:null,lng:null,zone:null}:null; mostradorDeliveryFromCustomer=null; mostradorShipManual=false; mostradorShipping=0; }
-  else if(mostradorDelivery?.address){ if(render&&mostradorActiveCustomerId&&_mostCustomerSaved().length) _renderCartExtras(); return; }
-  if(_mostCustomerSaved().length){ if(render) _mostUseCustomerAddress(0); else { const saved=_mostCustomerSaved()[0]; mostradorDelivery=SAHTEN.core.deliveryFromSavedAddress(saved,mostradorDelivery); mostradorDeliveryFromCustomer={customerId:mostradorActiveCustomerId,index:0}; setTimeout(()=>{ if(mostradorDeliveryFromCustomer?.customerId===mostradorActiveCustomerId&&mostradorDelivery?.address===saved.query) _mostAddrInput(saved.query,false,{autoPick:saved.query}); },0); } }
+  if(auto) _mostDropCustomerAddress();
+  else if(mostradorDelivery?.address){ if(render&&mostradorActiveCustomerId&&_mostCustomerSaved().length){ _renderCartExtras(); _mostFocusAddressIfLost(); } return; }
+  if(_mostCustomerSaved().length){ if(render) _mostUseCustomerAddress(0); else { const saved=_mostCustomerSaved()[0]; mostradorDelivery=SAHTEN.core.deliveryFromSavedAddress(saved,mostradorDelivery); mostradorDeliveryFromCustomer={customerId:mostradorActiveCustomerId,index:0,edited:false}; setTimeout(()=>{ if(mostradorDeliveryFromCustomer?.customerId===mostradorActiveCustomerId&&mostradorDelivery?.address===saved.query) _mostAddrInput(saved.query,false,{autoPick:saved.query}); },0); } }
   else if(auto&&render) _mostRenderExtrasKeepFocus();
 }
-function _mostAddrTyped(v){ mostradorDeliveryFromCustomer=null; _mostAddrInput(v); }
+// Corregir a mano la dirección cargada sigue siendo la del cliente: si se cambia de cliente, se borra igual.
+function _mostAddrTyped(v){ if(mostradorDeliveryFromCustomer){ mostradorDeliveryFromCustomer.edited=true; document.querySelectorAll('.most-saved-address[aria-pressed="true"]').forEach(b=>{b.setAttribute('aria-pressed','false');b.style.borderColor='';b.style.fontWeight='';}); } _mostAddrInput(v); }
+// Borra la dirección, el piso y la referencia que vinieron del cliente; la nota del pedido queda.
+function _mostDropCustomerAddress(){ const note=mostradorDelivery?.note||''; mostradorDelivery=note?{address:'',note,lat:null,lng:null,zone:null}:null; mostradorDeliveryFromCustomer=null; mostradorShipManual=false; mostradorShipping=0; }
+// Al re-armar los extras desde el selector de clientes el foco queda en la nada: pasa a la dirección.
+function _mostFocusAddressIfLost(){ const a=document.activeElement; if(!a||a===document.body||!a.isConnected) document.getElementById('most-addr-input')?.focus(); }
 // Redibuja los extras sin sacar el foco de donde se está escribiendo (por ejemplo, el buscador de clientes).
 function _mostRenderExtrasKeepFocus(){
   const a=document.activeElement,id=a&&a.id,start=a&&a.selectionStart,end=a&&a.selectionEnd;
