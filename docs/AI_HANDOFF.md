@@ -29,6 +29,17 @@
 
 ---
 
+## 2026-12-18 — Versión 0.4.61 (app) — Claude (Claude Code, director)
+
+- **Fecha y agente:** 18/12/2026, Claude (Claude Code).
+- **Objetivo solicitado:** publicar 0.4.61 con la dirección guardada del cliente en Mostrador (#181) y Reportes (#180), autorizado por el dueño el 18/12/2026 («Si haz todo eso»). También corrige que la actualización automática de 0.4.60 en Mac falla: en el release v0.4.60, la firma de macOS en `latest.json` no coincide con `Sahten_universal.app.tar.gz.sig` (verificado con la clave pública de `tauri.conf.json`: el `.sig` es válido para el `.tar.gz`, la de `latest.json` no). Causa: el merge de #179 tocó `CHANGELOG.md` antes de que existiera el release v0.4.60 y disparó una segunda corrida de «Publicar instaladores» para la misma versión; las dos se pisaron. Esta sesión no puede editar releases (403), así que se corrige con la versión nueva.
+- **Archivos modificados:** versión 0.4.61 en `package.json`, `package-lock.json` (2), `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (paquete sahten) y `APP_VERSION` en `src/project/schema.js`; `CHANGELOG.md` («Sin publicar» → «0.4.61»).
+- **Pruebas:** ver PR (CI y compilación nativa). `check:versions` 0.4.61; `release-notes.mjs v0.4.61` arma las notas.
+- **Para no repetir la carrera:** no mergear nada que toque `CHANGELOG.md`, `package.json`, `tauri.conf.json` o el workflow de release hasta que «Publicar instaladores Sahten» de esta versión termine y exista el release.
+- **Instrucciones para continuar:** tras publicar, bajar `latest.json` y los `.sig` del release y comparar firmas (Mac y Windows).
+
+---
+
 ## 2026-12-18 — Mostrador: dirección guardada del cliente al elegirlo para delivery — Claude (Claude Code, director)
 
 - **Fecha y agente:** 18/12/2026, Claude (Claude Code).
