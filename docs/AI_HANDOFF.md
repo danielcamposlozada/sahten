@@ -29,6 +29,23 @@
 
 ---
 
+## 2026-12-15 — Reportes › Mostrador con día de Buenos Aires y sin cancelados (retomado) — Claude (Claude Code, director)
+
+- **Fecha y agente:** 15/12/2026, Claude (Claude Code).
+- **Objetivo solicitado:** el dueño eligió «Sí, corregilo» (15/12/2026) para la tarea pausada «Reportes con día de Buenos Aires y sin cancelados» (fila 11 del tablero).
+- **Estado inicial observado:** rama local `fix/reportes-dia-ba` con dos commits sin subir (`f548896`, `ebbb784`) sobre `2e25773`; sin PR, sin CHANGELOG ni handoff. Se rebasó sobre `main` (`aeec442`, 0.4.60) sin conflictos.
+- **Archivos modificados / creados:** `src/core/report-days.js` (nuevo: `reportToday`, `orderDay`, `orderHour`, `reportDateRange`, `ordersInRange`, `salesOrders`), `src/legacy/sahten-reportes.js`, `src/bridge/legacy-globals.js` (`sahtenReportDays`), `src/core/today-summary.js` (solo comentario), `tests/report-days.test.js`, `tests/reportes-app.test.js`, `CHANGELOG.md`.
+- **Implementación:** Reportes reutiliza `localDayKey` del bloque «Hoy»: rangos sobre fechas de calendario de Buenos Aires, cancelados fuera de las cifras de venta, sin fecha solo en «Todo», hora de «Ventas por hora» en Buenos Aires (commit aparte). El CSV lista los cancelados con su estado.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas realizadas y resultados:** `npx vitest run tests/report-days.test.js tests/reportes-app.test.js tests/today-summary.test.js`: 3 archivos, 22/22. Control positivo: con `sahten-reportes.js` y `today-summary.js` de `main` fallan 3 de `reportes-app.test.js`. Suite completa: ver CI del PR. No se probó en la app de escritorio.
+- **Revisión independiente (revisor, 15/12/2026):** aprobado con observaciones. Corregido en este PR: (1) «Semana» un domingo daba un rango vacío (lunes siguiente → domingo); ahora va del lunes anterior al domingo; (2) la torta «Métodos de pago» del Mostrador nunca se dibujaba (`_doughnut('mostPago')` buscaba `rc-mostPago`, el canvas es `rc-most-pago`); (3) un pedido con `createdAt` inválido en «Todo» sumaba a las 00:00 de «Ventas por hora»; ahora no suma a ninguna hora; (4) CHANGELOG aclara que los botones de fecha de Fudo también usan el día de Buenos Aires; (5) fecha del comentario de `today-summary.js`. Pruebas tras las correcciones: 22/22 en el área; `check:legacy` ok; control positivo: con la semana y la torta anteriores fallan 2.
+- **Problemas encontrados (no corregidos):** en el gráfico de estados, `cancelado`, `retirado` y `entregado` comparten color y el historial muestra el estado en minúscula; con «Incluir datos históricos de Fudo», el ticket divide ventas Mostrador+Fudo por órdenes del Mostrador solamente (ya estaba en `main`). Sin capturas a 390/1366 px.
+- **Estado de publicación:** rama `fix/reportes-dia-ba`, PR en borrador; necesita revisión independiente. Llega al local con la próxima versión de la app (0.4.61), que se publica solo con OK del dueño.
+- **Resumen:** Implementado: sí · Probado: área con control positivo · Publicado: no · Pendiente: revisión, merge y versión.
+- **Instrucciones para continuar:** revisar el diff, corregir observaciones, marcar listo y mergear con OK; después, rama `release/0.4.61` como la 0.4.60.
+
+---
+
 ## 2026-12-15 — Rango de precios «$$» en la ficha Restaurant y publicación de 0.4.60 — Claude (Claude Code, director)
 
 - **Fecha y agente:** 15/12/2026, Claude (Claude Code).
@@ -39,7 +56,7 @@
 - **Decisiones:** la ficha de Google (Perfil de Negocio) no ofrece el campo «Rango de precios» para este negocio (revisado en el editor: Acerca de, Contacto, Ubicación, Horario y Más), así que solo va en el JSON-LD. Se usa «$$» y no importes para no tener que actualizarlo con cada aumento.
 - **Cambios en base de datos o APIs:** ninguno.
 - **Pruebas realizadas y resultados:** `npx vitest run tests/seo.test.js tests/editorial-home-schema.test.js tests/home-seo-description.test.js`: 3 archivos, 37/37. Control positivo: con `seo.js` y `editorial-home.mjs` de `main` fallan 2 (la prueba nueva de `seo.test.js` y la de la ficha de portada).
-- **Estado de publicación:** rama `feat/seo-rango-precios`; al mergear a `main` corre `sahten-promo-checkout.yml` (toca `editorial-home.mjs`) y publica la web.
+- **Estado de publicación:** PR #179 mergeado (`8202607`); deploy «Checkout de promociones verificado» en verde. Verificado en vivo el 15/12: la portada y `/menu/` llevan `"priceRange":"$$"`; `/delivery-y-retiro/` es página conservada y no lo lleva. Ese merge tocó `CHANGELOG.md` y disparó un segundo «Publicar instaladores Sahten» para 0.4.60, porque el primero todavía no había creado el release.
 - **Resumen:** Implementado: priceRange · Probado: pruebas de área con control positivo · Publicado: ver PR · Pendiente: verificar en vivo el JSON-LD con «$$».
 - **Instrucciones para continuar:** tras el deploy, `curl -s https://sahten.online/ | grep -o '"priceRange":"[^"]*"'` y lo mismo en `/menu/` (las páginas de barrio solo apuntan al `@id` del restaurante).
 

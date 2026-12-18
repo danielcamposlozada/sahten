@@ -2,7 +2,8 @@
 
 ## Sin publicar
 
-- Web (SEO): la ficha del restaurante para buscadores (datos estructurados Restaurant) de la portada, `/menu/` y `/delivery-y-retiro/` declara el rango de precios «$$» (nivel medio), decisión del dueño del 15/12/2026. Va sin importes para que no quede viejo con los aumentos. La ficha de Google Maps no tiene ese campo para el negocio. En el editor del sitio, `site.seo.priceRange` se publica solo si está cargado (hasta 100 caracteres).
+- App (Reportes › Mostrador), decisión del dueño del 15/12/2026: el reporte usa el día de Buenos Aires, como el bloque «Hoy» de Inicio. Antes cortaba el día en horario UTC y un pedido de las 21:00 en adelante figuraba del día siguiente; «Hoy», «Ayer», «Esta semana», los meses y los rangos a mano también se calculaban en UTC. Los pedidos cancelados ya no suman en ventas, cantidad de pedidos ni ticket promedio; el CSV los sigue listando con su estado. Con un rango de fechas, un pedido sin fecha no cuenta (en «Todo», sí). «Ventas por hora» muestra la hora de Buenos Aires (antes un pedido de las 13:00 figuraba a las 16:00). Los botones de fecha de las pestañas de Fudo también toman el día de Buenos Aires; los datos importados de planillas no cambian. Además: «Esta semana» un domingo muestra la semana del lunes anterior (antes quedaba vacía) y la torta «Métodos de pago» del Mostrador se dibuja (antes solo se veía la leyenda).
+- Web (SEO): la ficha del restaurante para buscadores (datos estructurados Restaurant) de la portada y de `/menu/` declara el rango de precios «$$» (nivel medio), decisión del dueño del 15/12/2026; `/delivery-y-retiro/` es una página conservada y no lo lleva. Publicado el 15/12/2026. Va sin importes para que no quede viejo con los aumentos. La ficha de Google Maps no tiene ese campo para el negocio. En el editor del sitio, `site.seo.priceRange` se publica solo si está cargado (hasta 100 caracteres).
 
 ## 0.4.60
 
