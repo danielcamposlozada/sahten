@@ -60,6 +60,17 @@ export function toPublicProject(file, priceOf, quoteOf = () => ({})) {
   };
 }
 
+/**
+ * Clientes del dueño + los del equipo, por id (gana el más reciente, como los pedidos).
+ * Antes solo se copiaban si el equipo no tenía ninguno: con un cliente creado en el Mostrador,
+ * los nuevos del dueño (y sus direcciones) no llegaban nunca. Nada se borra.
+ */
+export function mergeCustomers(local = [], incoming = []) {
+  const m = new Map((local || []).map(c => [c.id, c]));
+  (incoming || []).forEach(c => { const o = m.get(c.id); if (!o || String(c.updatedAt || c.createdAt || '') >= String(o.updatedAt || o.createdAt || '')) m.set(c.id, c); });
+  return [...m.values()];
+}
+
 /** Versión pública (sin costos) → archivo local de un encargado / cajero: conserva sus pedidos y stock. */
 export function applyPublicToFile(local, pub) {
   const f = JSON.parse(JSON.stringify(local));
@@ -69,7 +80,7 @@ export function applyPublicToFile(local, pub) {
   f.catalog = { ...f.catalog, productos: pub.products, ingredientes: [], mercaderia: [], envases: [], tiers: f.catalog.tiers || [], categorias: [...new Set(pub.products.map(p => p.category).filter(Boolean))] };
   f.channels = pub.channels;
   f.costs = { ...f.costs, gastosOp: [], gastosS: [], gfMonths: {}, saleCosts: {}, pricingQuotes: {} };
-  f.sales = { ...f.sales, discounts: pub.sales.discounts || [], payments: pub.sales.payments || [], customers: f.sales.customers.length ? f.sales.customers : (pub.sales.customers || []) };
+  f.sales = { ...f.sales, discounts: pub.sales.discounts || [], payments: pub.sales.payments || [], customers: mergeCustomers(f.sales.customers, pub.sales.customers) };
   f.online = { ...f.online, menuConfig: pub.online.menuConfig || {}, tiendaConfig: pub.online.tiendaConfig || {} };
   return f;
 }
