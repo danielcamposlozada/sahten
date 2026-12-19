@@ -38,7 +38,7 @@ Si venció una compra con cupón, la pantalla de estado permite **Revisar pago y
 
 ## Efectivo o transferencia sin confundir acciones
 
-En la tienda, elegí el grupo de pago directo y luego el selector grande de dos posiciones **Efectivo / Transferencia**. Tiene controles nativos para teclado y estado visible. Mostrador mantiene los medios individuales para que también entren QR, tarjetas y otros medios configurados.
+En la tienda, «Forma de pago» es un solo grupo de opciones: **Efectivo**, **Transferencia** y **Mercado Pago** (solo los medios habilitados, siempre en ese orden). Cada opción muestra su importe y, si el beneficio está activo, el chip «10 % de descuento» (con el porcentaje configurado). Se elige con clic o con las flechas del teclado; la opción elegida tiene borde verde, fondo claro y ✓. Si hay un solo medio habilitado, se muestra como dato («Pagás con efectivo») y no como botón. La ayuda debajo nombra solo los medios con beneficio que estén habilitados. Mostrador mantiene los medios individuales para que también entren QR, tarjetas y otros medios configurados (acción 7 de la auditoría de UX, 28/11/2026).
 
 ## Verificación y límites
 
