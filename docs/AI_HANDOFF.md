@@ -29,6 +29,15 @@
 
 ---
 
+## 2026-12-19 — Versión 0.4.62 (app) — Claude (Claude Code, director)
+
+- **Fecha y agente:** 19/12/2026, Claude (Claude Code). Autorizado por el dueño («si», 19/12/2026 12:50) junto con el merge de #183.
+- **Contenido:** clientes del dueño al día en los equipos de encargado y cajero (#183); selectores de pago de la tienda (#153, #155, #158; la web ya se publicó el 19/12).
+- **Archivos:** versión 0.4.62 en `package.json`, `package-lock.json` (2), `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` y `APP_VERSION`; `CHANGELOG.md` («Sin publicar» → «0.4.62»).
+- **Para continuar:** tras publicar, verificar las firmas de `latest.json` contra los `.sig` y los instaladores. No mergear nada que toque `CHANGELOG.md`, `package.json`, `tauri.conf.json` o el workflow de release hasta que exista el release v0.4.62.
+
+---
+
 ## 2026-12-19 — Clientes del dueño al día en los equipos de caja y encargado — Claude (Claude Code, director)
 
 - **Fecha y agente:** 19/12/2026, Claude (Claude Code).
