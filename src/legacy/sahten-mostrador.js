@@ -105,13 +105,6 @@ let mostradorView = 'grid';
 try { mostradorView = localStorage.getItem('sahten-pos-view') === 'list' ? 'list' : 'grid'; } catch (e) {}
 let mostradorCategory = 'all';
 let mostradorTab = 'pedido'; // 'pedido' | 'historial'
-let _mostBannerDismissed = false;
-function mostradorDismissBanner() {
-  _mostBannerDismissed = true;
-  const banner = document.querySelector('#panel-mostrador .most-alpha-banner');
-  if (banner) banner.hidden = true;
-  document.querySelector('#panel-mostrador .most-tab.active')?.focus({preventScroll:true});
-}
 
 // Discounts
 function _loadDiscounts(){ try{ const r=localStorage.getItem('sahten_mostrador_discounts'); if(r) return JSON.parse(r); }catch(e){} return [{id:'d1',name:'10% off',type:'pct',value:10},{id:'d2',name:'Empleado',type:'pct',value:15},{id:'d3',name:'$500 off',type:'amount',value:500}]; }
@@ -146,6 +139,7 @@ function _mostEstimateValue(){const id=SAHTEN.project.session.id;if(mostradorEst
 function mostradorSetEstimate(value){mostradorEstimateProject=SAHTEN.project.session.id;mostradorEstimate=value;_renderCartTotals();}
 function _mostEstimateHtml(){return '<label for="most-estimate-minutes">Tiempo estimado (opcional)</label><div class="most-estimate-field"><input id="most-estimate-minutes" class="most-ship-input" type="number" inputmode="numeric" min="1" max="1440" step="1" placeholder="Minutos" value="'+_esc(_mostEstimateValue())+'" oninput="mostradorSetEstimate(this.value)"><span>'+ (mostradorOrderType==='delivery'?'Hasta la entrega':'Hasta estar listo para retirar')+'</span></div>';}
 let mostradorDelivery = null;     // {address, note, lat, lng, distKm, zone, out}
+let mostradorDeliveryFromCustomer = null; // {customerId, index, edited}: la dirección vino de las guardadas del cliente (edited: corregida a mano)
 let mostradorShipManual = false;
 let _mostDelMap = null, _mostAddrTimer = null, _mostAddrSugs = [], _mostAddrAbort = null, _mostAddrGeneration = 0;
 function _nextOrderNum(){ const max = SAHTEN_ORDERS.reduce((m,o)=>Math.max(m,o.num||0),0); return max+1; }
@@ -167,14 +161,10 @@ function renderMostrador() {
   const panel = document.getElementById('panel-mostrador');
   if (!panel) return;
   panel.dataset.mostTab = mostradorTab;
+  if (typeof syncBottomNav === 'function') syncBottomNav();
   // Always rebuild to ensure tab content is fresh
   panel.innerHTML = `
     <div class="most-heading">
-    <div class="most-alpha-banner" ${_mostBannerDismissed?'hidden':''}>
-      <div class="most-alpha-icon">ALPHA</div>
-      <div class="most-alpha-text"><strong>Mostrador está en modo de prueba.</strong> Sirve para armar pedidos, calcular totales, y llevar historial. Puede tener fallas. Tu feedback ayuda a mejorarlo.</div>
-      <button type="button" class="most-alpha-close" aria-label="Ocultar aviso de prueba" onclick="mostradorDismissBanner()">×</button>
-    </div>
     <div class="most-tabs">
       <button class="most-tab ${mostradorTab==='pedido'?'active':''}" onclick="mostSetTab('pedido')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
@@ -194,8 +184,24 @@ function renderMostrador() {
   if (mostradorTab === 'pedido') _renderPedidoTab();
   else if (mostradorTab === 'historial') _renderHistorialTab();
   else if (mostradorTab === 'clientes') _renderClientesTab();
+  setTimeout(_mostRevealActiveTab, 0);   // después de que se inyecte la pestaña Pedidos (sahten-menuonline.js)
+}
+// Si la fila de pestañas se desliza (celular angosto), la pestaña activa queda siempre a la vista.
+function _mostRevealActiveTab() {
+  const bar = document.querySelector('#panel-mostrador .most-tabs');
+  const t = bar && bar.querySelector('.most-tab.active');
+  if (!t || bar.scrollWidth <= bar.clientWidth + 1) return;
+  const br = bar.getBoundingClientRect(), tr = t.getBoundingClientRect(), pad = 28;
+  if (tr.left < br.left + pad) bar.scrollLeft -= br.left + pad - tr.left;
+  else if (tr.right > br.right - pad) bar.scrollLeft += tr.right - (br.right - pad);
 }
 function mostSetTab(t) { mostradorTab = t; _saveTabState('mostrador', t); renderMostrador(); }
+// Barra inferior del celular: «Pedidos» deja activa la pestaña Pedidos ('delivery', aunque su botón
+// todavía no se haya inyectado); «Mostrador» sale de Pedidos hacia Nuevo pedido y respeta las demás.
+function mostradorNavTo(target) {
+  if (target === 'pedidos') { if (mostradorTab !== 'delivery') mostSetTab('delivery'); }
+  else if (mostradorTab === 'delivery') mostSetTab('pedido');
+}
 
 // ═══════════════════════════════════════════════════════════
 // TAB: NUEVO PEDIDO
@@ -328,7 +334,7 @@ function mostradorAddToCart(pid, cardEl) {
 }
 function mostradorRemoveItem(pid) { mostradorCart = mostradorCart.filter(it=>it.productId!==pid); _renderCartItems(); _renderCartTotals(); }
 function mostradorChangeQty(pid, delta) { const p=PRODUCTS.find(p=>p.id===pid);if(delta>0&&(!p||p.recetaOnly||SAHTEN.salesAvailability.isPaused(p)))return;const it=mostradorCart.find(x=>x.productId===pid); if(!it) return; it.qty+=delta; if(it.qty<=0) mostradorRemoveItem(pid); else { _renderCartItems(); _renderCartTotals(); } }
-function mostradorClearCart() { if(!mostradorCart.length) return; SAHTEN.customerPicker.reset();mostradorCashTendered='';mostradorEstimate='';mostradorCart=[]; mostradorActiveDiscountId=null; mostradorActiveCustomerId=null; mostradorShipping=0; mostradorShipManual=false; mostradorDelivery=null; mostradorOrderType='retiro'; _renderCartExtras(); _renderCartItems(); _renderCartExtras(); _renderCartTotals(); }
+function mostradorClearCart() { if(!mostradorCart.length) return; SAHTEN.customerPicker.reset();mostradorCashTendered='';mostradorEstimate='';mostradorCart=[]; mostradorActiveDiscountId=null; mostradorActiveCustomerId=null; mostradorShipping=0; mostradorShipManual=false; mostradorDelivery=null; mostradorDeliveryFromCustomer=null; mostradorOrderType='retiro'; _renderCartExtras(); _renderCartItems(); _renderCartExtras(); _renderCartTotals(); }
 function mostradorToggleCart() { const c=document.getElementById('most-cart'); if(c) mostradorSetCartOpen(!c.classList.contains('expanded')); }
 function _mostCartIsOverlay() { return document.documentElement.dataset.orderLayout === 'overlay'; }
 function mostradorSetCartOpen(open, restoreFocus=true) {
@@ -426,7 +432,7 @@ function _renderCartExtras() {
     _mostDeliveryExtrasHtml() + _mostEstimateHtml() +
     SAHTEN.paymentChoices.html({methods:_mostPaymentOptions(),selected:mostradorActivePaymentId,percent:payPolicy.enabled&&payPolicy.channels.mostrador?payPolicy.percent:0,compact:true})+_mostCashHtml()+'<button class="btn" type="button" onclick="openPaymentManager()">Gestionar métodos de pago</button>' +
     '</div>';
-  SAHTEN.customerPicker.mount(f.querySelector('#most-customer-picker'),{list:()=>SAHTEN_CUSTOMERS,selected:()=>mostradorActiveCustomerId,select:id=>{mostradorActiveCustomerId=id;_renderCartTotals();},create:seed=>mostQuickAddClient(seed)});
+  SAHTEN.customerPicker.mount(f.querySelector('#most-customer-picker'),{list:()=>SAHTEN_CUSTOMERS,selected:()=>mostradorActiveCustomerId,select:id=>{mostradorActiveCustomerId=id;_mostAutoCustomerAddress();_renderCartTotals();},create:seed=>mostQuickAddClient(seed)});
   f.querySelectorAll('[data-payment-choice]').forEach(b=>b.addEventListener('click',()=>mostradorSetPayment(b.dataset.paymentChoice)));
   if (mostradorOrderType==='delivery' && mostradorDelivery && mostradorDelivery.lat!=null) setTimeout(_mostInitDelMap, 30);
 }
@@ -463,7 +469,7 @@ function mostradorSetShipping(v) { if(_mostTiendaCfg().deliveryV2?.active)return
 function _mostTiendaCfg(){ try { return (typeof _getTiendaConfig==='function') ? _getTiendaConfig() : {}; } catch(e){ return {}; } }
 function _mostZoneFor(lat,lng){const cfg=_mostTiendaCfg();if(cfg.deliveryV2?.active){const p=cfg.deliveryV2,zone=p.zones.find(z=>SAHTEN.core.zoneContains(p.center,z,{lat,lng}));return {zone,distKm:SAHTEN.core.haversineKm(p.center.lat,p.center.lng,lat,lng),out:!zone};} return SAHTEN.core.zoneFor(cfg,lat,lng); }
 function _mostShortAddr(d){ const a=d.address||{}; const street=[a.road||a.pedestrian||a.footway, a.house_number].filter(Boolean).join(' '); const area=a.suburb||a.neighbourhood||a.city_district||a.town||a.city||a.village||''; return [street||(d.display_name||'').split(',').slice(0,2).join(','), area].filter(Boolean).join(', '); }
-function mostradorSetOrderType(t){ mostradorOrderType=t; if(t!=='delivery'){ mostradorShipManual=false; mostradorShipping=0; } _renderCartExtras(); _renderCartTotals(); if(t==='delivery' && !mostradorDelivery) setTimeout(()=>document.getElementById('most-addr-input')?.focus(),50); }
+function mostradorSetOrderType(t){ mostradorOrderType=t; if(t!=='delivery'){ mostradorShipManual=false; mostradorShipping=0; if(mostradorDeliveryFromCustomer){ _mostDropCustomerAddress(); } } else _mostAutoCustomerAddress(false); _renderCartExtras(); _renderCartTotals(); if(t==='delivery' && !mostradorDelivery) setTimeout(()=>document.getElementById('most-addr-input')?.focus(),50); }
 function _mostDeliveryExtrasHtml(){
   const seg=['retiro','delivery'].map(k=>'<button type="button" onclick="mostradorSetOrderType(\''+k+'\')" style="flex:1;padding:6px 4px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;background:'+(mostradorOrderType===k?'var(--accent)':'transparent')+';color:'+(mostradorOrderType===k?'var(--on-accent)':'var(--ink)')+'">'+({retiro:'🛍️ Retiro',delivery:'🛵 Delivery'})[k]+'</button>').join('');
   let h='<div class="most-extras-row"><label>Tipo</label><div style="flex:1;display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--sand2)">'+seg+'</div></div>';
@@ -476,10 +482,11 @@ function _mostDeliveryExtrasHtml(){
   if(typeof sahtenOfflineNotice==='function') info+=sahtenOfflineNotice();
   if(d && d.zone){ info='<div style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:6px;flex-wrap:wrap"><span style="width:9px;height:9px;border-radius:50%;background:'+(d.zone.color||'var(--green)')+'"></span><strong>'+_esc(d.zone.name)+'</strong><span style="color:var(--muted)">· '+d.distKm.toFixed(1)+' km · '+(t.freeShip?'<span style="color:var(--green);font-weight:600">Envío gratis</span>':'$'+_fmt(d.zone.baseCost||0))+'</span></div>'; }
   else if(d && d.out){ info='<div style="font-size:11px;margin-top:6px;color:var(--red);font-weight:600">Fuera de las zonas de envío ('+d.distKm.toFixed(1)+' km). Cargá el envío a mano.</div>'; }
-  if(d && cfg.deliveryMinOrder && t.subtotal < cfg.deliveryMinOrder) info+='<div style="font-size:11px;margin-top:4px;color:var(--accent)">Pedido mínimo para delivery: $'+_fmt(cfg.deliveryMinOrder)+'</div>';
+  if(d && cfg.deliveryMinOrder && t.subtotal < cfg.deliveryMinOrder) info+='<div style="font-size:11px;margin-top:4px;color:var(--accent-text)">Pedido mínimo para delivery: $'+_fmt(cfg.deliveryMinOrder)+'</div>';
   h+='<div style="padding:4px 0 6px">' +
-    '<div style="position:relative"><input type="text" id="most-addr-input" aria-label="Dirección de entrega" autocomplete="off" placeholder="Dirección de entrega…" value="'+_esc(d?d.address:'')+'" oninput="_mostAddrInput(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();_mostPickSug(0);}" onblur="setTimeout(()=>{const b=document.getElementById(\'most-addr-sugs\');if(b)b.style.display=\'none\';},200)" style="width:100%;border:1px solid var(--border);border-radius:9px;padding:8px 10px;font-size:13px;font-family:inherit;background:var(--card,#fff);color:var(--ink);outline:none">' +
+    '<div style="position:relative"><input type="text" id="most-addr-input" aria-label="Dirección de entrega" autocomplete="off" placeholder="Dirección de entrega…" value="'+_esc(d?d.address:'')+'" oninput="_mostAddrTyped(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();_mostPickSug(0);}" onblur="setTimeout(()=>{const b=document.getElementById(\'most-addr-sugs\');if(b)b.style.display=\'none\';},200)" style="width:100%;border:1px solid var(--border);border-radius:9px;padding:8px 10px;font-size:13px;font-family:inherit;background:var(--card,#fff);color:var(--ink);outline:none">' +
     '<div id="most-addr-sugs" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:40;background:var(--card,#fff);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.15);overflow:hidden"></div></div>' +
+    _mostSavedAddressesHtml() +
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">'+['addressFloor','addressApartment'].map((key,i)=>'<label style="min-width:0">'+(i?'Departamento':'Piso')+'<input class="custom-input" style="width:100%" aria-label="'+(i?'Departamento':'Piso')+'" maxlength="30" value="'+_esc(d?.[key]||'')+'" oninput="_mostDeliveryField(\''+key+'\',this.value)"></label>').join('')+'</div><label>Referencia de entrega<input class="custom-input" aria-label="Referencia de entrega" maxlength="200" value="'+_esc(d?.deliveryReference||'')+'" oninput="_mostDeliveryField(\'deliveryReference\',this.value)"></label><label>Notas del pedido<input class="custom-input" aria-label="Notas del pedido" maxlength="1000" value="'+_esc(d?.note||'')+'" oninput="_mostDeliveryField(\'note\',this.value)"></label>' +
     '<button class="btn" id="most-addr-retry" type="button" hidden style="display:none" onclick="_mostAddrInput(document.getElementById(\'most-addr-input\').value,true)">Buscar de otra forma</button>'+(cfg.deliveryV2?.active?'':info) +
     (d&&d.lat!=null?'<div id="most-del-map" style="height:150px;border-radius:10px;overflow:hidden;margin-top:8px;border:1px solid var(--border);position:relative;z-index:1"></div><div style="font-size:10px;color:var(--muted);margin-top:3px">'+(cfg.deliveryV2?.active?'La ubicación corresponde a la dirección elegida en Buscar dirección.':'Podés mover el pin para ajustar la ubicación.')+'</div>':'') +
@@ -487,8 +494,54 @@ function _mostDeliveryExtrasHtml(){
     (cfg.deliveryV2?.active?'':'<div class="most-extras-row"><label for="most-ship-val">Envío</label><input type="number" class="most-ship-input" id="most-ship-val" min="0" step="1" placeholder="'+(t.shipping||t.freeShip?'Auto: $'+_fmt(t.shipping):'0')+'" value="'+(mostradorShipManual?(mostradorShipping||0):'')+'" oninput="mostradorSetShipping(this.value)"></div>');
   return h;
 }
+// Direcciones guardadas del cliente asignado (principal primero).
+function _mostCustomerSaved(){const c=SAHTEN_CUSTOMERS.find(x=>x.id===mostradorActiveCustomerId);return c?SAHTEN.core.customerSavedAddresses(c):[];}
+function _mostSavedAddressesHtml(){
+  const saved=_mostCustomerSaved(); if(!saved.length) return '';
+  const m=mostradorDeliveryFromCustomer,cur=m&&!m.edited&&m.customerId===mostradorActiveCustomerId?m.index:-1;
+  if(saved.length<2&&cur>=0) return '';
+  return '<div class="most-saved-addresses" role="group" aria-label="Direcciones guardadas del cliente" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:12px"><span style="color:var(--muted)">Direcciones guardadas:</span>'+
+    saved.map((a,i)=>'<button type="button" class="btn most-saved-address" data-saved-address="'+i+'" aria-pressed="'+(i===cur)+'" onclick="_mostUseCustomerAddress('+i+')" style="min-height:36px;font-size:12px'+(i===cur?';border-color:var(--accent);font-weight:700':'')+'">'+_esc(a.label+(a.floor?' · '+a.floor:'')+(a.isPrimary?' · Principal':''))+'</button>').join('')+
+    (cur>=0?'<button type="button" class="btn most-other-address" onclick="_mostOtherAddress()" style="min-height:36px;font-size:12px">Otra dirección</button>':'')+'</div>';
+}
+// Carga una dirección guardada y la valida con el buscador; el envío se calcula igual que con una escrita a mano.
+function _mostUseCustomerAddress(i){
+  const saved=_mostCustomerSaved()[i]; if(!saved) return;
+  mostradorDelivery=SAHTEN.core.deliveryFromSavedAddress(saved,mostradorDelivery);
+  mostradorDeliveryFromCustomer={customerId:mostradorActiveCustomerId,index:i,edited:false};
+  mostradorShipManual=false; mostradorShipping=0;
+  _renderCartExtras(); _renderCartTotals(); _mostFocusAddressIfLost();
+  _mostAddrInput(saved.query,false,{autoPick:saved.query});
+}
+function _mostOtherAddress(){
+  const note=mostradorDelivery?.note||'';
+  mostradorDelivery=note?{address:'',note,lat:null,lng:null,zone:null}:null; mostradorDeliveryFromCustomer=null; mostradorShipManual=false; mostradorShipping=0;
+  _renderCartExtras(); _renderCartTotals(); setTimeout(()=>document.getElementById('most-addr-input')?.focus(),30);
+}
+// Al cambiar de cliente: la dirección cargada del cliente anterior se borra; una escrita a mano no se pisa.
+function _mostAutoCustomerAddress(render=true){
+  if(mostradorOrderType!=='delivery') return;
+  const auto=mostradorDeliveryFromCustomer;
+  if(auto&&auto.customerId===mostradorActiveCustomerId) return;
+  if(auto) _mostDropCustomerAddress();
+  else if(mostradorDelivery?.address){ if(render&&mostradorActiveCustomerId&&_mostCustomerSaved().length){ _renderCartExtras(); _mostFocusAddressIfLost(); } return; }
+  if(_mostCustomerSaved().length){ if(render) _mostUseCustomerAddress(0); else { const saved=_mostCustomerSaved()[0]; mostradorDelivery=SAHTEN.core.deliveryFromSavedAddress(saved,mostradorDelivery); mostradorDeliveryFromCustomer={customerId:mostradorActiveCustomerId,index:0,edited:false}; setTimeout(()=>{ if(mostradorDeliveryFromCustomer?.customerId===mostradorActiveCustomerId&&mostradorDelivery?.address===saved.query) _mostAddrInput(saved.query,false,{autoPick:saved.query}); },0); } }
+  else if(auto&&render) _mostRenderExtrasKeepFocus();
+}
+// Corregir a mano la dirección cargada sigue siendo la del cliente: si se cambia de cliente, se borra igual.
+function _mostAddrTyped(v){ if(mostradorDeliveryFromCustomer){ mostradorDeliveryFromCustomer.edited=true; document.querySelectorAll('.most-saved-address[aria-pressed="true"]').forEach(b=>{b.setAttribute('aria-pressed','false');b.style.borderColor='';b.style.fontWeight='';}); } _mostAddrInput(v); }
+// Borra la dirección, el piso y la referencia que vinieron del cliente; la nota del pedido queda.
+function _mostDropCustomerAddress(){ const note=mostradorDelivery?.note||''; mostradorDelivery=note?{address:'',note,lat:null,lng:null,zone:null}:null; mostradorDeliveryFromCustomer=null; mostradorShipManual=false; mostradorShipping=0; }
+// Al re-armar los extras desde el selector de clientes el foco queda en la nada: pasa a la dirección.
+function _mostFocusAddressIfLost(){ const a=document.activeElement; if(!a||a===document.body||!a.isConnected) document.getElementById('most-addr-input')?.focus(); }
+// Redibuja los extras sin sacar el foco de donde se está escribiendo (por ejemplo, el buscador de clientes).
+function _mostRenderExtrasKeepFocus(){
+  const a=document.activeElement,id=a&&a.id,start=a&&a.selectionStart,end=a&&a.selectionEnd;
+  _renderCartExtras();
+  if(id){const n=document.getElementById(id);if(n&&n!==document.activeElement){n.focus();try{if(start!=null)n.setSelectionRange(start,end);}catch(e){}}}
+}
 function _mostAddressFallback(visible){const b=document.getElementById('most-addr-retry');if(b){b.hidden=!visible;b.style.display=visible?'inline-flex':'none';}}
-function _mostAddrInput(v,explicit=false){
+function _mostAddrInput(v,explicit=false,opts={}){
   clearTimeout(_mostAddrTimer);
   if(_mostAddrAbort)_mostAddrAbort.abort();_mostAddrAbort=new AbortController();
   const signal=_mostAddrAbort.signal,generation=++_mostAddrGeneration,project=SAHTEN.project?.session.id;
@@ -510,11 +563,14 @@ function _mostAddrInput(v,explicit=false){
       const data=!explicit?await SAHTEN.delivery.client.suggest(v,cfg.deliveryV2?.center||{lat,lng},{signal}):cfg.deliveryV2?.active?await SAHTEN.delivery.client.geocode(v):await (await fetch('https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&countrycodes=ar&accept-language=es&viewbox='+vb+'&q='+encodeURIComponent(v))).json();
       if(generation!==_mostAddrGeneration||project!==SAHTEN.project?.session.id||document.getElementById('most-addr-input')?.value!==v) return;
       _mostAddrSugs=(data||[]).map(x=>({label:_mostShortAddr(x),full:x.display_name,lat:+x.lat,lng:+x.lon}));
+      // Dirección guardada del cliente: si una sola sugerencia coincide en calle y altura, se toma sola.
+      if(opts.autoPick){const exact=SAHTEN.core.exactSuggestionIndex(opts.autoPick,_mostAddrSugs);if(exact>=0){_mostPickSug(exact);return;}}
       const b=document.getElementById('most-addr-sugs'); if(!b) return;
       if(!_mostAddrSugs.length){ b.innerHTML='<div style="padding:10px 12px;font-size:12px;color:var(--muted)">Agregá la localidad o probá otra búsqueda.</div>'; b.style.display='block'; _mostAddressFallback(true); return; }
       b.innerHTML=_mostAddrSugs.map((s,i)=>{ const z=_mostZoneFor(s.lat,s.lng); return '<div onmousedown="_mostPickSug('+i+')" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px;align-items:center" onmouseover="this.style.background=\'var(--sand)\'" onmouseout="this.style.background=\'\'"><div style="min-width:0"><div style="font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_esc(s.label)+'</div><div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_esc(s.full)+'</div></div><div style="font-size:11px;font-weight:600;white-space:nowrap;color:'+(z.zone?'var(--green)':'var(--red)')+'">'+(z.zone?'$'+_fmt(z.zone.baseCost||0):'Fuera')+'</div></div>'; }).join('');
       b.style.display='block';
       if(data.some(x=>x.provider==='georef'))b.innerHTML+='<div style="padding:5px 12px;font-size:10px;color:var(--muted)">Direcciones: Georef · Revisá calle, altura y localidad.</div>';
+      else if(data.some(x=>x.provider==='osm'))b.innerHTML+='<div style="padding:5px 12px;font-size:10px;color:var(--muted)">Direcciones: © OpenStreetMap · Revisá calle, altura y localidad.</div>';
     }catch(e){if(e.name==='AbortError'||generation!==_mostAddrGeneration||project!==SAHTEN.project?.session.id)return;_mostAddressFallback(true);const b=document.getElementById('most-addr-sugs'); if(b){ b.innerHTML='<div style="padding:10px 12px;font-size:12px;color:var(--muted)">'+_esc(e.message||'No se pudo buscar la dirección. Reintentá o elegí retiro.')+'</div>'; b.style.display='block'; } }
   },explicit?0:350);
 }
@@ -646,7 +702,7 @@ async function mostradorCheckout() {
   SAHTEN.receipts.enqueue(order,{origin:'local'});
   // Reset cart
   mostradorCashTendered=''; mostradorEstimate=''; mostradorCart = []; mostradorActiveDiscountId = null; mostradorActiveCustomerId = null; mostradorActivePaymentId = null; mostradorShipping = 0;
-  mostradorShipManual = false; mostradorDelivery = null; mostradorOrderType = 'retiro';
+  mostradorShipManual = false; mostradorDelivery = null; mostradorDeliveryFromCustomer = null; mostradorOrderType = 'retiro';
   // El pedido creado entra en la misma cola operativa que los de la web.
   _posToast('Orden #' + String(order.num).padStart(4,'0') + ' creada · $' + _fmt(order.total));
   mostSetTab('online');
@@ -683,7 +739,7 @@ function _renderOrderCard(o) {
   const dateStr = date.toLocaleDateString('es-AR',{day:'2-digit',month:'short'}) + ' ' + date.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
   const itemsSummary = o.items.slice(0,3).map(it => it.qty + '× ' + it.name).join(', ') + (o.items.length > 3 ? ' +' + (o.items.length-3) + ' más' : '');
   return '<div class="hist-card" onclick="openOrderDetail(\''+o.id+'\')">' +
-    '<div class="hist-card-top"><div class="hist-card-num">#'+String(o.num).padStart(4,'0')+'</div>'+(o.source==='delivery'?'<span style="background:rgba(242,140,0,0.12);color:#F28C00;font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px">🛵 Delivery</span>':o.source==='pickup'?'<span style="background:rgba(35,83,40,0.1);color:var(--primary);font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px">🏠 Tienda Online</span>':'')+'<span class="hist-status hist-status-'+s.cls+'">'+s.icon+' '+s.label+'</span><button type="button" class="hist-act-btn hist-print-kitchen" onclick="event.stopPropagation();printComanda(\''+o.id+'\')" title="Imprimir comanda" aria-label="Imprimir comanda">🖨</button></div>' +
+    '<div class="hist-card-top"><div class="hist-card-num">#'+String(o.num).padStart(4,'0')+'</div>'+(o.source==='delivery'?'<span style="background:rgba(242,140,0,0.12);color:var(--accent-text);font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px">🛵 Delivery</span>':o.source==='pickup'?'<span style="background:rgba(35,83,40,0.1);color:var(--primary);font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px">🏠 Tienda Online</span>':'')+'<span class="hist-status hist-status-'+s.cls+'">'+s.icon+' '+s.label+'</span><button type="button" class="hist-act-btn hist-print-kitchen" onclick="event.stopPropagation();printComanda(\''+o.id+'\')" title="Imprimir comanda" aria-label="Imprimir comanda">🖨</button></div>' +
     '<div class="hist-card-meta"><span>'+dateStr+'</span><span>'+_esc(o.customerName||'Consumidor Final')+'</span></div>' +
     '<div class="hist-card-items">'+_esc(itemsSummary)+'</div>' +
     (o.stockDeducted?'<div style="font-size:10px;color:var(--green);font-weight:600;margin-top:4px">📦 Stock descontado</div>':'') +
@@ -733,7 +789,7 @@ function openOrderDetail(orderId) {
     '<div class="modal-header"><div class="modal-title">Orden #'+String(o.num).padStart(4,'0')+'</div><button class="modal-close" onclick="this.closest(\'.modal-overlay\').remove()">×</button></div>' +
     '<div class="modal-body">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">' +
-    '<div><div style="font-size:12px;color:var(--muted)">'+dateStr+'</div><div style="font-size:14px;font-weight:600;margin-top:4px">'+_esc(o.customerName||'Consumidor Final')+'</div>'+(o.customerPhone?'<div style="font-size:12px;color:var(--muted);margin-top:2px">📞 '+_esc(o.customerPhone)+'</div>':'')+(o.customerEmail?'<div style="font-size:12px;color:var(--muted);margin-top:1px">✉️ '+_esc(o.customerEmail)+'</div>':'')+(o.address&&o.source==='delivery'?'<div style="font-size:12px;color:var(--muted);margin-top:1px">📍 '+SAHTEN.orderDetails.deliveryAddressLines(o).map(_esc).join('<br>')+'</div>':'')+(o.source==='delivery'?'<span style="display:inline-block;margin-top:4px;background:rgba(242,140,0,0.12);color:#F28C00;font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px">🛵 Delivery</span>':o.source==='pickup'?'<span style="display:inline-block;margin-top:4px;background:rgba(35,83,40,0.1);color:var(--primary);font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px">🏠 Tienda Online</span>':'')+'</div>' +
+    '<div><div style="font-size:12px;color:var(--muted)">'+dateStr+'</div><div style="font-size:14px;font-weight:600;margin-top:4px">'+_esc(o.customerName||'Consumidor Final')+'</div>'+(o.customerPhone?'<div style="font-size:12px;color:var(--muted);margin-top:2px">📞 '+_esc(o.customerPhone)+'</div>':'')+(o.customerEmail?'<div style="font-size:12px;color:var(--muted);margin-top:1px">✉️ '+_esc(o.customerEmail)+'</div>':'')+(o.address&&o.source==='delivery'?'<div style="font-size:12px;color:var(--muted);margin-top:1px">📍 '+SAHTEN.orderDetails.deliveryAddressLines(o).map(_esc).join('<br>')+'</div>':'')+(o.source==='delivery'?'<span style="display:inline-block;margin-top:4px;background:rgba(242,140,0,0.12);color:var(--accent-text);font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px">🛵 Delivery</span>':o.source==='pickup'?'<span style="display:inline-block;margin-top:4px;background:rgba(35,83,40,0.1);color:var(--primary);font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px">🏠 Tienda Online</span>':'')+'</div>' +
     '<select class="most-disc-select" style="width:auto" aria-label="Estado del pedido" data-order-status="'+_esc(o.id)+'">' +
     (window.SAHTEN.orderWorkflow.allowedStatuses(o).map(value => '<option value="'+value+'" '+(o.status===value?'selected':'')+'>'+_esc(window.SAHTEN.orderWorkflow.onlineStatusLabel({...o,status:value}))+'</option>').join('')) + '</select></div>' +
     (SAHTEN.orderActions.label(o)?'<p>'+_esc(SAHTEN.orderActions.label(o))+'</p>':'') +
@@ -773,7 +829,7 @@ async function orderReopen(orderId) {
   mostradorShipping = o.shipping||0; mostradorActivePaymentId = o.paymentId;
   mostradorOrderType = o.orderType || (o.source==='delivery' ? 'delivery' : 'retiro');
   mostradorDelivery = (mostradorOrderType==='delivery' && o.lat!=null) ? (()=>{ const z=_mostZoneFor(o.lat,o.lng); return {...SAHTEN.orderDetails.deliveryDetails(o),address:o.address||'',note:o.notes||'',lat:o.lat,lng:o.lng,distKm:z.distKm,zone:z.zone,out:!!z.out}; })() : (mostradorOrderType==='delivery' ? {...SAHTEN.orderDetails.deliveryDetails(o),address:o.address||'',note:o.notes||'',lat:null,lng:null,distKm:0,zone:null,out:false} : null);
-  mostradorShipManual = mostradorOrderType==='delivery';
+  mostradorShipManual = mostradorOrderType==='delivery'; mostradorDeliveryFromCustomer = null;
   if (o.stockDeducted) orderRestoreStock(orderId, true);
   SAHTEN_ORDERS = SAHTEN_ORDERS.filter(x=>x.id!==orderId); _saveOrders();
   document.getElementById('order-detail-overlay')?.remove();
@@ -1000,7 +1056,10 @@ async function payDelete(id){const p=MOSTRADOR_PAYMENTS.find(x=>x.id===id);if(!p
 // ═══════════════════════════════════════════════════════════
 function _esc(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
 function _fmt(n){return Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:2});}
-function _posToast(msg){const t=document.createElement('div');t.style.cssText='position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--primary);color:white;padding:12px 22px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.25);z-index:10000;opacity:0;transition:opacity 0.2s,transform 0.2s;display:flex;align-items:center;gap:10px';t.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> '+msg;document.body.appendChild(t);requestAnimationFrame(()=>{t.style.opacity='1';});setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(-50%) translateY(8px)';setTimeout(()=>t.remove(),250);},2800);}
+// Aviso breve de confirmación. Usa sahtenToast (src/ui/dialog.js): misma pila y posición que los demás avisos
+// (por encima de la barra inferior y de «Ver pedido», .st-host en sahten-ui.css) y se anuncia (role="status").
+// Conserva el texto, la duración (2,8 s) y el aspecto (verde con tilde, clase .pos). Sin valor de retorno, como antes.
+function _posToast(msg){if(typeof window.sahtenToast==='function'){const t=window.sahtenToast(String(msg),{kind:'pos',ms:2800});if(t&&t.insertAdjacentHTML)t.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>');return;}const t=document.createElement('div');t.style.cssText='position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--primary);color:white;padding:12px 22px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,0.25);z-index:10000;opacity:0;transition:opacity 0.2s,transform 0.2s;display:flex;align-items:center;gap:10px';t.setAttribute('role','status');t.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> '+msg;document.body.appendChild(t);requestAnimationFrame(()=>{t.style.opacity='1';});setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(-50%) translateY(8px)';setTimeout(()=>t.remove(),250);},2800);}
 
 // ═══════════════════════════════════════════════════════════
 // INIT
@@ -1008,7 +1067,7 @@ function _posToast(msg){const t=document.createElement('div');t.style.cssText='p
 (function(){
   function patch(){
     if(window._mostradorShowPanelPatched) return;
-    SAHTEN.events.onPanelShow('mostrador',()=>{ _mostBannerDismissed=false; setTimeout(renderMostrador,30); });
+    SAHTEN.events.onPanelShow('mostrador',()=>{ setTimeout(renderMostrador,30); });
     window._mostradorShowPanelPatched=true;
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',patch); else patch();
@@ -1077,13 +1136,14 @@ function mostQuickAddClientSave() {
   _saveCustomers();
   mostradorActiveCustomerId = id;
   mostQuickAddClientClose();
+  _mostAutoCustomerAddress(false);
   _renderCartExtras();
   _posToast('Cliente "' + (name || phone) + '" creado y asignado');
 }
 
 // Expose everything
 Object.assign(window, {
-  renderMostrador, mostSetTab, mostradorDismissBanner, mostradorOnSearch, mostradorSetCategory,
+  renderMostrador, mostSetTab, mostradorNavTo, mostradorOnSearch, mostradorSetCategory,
   mostradorAddToCart, mostradorRemoveItem, mostradorChangeQty, mostradorClearCart, mostradorToggleCart,
   mostradorSetDiscount, mostradorSetPayment, mostradorSetShipping, mostradorCheckout,
   openDiscountManager, discAddNew, discEdit, discDelete,

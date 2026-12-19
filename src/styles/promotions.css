@@ -39,6 +39,7 @@
 .promo-overview-status{font-size:11px;font-weight:700;border:1px solid var(--border);border-radius:20px;padding:4px 7px}
 .promo-overview-status.is-active{color:#18713b;border-color:#1c804b}
 .promo-overview-status.is-pending,.promo-overview-status.is-scheduled{color:#995b0b;border-color:#ba821e}
+[data-theme="dark"] .promo-overview-status.is-pending,[data-theme="dark"] .promo-overview-status.is-scheduled{color:var(--accent-text)}
 .promo-overview-card strong{font-size:16px;line-height:1.2}
 .promo-overview-detail{font-size:12px;color:var(--ink);line-height:1.35}
 .promo-overview-foot{font-size:11px;color:var(--muted);margin-top:auto}

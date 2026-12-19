@@ -16,6 +16,8 @@ export function installNav(w = window) {
     e.preventDefault();
     if (typeof w.closeDrawer === 'function') w.closeDrawer();
     if (typeof w.showPanel === 'function') w.showPanel(el.dataset.panel);
+    // Barra inferior: «Mostrador» y «Pedidos» abren el mismo panel en pestañas distintas (sin ruta propia)
+    if (el.dataset.mostNav && w.currentPanel === 'mostrador' && typeof w.mostradorNavTo === 'function') w.mostradorNavTo(el.dataset.mostNav);
   });
 
   // «Saltar al contenido» (teclado / lector de pantalla) sin tocar la URL de la app

@@ -14,7 +14,7 @@ export function sahtenAsk(message, defaultValue = '', { multiline = false, confi
     input.value = defaultValue == null ? '' : String(defaultValue);
     input.style.cssText = 'width:100%;box-sizing:border-box;border:1.5px solid var(--border,#e2ddd5);border-radius:10px;padding:10px 12px;font:inherit;background:var(--sand,#f7f4ef);color:inherit;outline:none';
     const row = d.createElement('div'); row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;margin-top:16px';
-    const mk = (txt, primary) => { const b = d.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'border-radius:10px;padding:9px 18px;font:inherit;font-weight:700;cursor:pointer;border:1.5px solid ' + (primary ? 'var(--accent,#F28C00)' : 'var(--border,#e2ddd5)') + ';background:' + (primary ? 'var(--accent,#F28C00)' : 'transparent') + ';color:' + (primary ? '#fff' : 'inherit'); return b; };
+    const mk = (txt, primary) => { const b = d.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'border-radius:10px;padding:9px 18px;font:inherit;font-weight:700;cursor:pointer;border:1.5px solid ' + (primary ? 'var(--accent,#F28C00)' : 'var(--border,#e2ddd5)') + ';background:' + (primary ? 'var(--accent,#F28C00)' : 'transparent') + ';color:' + (primary ? 'var(--on-accent,#1c1c1e)' : 'inherit'); return b; };
     const no = mk('Cancelar', false), ok = mk(confirmLabel, true);
     const done = v => { ov.remove(); resolve(v); };
     no.onclick = () => done(null); ok.onclick = () => done(input.value);

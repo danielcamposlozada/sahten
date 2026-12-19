@@ -8,7 +8,13 @@ on:
       - "scripts/deploy/indexnow.mjs"
       - "scripts/deploy/editorial-home.mjs"
       - "scripts/deploy/editorial-shell.mjs"
+      - "scripts/deploy/barrios-pages.mjs"
+      - "scripts/deploy/barrios-data.mjs"
+      - "scripts/deploy/barrios-geo.json"
+      - "scripts/deploy/verify-live-barrios.mjs"
+      - "scripts/deploy/production-source.mjs"
       - "src/online/editorial-state.js"
+      - "scripts/deploy/editorial-hero.mjs"
       - "src/online/storefront.js"
       - "src/online/web/**"
       - "src/online/publish.js"
@@ -22,7 +28,13 @@ on:
       - "scripts/deploy/indexnow.mjs"
       - "scripts/deploy/editorial-home.mjs"
       - "scripts/deploy/editorial-shell.mjs"
+      - "scripts/deploy/barrios-pages.mjs"
+      - "scripts/deploy/barrios-data.mjs"
+      - "scripts/deploy/barrios-geo.json"
+      - "scripts/deploy/verify-live-barrios.mjs"
+      - "scripts/deploy/production-source.mjs"
       - "src/online/editorial-state.js"
+      - "scripts/deploy/editorial-hero.mjs"
       - "src/online/storefront.js"
       - "src/online/web/**"
       - "src/online/publish.js"
@@ -56,6 +68,25 @@ jobs:
       - run: npm run check:versions
       - run: npm test
       - run: npm run build
+      - name: Leer la producción de origen en Cloudflare
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || '897988dca067b1fdc6daf228fce49ab7' }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CF_TOKEN" || -z "$CF_ACCOUNT" ]]; then
+            echo "::error::Cloudflare no está autorizado: no se puede leer la producción de origen."
+            exit 1
+          fi
+          curl --fail --silent --show-error -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/pages/projects/sahten-menu" > "$RUNNER_TEMP/sahten-project.json"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const {productionSourceFromProject}=await import('./scripts/deploy/production-source.mjs');
+          const {id,url}=productionSourceFromProject(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/sahten-project.json','utf8')));
+          fs.appendFileSync(process.env.GITHUB_ENV,'SAHTEN_SOURCE_DEPLOYMENT_ID='+id+'\nSAHTEN_SOURCE_URL='+url+'\n');
+          console.log('Producción de origen: '+id);
+          NODE
+          rm -f "$RUNNER_TEMP/sahten-project.json"
       - name: Preservar portada, fotos y preparar checkout con promociones
         run: node scripts/deploy/sahten-safe-promo-checkout.mjs
       - name: Revisar integridad del paquete antes de publicación
@@ -64,7 +95,8 @@ jobs:
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
           const r=JSON.parse(fs.readFileSync('sahten-promo-export/_deployment-report.json','utf8'));
-          assert.equal(r.sourceDeploymentId,'9dd85d7a-6f79-44e6-8be4-e7da432d0523');
+          assert.equal(r.sourceDeploymentId,process.env.SAHTEN_SOURCE_DEPLOYMENT_ID);
+          assert.match(r.sourceDeploymentId,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
           assert.match(r.analyticsMeasurementId,/^G-[A-Z0-9]+$/);
           assert.ok(r.products>0);
           assert.equal(r.catalogPreserved,true);
@@ -100,6 +132,23 @@ jobs:
             assert.ok(rendered.includes(page==='pedir'?'data-editorial-cart-count':'data-editorial-cart-storage'),file);
           }
           assert.ok(!home.includes('noindex'));
+          // Páginas de barrio, 404 real y redirecciones 301 (docs/SEO-GEO-AEO.md, «Páginas de barrio»).
+          const {BARRIO_SLUGS,barrioPageProblems}=await import('./scripts/deploy/barrios-pages.mjs');
+          assert.deepEqual(r.barrioPages,BARRIO_SLUGS);
+          const sitemap=fs.readFileSync('sahten-promo-export/sitemap.xml','utf8');
+          for(const slug of BARRIO_SLUGS){
+            const file='sahten-promo-export/delivery-y-retiro/'+slug+'/index.html',rendered=fs.readFileSync(file,'utf8');
+            assert.ok(rendered.includes('data-editorial-shell="barrio"')&&rendered.includes('data-barrio="'+slug+'"'),file);
+            assert.ok(rendered.includes('href="../../pedir/"'),file);
+            assert.deepEqual(barrioPageProblems(rendered),[],file);
+            assert.ok(sitemap.includes('<loc>https://sahten.online/delivery-y-retiro/'+slug+'/</loc>'),'sitemap '+slug);
+          }
+          assert.ok(fs.readFileSync('sahten-promo-export/delivery-y-retiro/index.html','utf8').includes('data-barrios-madre'));
+          const notFound=fs.readFileSync('sahten-promo-export/404.html','utf8');
+          assert.ok(notFound.includes('name="robots" content="noindex"')&&notFound.includes('href="/editorial/'));
+          const redirects=fs.readFileSync('sahten-promo-export/_redirects','utf8');
+          assert.match(redirects,/^\/delivery\/ \/delivery-y-retiro\/ 301$/m);
+          assert.match(redirects,/^\/historia\/ \/nuestra-historia\/ 301$/m);
           assert.ok(html.includes('data-upsell-consult'));
           assert.ok(html.includes('upsell-offer'));
           console.log('Safe checkout verified: '+r.products+' products, live commercial state preserved');
@@ -192,10 +241,15 @@ jobs:
             const html=await response.text();
             if(!response.ok||!html.includes('data-editorial-shell="'+page+'"')||!html.includes('data-editorial-menu')||!html.includes(page==='pedir'?'function parseStorefrontCart':'data-editorial-cart-storage'))throw new Error('No se verificó '+url.pathname);
             if(analyticsMeasurementId&&!html.includes('data-measurement-id="'+analyticsMeasurementId+'"'))throw new Error('No se verificó GA4 en '+url.pathname);
+            if(page==='home'&&(html.match(/id="restaurant-schema"/g)||[]).length!==1)throw new Error('La portada publicada no tiene exactamente una ficha Restaurant (id="restaurant-schema")');
           }));
+          // Páginas de barrio con su H1, 404 real, redirecciones 301 (con anti-caché) y bloque de barrios en la página madre.
+          // Lógica con pruebas en tests/verify-live-barrios.test.js; sin dependencias (este job no corre npm ci).
+          const {verifyLiveBarrios}=await import('./scripts/deploy/verify-live-barrios.mjs');
+          await verifyLiveBarrios({verify:process.env.GITHUB_RUN_ID});
           NODE
               then
-                echo "Producción confirmada: seis páginas actualizadas, catálogo íntegro y checkout disponible."
+                echo "Producción confirmada: seis páginas actualizadas, siete páginas de barrio, 404 y redirecciones; catálogo íntegro y checkout disponible."
                 exit 0
               fi
             fi

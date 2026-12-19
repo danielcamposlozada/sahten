@@ -41,7 +41,7 @@
       <div class="nav-section">Inicio</div>
       <a class="nav-item active" href="#/dashboard" data-panel="dashboard" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Dashboard</span></a>
       <div class="nav-section">Vender</div>
-      <a class="nav-item" href="#/mostrador" data-panel="mostrador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><span>Mostrador</span><span class="nav-badge">Alpha</span></a>
+      <a class="nav-item" href="#/mostrador" data-panel="mostrador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><span>Mostrador</span></a>
       <a class="nav-item" href="#/menuonline" data-panel="menuonline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg><span>Tienda online</span></a>
       <a class="nav-item" href="#/promociones" data-panel="promociones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12 12 2h9a1 1 0 0 1 1 1v9L12 22 2 12Z"/><circle cx="17" cy="7" r="1.5"/></svg><span>Promociones</span></a>
       <div class="nav-section">Producir</div>
@@ -66,28 +66,28 @@
     <div class="sidebar-footer">
       <div class="usd-widget">
         <div class="usd-label">USD $</div>
-        <div style="font-family:'DM Mono',monospace;font-size:18px;color:var(--accent)">$<input class="usd-input" id="usd-rate" type="number" value="1200" oninput="SAHTEN.setSetting('usdRate',this.value);const mv=document.getElementById('usd-rate-mobile');const dv=document.getElementById('usd-rate-drawer');if(mv)mv.value=this.value;if(dv)dv.value=this.value;recalcAll()"></div>
+        <div style="font-family:'DM Mono',monospace;font-size:18px;color:var(--accent-text-on-primary)">$<input class="usd-input" id="usd-rate" type="number" value="1200" oninput="SAHTEN.setSetting('usdRate',this.value);const mv=document.getElementById('usd-rate-mobile');const dv=document.getElementById('usd-rate-drawer');if(mv)mv.value=this.value;if(dv)dv.value=this.value;recalcAll()"></div>
       </div>
     </div>
   </aside>
 
   <!-- BOTTOM NAV (mobile only) -->
   <nav class="bottom-nav" id="bottom-nav" aria-label="Navegación principal">
-    <button class="bottom-nav-item active" id="bn-dashboard" data-panel="dashboard">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-      <span>Inicio</span>
+    <button class="bottom-nav-item" id="bn-mostrador" data-panel="mostrador" data-most-nav="venta">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+      <span>Mostrador</span>
     </button>
-    <button class="bottom-nav-item" id="bn-productos" data-panel="productos">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-      <span>Productos</span>
+    <button class="bottom-nav-item" id="bn-pedidos" data-panel="mostrador" data-most-nav="pedidos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6v4H9z"/><path d="M15 5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3"/><path d="M9 12h6M9 16h4"/></svg>
+      <span>Pedidos</span>
     </button>
-    <button class="bottom-nav-item" id="bn-ingredientes" data-panel="ingredientes">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a10 10 0 0 1 10 10H2A10 10 0 0 1 12 2z"/><path d="M12 12v10"/><path d="M2 12h20"/></svg>
-      <span>Ingredientes</span>
+    <button class="bottom-nav-item" id="bn-stock" data-panel="stock">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+      <span>Stock</span>
     </button>
-    <button class="bottom-nav-item" id="bn-proyeccion" data-panel="proyeccion">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-      <span>Proyección</span>
+    <button class="bottom-nav-item" id="bn-reportes" data-panel="reportes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+      <span>Reportes</span>
     </button>
     <button class="bottom-nav-more" id="bn-more" onclick="toggleDrawer()" aria-haspopup="dialog" aria-label="Más secciones">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
@@ -263,6 +263,11 @@
     <div class="content" id="main-content" role="main" tabindex="-1">
       <!-- DASHBOARD -->
       <div id="panel-dashboard" class="panel active">
+        <section id="dash-today" class="dash-today" aria-labelledby="dash-today-title">
+          <h2 id="dash-today-title" class="dash-today-title">Hoy</h2>
+          <dl class="kpi-grid dash-today-grid" id="dash-today-kpis"></dl>
+          <p class="dash-today-empty" id="dash-today-empty" hidden>Todavía no hay pedidos hoy.</p>
+        </section>
         <div class="kpi-grid" id="dash-kpis"></div>
         <!-- PROYECCIÓN ACTIVA en dashboard -->
         <div id="dash-proj-banner" style="display:none;margin-bottom:18px"></div>
@@ -1036,10 +1041,10 @@
             <div style="font-size:12px;color:var(--muted)">Se suma al precio <strong>después</strong> del sobrecargo por canal. Útil para comisiones de personal, promotores o ajustes de temporada.</div>
           </div>
           <div style="margin-top:10px;background:rgba(242,140,0,0.07);border:1px solid rgba(242,140,0,0.25);border-radius:8px;padding:10px 14px">
-            <div style="font-size: 12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px">✦ Cómo se aplica esta comisión</div>
+            <div style="font-size: 12px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px">✦ Cómo se aplica esta comisión</div>
             <div style="font-size: 12px;color:var(--ink);line-height:1.6">
-              <strong>Mostrador:</strong> (Costo × Tier × Sobrecargo%) × <span style="color:var(--accent);font-weight:700">(1 + Com. venta%)</span> = Precio final<br>
-              <strong>Delivery:</strong> (Precio mostrador × Sobrecargo canal%) × <span style="color:var(--accent);font-weight:700">(1 + Com. venta%)</span> = Cobrado al cliente<br>
+              <strong>Mostrador:</strong> (Costo × Tier × Sobrecargo%) × <span style="color:var(--accent-text);font-weight:700">(1 + Com. venta%)</span> = Precio final<br>
+              <strong>Delivery:</strong> (Precio mostrador × Sobrecargo canal%) × <span style="color:var(--accent-text);font-weight:700">(1 + Com. venta%)</span> = Cobrado al cliente<br>
               <span style="font-size: 12px;color:var(--muted)">Este porcentaje está incluido en todos los precios marcados en naranja en Canales de Venta, Menú y Proyección.</span>
             </div>
           </div>
@@ -1424,7 +1429,7 @@
           <div class="wk-h3">Semáforo de margen</div>
           <div class="wk-semaforo">
             <div class="wk-sem-item" style="background:#d6eed7;border-color:var(--primary)"><strong style="color:var(--primary)">🟢 Verde</strong><div style="font-size:12px;color:var(--primary)">Margen ≥ 45%</div></div>
-            <div class="wk-sem-item" style="background:#fef9e7;border-color:var(--accent)"><strong style="color:var(--accent)">🟡 Amarillo</strong><div style="font-size:12px;color:var(--accent)">30% – 45%</div></div>
+            <div class="wk-sem-item" style="background:#fef9e7;border-color:var(--accent)"><strong style="color:var(--accent-text)">🟡 Amarillo</strong><div style="font-size:12px;color:var(--accent-text)">30% – 45%</div></div>
             <div class="wk-sem-item" style="background:#fde8e6;border-color:var(--red)"><strong style="color:var(--red)">🔴 Rojo</strong><div style="font-size:12px;color:var(--red)">Menor a 30%</div></div>
           </div>
 
@@ -1658,7 +1663,7 @@
     <div id="add-prod-step1" class="modal-body" style="display:flex;flex-direction:column;gap:16px">
       <!-- Step indicator -->
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:2px">
-        <div style="width:28px;height:28px;border-radius:50%;background:var(--accent);color:white;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0">1</div>
+        <div style="width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0">1</div>
         <div style="height:3px;flex:1;background:var(--border);border-radius:99px"><div id="np-progress" style="height:100%;width:0%;background:var(--accent);border-radius:99px;transition:width 0.3s"></div></div>
         <div style="width:28px;height:28px;border-radius:50%;background:var(--border);color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0" id="np-step2-dot">2</div>
       </div>
@@ -1846,7 +1851,7 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           Cerrar
         </button>
-        <button onclick="closePrintOverlayAndPrint()" style="background:var(--accent,#F28C00);border:none;border-radius:8px;padding:7px 16px;font-size:12px;font-weight:700;cursor:pointer;color:white;font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(242,140,0,0.4)">
+        <button onclick="closePrintOverlayAndPrint()" style="background:var(--accent,#F28C00);border:none;border-radius:8px;padding:7px 16px;font-size:12px;font-weight:700;cursor:pointer;color:var(--on-accent,#1c1c1e);font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(242,140,0,0.4)">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           Imprimir / PDF
         </button>
@@ -1887,7 +1892,7 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           Cerrar
         </button>
-        <button onclick="gfImprimirTodo()" style="background:var(--accent,#F28C00);border:none;border-radius:8px;padding:7px 16px;font-size:12px;font-weight:700;cursor:pointer;color:white;font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(242,140,0,0.4)">
+        <button onclick="gfImprimirTodo()" style="background:var(--accent,#F28C00);border:none;border-radius:8px;padding:7px 16px;font-size:12px;font-weight:700;cursor:pointer;color:var(--on-accent,#1c1c1e);font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(242,140,0,0.4)">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           Imprimir / PDF
         </button>

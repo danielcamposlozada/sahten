@@ -69,3 +69,16 @@ El dueño aclaró que el wordmark completo es para la **barra de navegación**. 
 ## Web editorial Codex · 4/11/2026
 
 El dueño autorizó integrar/publicar la propuesta C con tipografía 3 y el mapa aprobado. `media/sahten-editorial/` conserva logo original del panel, caligrafía completa, fuentes con licencias y dos fotos de banner + una exclusiva de Catering obtenidas de la rama de recursos aprobada. No se reutiliza el diseño Terra. La rotación de fotos corresponde solo al 10% comercialmente habilitado. No se regeneraron los favicons ni el kit anterior como efecto secundario.
+
+## Variantes de color aprobadas para la portada · 8/12/2026
+
+Decisión del dueño (08/12/2026, PR #171): además de los tres colores de marca, el **hero rotativo de la portada** y su **mapa de delivery** usan estas variantes. Solo valen para esas piezas (`media/sahten-editorial/production.css`, bloque «Hero rotativo»). No reemplazan a los colores de marca ni se usan en logos ni en el kit de `export/`:
+
+| Color | Uso |
+|---|---|
+| Verde oscuro `#183d23` | fondo de una placa de promoción; texto oscuro sobre naranja |
+| Verde muy oscuro `#122e1a` | capas de espesor del mapa en relieve |
+| Verde casi negro `#0e2414` | borde de las capas del mapa |
+| Crema tostado `#e9dcb8` | barrios atenuados del mapa y fondo mientras carga una foto |
+
+Los archivos generados de `export/` no cambian.

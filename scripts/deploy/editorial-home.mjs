@@ -1,9 +1,11 @@
 import fs from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import {createHash} from 'node:crypto';
+import {buildHeroRotator} from './editorial-hero.mjs';
 const versionHash=createHash('sha256');
-for(const file of ['design.css','production.css','checkout.css','home-runtime.js','editorial-shell.css','editorial-shell.js','editorial-pages.css'])versionHash.update(await fs.readFile('media/sahten-editorial/'+file));
+for(const file of ['design.css','production.css','checkout.css','home-runtime.js','editorial-shell.css','editorial-shell.js','editorial-pages.css','barrios.css'])versionHash.update(await fs.readFile('media/sahten-editorial/'+file));
 for(const file of ['editorial-state.js','storefront.js'])versionHash.update(await fs.readFile('src/online/'+file));
+for(const file of ['scripts/deploy/editorial-hero.mjs','scripts/deploy/barrios-geo.json'])versionHash.update(await fs.readFile(file));
 export const editorialAssetVersion=process.env.GITHUB_SHA||versionHash.digest('hex').slice(0,16);
 
 const descriptionRegistry=JSON.parse(await fs.readFile('media/sahten-editorial/product-descriptions.json','utf8')).products;
@@ -30,8 +32,18 @@ export function deliveryZoneWithoutAmounts(text){
 // Párrafo de texto libre (pages.js solo emite texto y <br>): los botones o enlaces que siguen no son parte de la zona.
 const plainParagraph=el=>el.tagName==='P'&&[...el.children].every(c=>c.tagName==='BR');
 const textWithBreaks=p=>{const c=p.cloneNode(true);c.querySelectorAll('br').forEach(br=>br.replaceWith('\n'));return c.textContent;};
+/**
+ * Descripción de la portada para buscadores, aprobada por el dueño el 09/12/2026 (los 7 barrios de reparto).
+ * La portada toma `site` del menu.json conservado (publishedMenuWithLiveCatalog), no del editor de la app,
+ * así que el cambio se aplica acá; el menu.json publicado lo arrastra a los deploys siguientes.
+ */
+export const HOME_SEO_DESCRIPTION='Comida árabe casera en Vicente López: shawarma, fatay y recetas sirias. Retiro en Roca 1489 o delivery a Florida, Olivos, La Lucila, Martínez, Núñez y Belgrano.';
+/** Rango de precios de la ficha Restaurant, aprobado por el dueño el 15/12/2026: nivel medio, sin importes que envejezcan con los aumentos. */
+export const HOME_PRICE_RANGE='$$';
 export function accurateEditorialMenu(source){
  const menu=structuredClone(source);
+ if(menu.site?.seo)menu.site.seo.description=HOME_SEO_DESCRIPTION;
+ if(menu.site?.seo)menu.site.seo.priceRange=HOME_PRICE_RANGE;
  menu.site.productDescriptions=descriptionRegistry;
  const faq=menu.site?.faq?.items||[];
  for(const item of faq){
@@ -109,6 +121,40 @@ export function assertDeliveryPageClean(report){
  if(!report)throw new Error('No se corrigió /delivery-y-retiro/: el paquete no se publica.');
  if(report.leftovers.length)throw new Error('La página /delivery-y-retiro/ no se puede publicar: '+report.leftovers.join('; ')+'. Revisá el texto «Zona de reparto y envío» de la página conservada.');
 }
+const ldOfType=type=>el=>{try{return JSON.parse(el.textContent)?.['@type']===type;}catch{return false;}};
+const isRestaurantLd=ldOfType('Restaurant'),isFaqLd=ldOfType('FAQPage');
+/** Preguntas visibles de la portada (texto final, sin el «+» decorativo). */
+const visibleHomeFaq=d=>[...d.querySelectorAll('.faq details')].map(det=>{const s=det.querySelector('summary')?.cloneNode(true);s?.querySelectorAll('span').forEach(x=>x.remove());return {q:(s?.textContent||'').trim(),a:(det.querySelector('p')?.textContent||'').trim()};});
+/** El FAQPage solo se publica si repite exactamente lo visible y ninguna respuesta trae cifras de envío o mínimo. */
+function faqLdMatchesVisible(el,d){
+ let data;try{data=JSON.parse(el.textContent);}catch{return false;}
+ const visible=visibleHomeFaq(d),items=Array.isArray(data?.mainEntity)?data.mainEntity:[];
+ if(!visible.length||items.length!==visible.length)return false;
+ return items.every((x,i)=>String(x?.name??'').trim()===visible[i].q&&String(x?.acceptedAnswer?.text??'').trim()===visible[i].a&&!publishedAmount.test(visible[i].a));
+}
+/** Cuenta los JSON-LD de un HTML parseándolo de nuevo, sin depender del DOM que lo generó. */
+function structuredDataOf(html){
+ const dom=new JSDOM(html),d=dom.window.document;
+ try{
+  const ld=[...d.querySelectorAll('script[type="application/ld+json"]')];
+  const restaurants=ld.filter(isRestaurantLd);
+  return {restaurants:restaurants.length,restaurantsInHead:restaurants.filter(el=>el.parentElement===d.head).length,restaurantIds:d.querySelectorAll('#restaurant-schema').length,faqs:ld.filter(isFaqLd).length};
+ }finally{dom.window.close();}
+}
+/**
+ * Control de la portada final: si el seoHead traía ficha Restaurant, el HTML tiene exactamente una, en el <head> y con
+ * id="restaurant-schema"; nunca más de una ficha ni más de un FAQPage (el FAQPage puede faltar a propósito).
+ */
+export function assertHomeStructuredData(seoHead,html){
+ const source=structuredDataOf('<!doctype html><html><head>'+(seoHead||'')+'</head><body></body></html>'),home=structuredDataOf(html);
+ const problems=[];
+ if(home.restaurants>1)problems.push('hay '+home.restaurants+' fichas Restaurant');
+ if(source.restaurants>0&&home.restaurants===0)problems.push('se perdió la ficha Restaurant del seoHead');
+ if(home.restaurants===1&&(home.restaurantsInHead!==1||home.restaurantIds!==1))problems.push('la ficha Restaurant no está en el <head> con id="restaurant-schema"');
+ if(home.faqs>1)problems.push('hay '+home.faqs+' FAQPage');
+ if(problems.length)throw new Error('Portada: '+problems.join('; ')+'.');
+ return home;
+}
 export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours='',videoDates={},now=new Date()}={}){
  const prototype=await fs.readFile('media/sahten-editorial/home-approved.html','utf8');
  const dom=new JSDOM(prototype),d=dom.window.document;
@@ -116,7 +162,15 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
  const byId=id=>products.find(p=>p.id===id&&!p.retired&&!p.upsellOnly);
  d.head.innerHTML='<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(S.seo?.title||menu.store.name)+'</title>'+seoHead+'<link rel="stylesheet" href="editorial/design.css"><link rel="stylesheet" href="editorial/production.css"><link rel="stylesheet" href="editorial/maplibre-gl.css">';
  d.body.dataset.editorial='sahten-c-3';
- d.querySelectorAll('script').forEach(x=>x.remove());
+ // Se quitan los scripts de la maqueta, pero se conserva una sola ficha Restaurant del seoHead
+ // (buildSeo(menu).schema, la misma de /menu/ y /delivery-y-retiro/, con areaServed y horarios)
+ // y un solo FAQPage, que más abajo se valida contra las preguntas visibles.
+ const headLd=[...d.head.querySelectorAll('script[type="application/ld+json"]')];
+ const restaurant=headLd.find(isRestaurantLd);
+ let faqLd=headLd.find(isFaqLd)||null;
+ if(restaurant)restaurant.id='restaurant-schema';
+ if(faqLd)faqLd.id='faq-schema';
+ d.querySelectorAll('script').forEach(x=>{if(x!==restaurant&&x!==faqLd)x.remove();});
  d.querySelectorAll('a').forEach(a=>{
   const href=a.getAttribute('href')||'';
   if(href.includes('carta-combinada.html')){
@@ -131,6 +185,8 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
  heroAction.href='#menu';heroAction.innerHTML='Explorá la carta <span aria-hidden="true">↓</span>';
  const hero=byId('tabla_celebrar')||products.find(p=>p.image&&!p.retired&&!p.upsellOnly);
  const heroImg=d.querySelector('.hero-image>img');heroImg.src=hero?.image||S.images.hero;heroImg.alt=hero?.name||'Platos de Sahten';heroImg.setAttribute('fetchpriority','high');
+ // Hero rotativo: el hero de arriba queda como primera placa, igual; se suman delivery y una placa por promoción vigente.
+ buildHeroRotator(d,menu);
  const banner=d.querySelector('.combo-beneficio');banner.dataset.paymentBenefit='';
  banner.querySelector('.combo-foto').innerHTML='<div class="benefit-photos"><img src="editorial/banner-tortas.webp" alt="Dulces en una mesa de Sahten" width="810" height="1080" loading="lazy"><img src="editorial/banner-plato.webp" alt="Platos de Sahten para compartir" width="849" height="1080" loading="lazy" hidden></div><button type="button" class="photo-rotation" aria-pressed="false">Pausar fotos</button>';
  const benefit=menu.payments?.benefit;
@@ -193,7 +249,10 @@ export async function buildEditorialHome(menu,{seoHead,hoursScript,openingHours=
  for(const el of d.querySelectorAll('link[href^="editorial/"],script[src^="editorial/"]')){
   const attr=el.tagName==='LINK'?'href':'src';el.setAttribute(attr,el.getAttribute(attr)+'?v='+encodeURIComponent(editorialAssetVersion));
  }
+ // Si las respuestas visibles no son las del seoHead (por ejemplo, las de envío reescritas el 28/11/2026), no se publica el FAQPage.
+ if(faqLd&&!faqLdMatchesVisible(faqLd,d)){faqLd.remove();faqLd=null;console.warn('Portada: FAQPage omitido porque no coincide con las preguntas visibles o trae cifras de envío.');}
  const result=dom.serialize();dom.window.close();
+ assertHomeStructuredData(seoHead,result);
  if(result.includes('carta-combinada.html')||result.includes('../conceptos/')||result.includes('Vista conceptual')||result.includes('noindex'))throw new Error('Prototype reference remains in production home');
  return result;
 }

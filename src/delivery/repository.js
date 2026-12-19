@@ -1,7 +1,7 @@
 import {PaymentError} from '../payments/core.js';
 import {createUpsellCheckout,upsellDefinitionDigest,upsellMenuDigest} from '../promotions/upsell-checkout.js';
 import { createDeliveryService, authorizationFrom } from './service.js';
-import { roadRoute, geocodeAddress } from './routing.js';
+import { routeOrStraightLine, geocodeAddress } from './routing.js';
 import { validDeliveryPoint, haversineKm } from '../core/delivery.js';
 export function createDeliveryRepository({url,serviceKey,anonKey,fetchImpl=fetch,upsellSecret=null}){
  async function request(path,{method='GET',body,token=serviceKey}={}){
@@ -49,8 +49,10 @@ export function createDeliveryRepository({url,serviceKey,anonKey,fetchImpl=fetch
   const account=await run('provider',{store_id:sid});
   const key=sid+':'+account?.updated_at+':'+[origin.lat,origin.lng,destination.lat,destination.lng].join(',');
   const old=cache.get(key);if(old&&old.until>Date.now())return old.route;
-  const route=await roadRoute(origin,destination,{key:account?.key,fetchImpl});
-  if(cache.size>500)cache.clear();cache.set(key,{until:Date.now()+5*60000,route});return route;
+  const route=await routeOrStraightLine(origin,destination,{key:account?.key,fetchImpl});
+  // La línea recta no se guarda en caché: la próxima consulta vuelve a intentar el recorrido por calle.
+  if(route.provider!=='linea-recta'){if(cache.size>500)cache.clear();cache.set(key,{until:Date.now()+5*60000,route});}
+  return route;
  }
  async function resolveDelivery(sid,menu,input){
   const p=menu.delivery.deliveryV2,destination={lat:Number(input.lat),lng:Number(input.lng)},route=await resolveRoute(sid,p.center,destination);

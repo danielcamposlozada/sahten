@@ -26,21 +26,6 @@
   border-color: var(--dark-border, rgba(80,140,85,0.18));
 }
 
-/* ── NAV ITEM with ALPHA pill ─────────────────────────────── */
-.nav-item .nav-badge {
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--accent);
-  color: white;
-  text-transform: uppercase;
-  line-height: 1.4;
-}
-.nav-item.active .nav-badge { background: var(--accent); }
-
 /* ── PRODUCT IMAGE (Menu recipe modal) ────────────────────── */
 .prod-img-row {
   display: flex;
@@ -118,41 +103,6 @@
   grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
   gap: 18px;
   align-items: start;
-}
-
-/* ── ALPHA banner ─────────────────────────────────────────── */
-.most-alpha-banner {
-  background: linear-gradient(135deg, rgba(242,140,0,0.1), rgba(242,140,0,0.04));
-  border: 1px solid rgba(242,140,0,0.25);
-  border-radius: 14px;
-  padding: 14px 18px;
-  margin-bottom: 18px;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.most-alpha-icon {
-  width: 36px; height: 36px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: white;
-  display: flex; align-items: center; justify-content: center;
-  flex-shrink: 0;
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.5px;
-}
-.most-alpha-text {
-  font-size: 13px;
-  color: var(--ink);
-  line-height: 1.55;
-  flex: 1;
-}
-.most-alpha-text strong { color: var(--accent); }
-[data-theme="dark"] .most-alpha-text { color: var(--dark-text-soft, #d0dbd2); }
-[data-theme="dark"] .most-alpha-banner {
-  background: linear-gradient(135deg, rgba(242,140,0,0.1), rgba(242,140,0,0.03));
-  border-color: rgba(242,140,0,0.2);
 }
 
 /* ── Toolbar: search + category chips ─────────────────────── */
@@ -316,7 +266,7 @@
 .most-product-price {
   font-size: 15px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-text);
   font-family: 'DM Mono', monospace;
   margin-top: auto;
 }
@@ -327,7 +277,7 @@
   width: 28px; height: 28px;
   border-radius: 50%;
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
   border: none;
   cursor: pointer;
   display: flex; align-items: center; justify-content: center;
@@ -403,7 +353,7 @@
 }
 .most-cart-count {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 700;
   padding: 2px 8px;
@@ -491,7 +441,7 @@
   font-family: inherit;
   transition: all 0.12s;
 }
-.most-cart-qty-btn:hover { background: var(--accent); color: white; border-color: var(--accent); }
+.most-cart-qty-btn:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .most-cart-qty-btn:hover { color: var(--on-accent); }
 [data-theme="dark"] .most-cart-qty-btn {
   background: var(--dark-surface2, #1e2b22);
@@ -561,7 +511,7 @@
   margin-bottom: 14px;
 }
 [data-theme="dark"] .most-cart-row.total { color: var(--dark-text, #e8ede9); border-top-color: var(--dark-border, rgba(80,140,85,0.15)); }
-.most-cart-row.total .val { font-size: 20px; color: var(--accent); }
+.most-cart-row.total .val { font-size: 20px; color: var(--accent-text); }
 
 .most-disc-select,
 .most-ship-input {
@@ -612,7 +562,7 @@
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--sand);
-  color: var(--accent);
+  color: var(--accent-text);
   cursor: pointer;
   font-size: 22px;
   font-weight: 700;
@@ -624,19 +574,19 @@
   font-family: inherit;
   transition: all 0.15s;
 }
-.most-add-btn:hover { background: var(--accent); color: white; border-color: var(--accent); }
+.most-add-btn:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 [data-theme="dark"] .most-add-btn {
   background: var(--dark-surface2, #1e2b22);
   border-color: var(--dark-border, rgba(80,140,85,0.15));
-  color: var(--accent);
+  color: var(--accent-text);
 }
-[data-theme="dark"] .most-add-btn:hover { background: var(--accent); color: white; }
+[data-theme="dark"] .most-add-btn:hover { background: var(--accent); color: var(--on-accent); }
 
 .most-checkout {
   min-height: 48px;
   width: 100%;
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
   border: none;
   border-radius: 12px;
   padding: 13px;
@@ -691,7 +641,7 @@
 .disc-list-item-value {
   font-family: 'DM Mono', monospace;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 14px;
 }
 .disc-list-item-actions {
@@ -816,7 +766,7 @@
   min-width: 18px;
   text-align: center;
 }
-.most-tab.active .most-tab-badge { background: var(--accent); color: white; }
+.most-tab.active .most-tab-badge { background: var(--accent); color: var(--on-accent); }
 [data-theme="dark"] .most-tab-badge { background: var(--dark-surface3, #273830); }
 
 /* Product category badge on card */
@@ -905,7 +855,7 @@
 .hist-card-items { font-size: 13px; color: var(--ink); line-height: 1.5; opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 [data-theme="dark"] .hist-card-items { color: var(--dark-text-soft, #d0dbd2); }
 .hist-card-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
-.hist-card-total { font-size: 18px; font-weight: 700; color: var(--accent); font-family: 'DM Mono', monospace; }
+.hist-card-total { font-size: 18px; font-weight: 700; color: var(--accent-text); font-family: 'DM Mono', monospace; }
 .hist-card-actions { display: flex; gap: 6px; }
 .hist-act-btn {
   padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
@@ -936,10 +886,40 @@
 @media (max-width: 768px) {
   .cust-form { grid-template-columns: 1fr 1fr; }
   .cust-form .disc-form-add { grid-column: span 2; }
-  .most-tabs { flex-wrap: nowrap; overflow-x: auto; }
-  .most-tab { white-space: nowrap; min-width: 0; font-size: 12px; padding: 8px 10px; }
+  /* Pestañas en una fila: cada una mide lo que su texto (nada se recorta). Si no entran, la fila se
+     desliza; las sombras de los bordes (fondo «local» sobre fondo fijo) avisan que hay más pestañas.
+     La lista incluye el selector oscuro para ganarle a `[data-theme="dark"] .most-tabs { background }`
+     de arriba: si no, en oscuro desaparecían las sombras. */
+  .most-tabs { flex-wrap: nowrap; overflow-x: auto; gap: 2px; padding: 3px; scrollbar-width: none; overscroll-behavior-x: contain; scroll-padding-inline: 28px; }
+  .most-tabs, [data-theme="dark"] .most-tabs {
+    background:
+      linear-gradient(to right, var(--most-tabs-bg) 40%, transparent) left / 28px 100% no-repeat local,
+      linear-gradient(to left, var(--most-tabs-bg) 40%, transparent) right / 28px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, var(--most-tabs-shadow), transparent) left / 12px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--most-tabs-shadow), transparent) right / 12px 100% no-repeat scroll,
+      var(--most-tabs-bg);
+  }
+  .most-tabs { --most-tabs-bg: var(--sand); --most-tabs-shadow: rgba(0,0,0,.22); }
+  [data-theme="dark"] .most-tabs { --most-tabs-bg: var(--dark-surface, #162019); --most-tabs-shadow: rgba(232,237,233,.22); }
+  .most-tabs::-webkit-scrollbar { display: none; }
+  .most-tab { flex: 1 0 auto; min-width: max-content; white-space: nowrap; font-size: 14px !important; padding: 6px 8px; gap: 4px; }
+  .most-tab svg { width: 14px; height: 14px; flex: none; }
+  /* Sin contadores de Historial y Clientes en el celular (se lee «Historial», «Clientes»). El de Pedidos
+     queda: avisa pedidos activos o pendientes (en rojo). */
+  .most-tab:not(.most-tab-delivery) .most-tab-badge { display: none; }
+  .most-tab-badge { font-size: 11px; padding: 1px 5px; min-width: 16px; line-height: 1.3; }
   .hist-list { gap: 8px; }
   .hist-card { padding: 12px 14px; }
+}
+/* Celular angosto: sin íconos y con menos relleno; el texto sigue en 14 px (decisión del dueño).
+   A 320 px (y a 360 px con un contador de Pedidos de 3 cifras) la fila se desliza y la pestaña
+   activa se lleva a la vista (_mostRevealActiveTab). */
+@media (max-width: 480px) {
+  .most-tab svg { display: none; }
+  .most-tab { padding: 6px; }
+}
+@media (max-width: 380px) {
+  .most-tab { padding: 6px 4px; }
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1051,7 +1031,7 @@
 .online-board-quantity {font-size:12px;color:var(--muted)}
 .online-board-note {font-weight:600;color:var(--ink)}
 .online-board-status {font-size:12px;font-weight:700;line-height:1.3}
-.online-board-status--pendiente {color:var(--accent)}
+.online-board-status--pendiente {color:var(--accent-text)}
 .online-board-status--en_preparacion {color:#b35e24}
 .online-board-status--listo,.online-board-status--retirado,.online-board-status--entregado {color:var(--green)}
 .online-board-status--enviado {color:#447fa8}

@@ -81,7 +81,7 @@ function _renderTiendaOnline() {
         </div>
         <!-- Leaflet Map -->
         <div id="tienda-map" style="width:100%;height:380px;border-radius:12px;overflow:hidden;border:1px solid var(--border);background:#e8e8e8;position:relative;z-index:1"></div>
-        <div style="margin-top:8px;font-size:11px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between"><span>Arrastrá el pin verde si la ubicación del local no es exacta. Hacé click en una zona para editarla.</span><span id="tienda-coords" style="font-family:'DM Mono',monospace">${cfg.lat!=null?Number(cfg.lat).toFixed(5)+', '+Number(cfg.lng).toFixed(5):''}${cfg.geoOk?'':' · <span style="color:var(--accent)">ubicación sin confirmar</span>'}</span></div>
+        <div style="margin-top:8px;font-size:11px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between"><span>Arrastrá el pin verde si la ubicación del local no es exacta. Hacé click en una zona para editarla.</span><span id="tienda-coords" style="font-family:'DM Mono',monospace">${cfg.lat!=null?Number(cfg.lat).toFixed(5)+', '+Number(cfg.lng).toFixed(5):''}${cfg.geoOk?'':' · <span style="color:var(--accent-text)">ubicación sin confirmar</span>'}</span></div>
       </div>
     </div>
 
@@ -345,7 +345,7 @@ function _tiendaAddrInput(v) {
       const data = await r.json();
       _tiendaAddrSugs = (data || []).map(x => ({ label: _tiendaShortAddr(x), full: x.display_name, lat: +x.lat, lng: +x.lon, exact: !!(x.address && x.address.house_number) }));
       const b = document.getElementById('tienda-addr-sugs'); if (!b) return;
-      b.innerHTML = _tiendaAddrSugs.length ? _tiendaAddrSugs.map((s, i) => '<div onmousedown="_tiendaPickSug(' + i + ')" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--border)" onmouseover="this.style.background=\'var(--sand)\'" onmouseout="this.style.background=\'\'"><div style="font-size:13px;font-weight:600;color:var(--ink)">' + _esc(s.label) + (s.exact ? '' : ' <span style="font-size:10px;color:var(--accent);font-weight:500">· sin altura exacta</span>') + '</div><div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _esc(s.full) + '</div></div>').join('') : '<div style="padding:10px 12px;font-size:12px;color:var(--muted)">Sin resultados. Probá con calle, altura y localidad.</div>';
+      b.innerHTML = _tiendaAddrSugs.length ? _tiendaAddrSugs.map((s, i) => '<div onmousedown="_tiendaPickSug(' + i + ')" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--border)" onmouseover="this.style.background=\'var(--sand)\'" onmouseout="this.style.background=\'\'"><div style="font-size:13px;font-weight:600;color:var(--ink)">' + _esc(s.label) + (s.exact ? '' : ' <span style="font-size:10px;color:var(--accent-text);font-weight:500">· sin altura exacta</span>') + '</div><div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _esc(s.full) + '</div></div>').join('') : '<div style="padding:10px 12px;font-size:12px;color:var(--muted)">Sin resultados. Probá con calle, altura y localidad.</div>';
       b.style.display = 'block';
     } catch (e) {}
   }, 400);

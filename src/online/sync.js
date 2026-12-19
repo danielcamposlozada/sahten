@@ -309,7 +309,8 @@ export function createSync(deps) {
       let incoming = applyPublicToFile(oldLocal, r.public);
       if (deps.restoreFile) incoming = await deps.restoreFile(incoming, oldLocal.images, report);
       check();
-      incoming=preserveLocalSales(oldLocal,incoming);
+      // Rol sin costos: se conservan sus pedidos y clientes; los costos siguen vacíos (no los recibe ni los sube).
+      incoming=preserveLocalSales(oldLocal,incoming,{saleCosts:false});
       if(syncHash(deps.collect())!==before)throw new SupabaseError('Los pedidos locales cambiaron durante la descarga.');
       if (!deps.backupBeforeSync) throw new SupabaseError('No hay respaldo antes de actualizar el proyecto.');
       await deps.backupBeforeSync();check();
