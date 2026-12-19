@@ -7,7 +7,7 @@ import { root, readJSON } from './helpers.js';
 import { createSync, decide, mergeOps, stripForSync, syncHash, BACKOFF_MS } from '../src/online/sync.js';
 import { SupabaseError } from '../src/online/supabase.js';
 import { migrate, emptyFile } from '../src/project/schema.js';
-import { toPublicProject } from '../src/online/roles.js';
+import { toPublicProject, mergeCustomers } from '../src/online/roles.js';
 import { stateFromSahten } from '../src/core/projectFile.js';
 import { mostradorFinalPrice, channelPrice } from '../src/core/index.js';
 
@@ -200,6 +200,42 @@ describe('roles en la nube', () => {
   it('quien no es dueño ni administrador no puede subir el proyecto completo ni ver costos por la API', async () => {
     await expect(pgClient('enc').rpc('save_project', { pid: rid, p_data: {}, p_public: {}, base_version: 1 })).rejects.toThrow();
     await expect(pgClient('caj').rpc('get_project_data', { pid: rid })).rejects.toThrow();
+  });
+});
+
+describe('clientes del dueño en el Mostrador del equipo (para cargar la dirección)', () => {
+  let rid, O, CAJ;
+  const ana = { id: 'c-ana', name: 'Ana Prueba', address: 'Av. Ejemplo 1234, Vicente López', addresses: [{ id: 'a1', street: 'Av. Ejemplo', number: '1234', floor: '3B', city: 'Vicente López', isPrimary: true }] };
+  const ids = d => d.file.sales.customers.map(c => c.id).sort();
+  beforeAll(async () => {
+    const f = withProducts(1); f.sales.customers = [ana];
+    O = device('owner', { file: f }); rid = await O.sync.link();
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub','${ID.owner}',false); select set_config('request.jwt.claims','${JSON.stringify({ sub: ID.owner, email: MAIL.owner })}',false); set role authenticated`);
+    await db.query('select public.invite_member($1,$2,$3)', [rid, MAIL.caj, 'cajero']); await db.exec('reset role');
+    await pgClient('caj').rpc('accept_invites', {});
+    // Un equipo de caja que ya tenía un cliente propio cargado en el Mostrador.
+    const local = emptyFile('La Esquina'); local.sales.customers = [{ id: 'c-caja', name: 'Cliente de caja', createdAt: '2026-12-18T10:00:00Z' }];
+    CAJ = device('caj', { remoteId: rid, file: local }); CAJ.role = 'cajero';
+  });
+  it('un cajero que ya tenía clientes recibe igual los del dueño, con sus direcciones, y conserva el suyo', async () => {
+    expect((await CAJ.sync.sync()).action).toBe('ops');
+    expect(ids(CAJ)).toEqual(['c-ana', 'c-caja']);
+    expect(CAJ.file.sales.customers.find(c => c.id === 'c-ana')).toEqual(ana);
+  });
+  it('un cliente que el dueño agrega o corrige después también le llega', async () => {
+    O.file.sales.customers = [{ ...ana, address: 'Calle Falsa 456, Olivos', addresses: [{ id: 'a2', street: 'Calle Falsa', number: '456', city: 'Olivos', isPrimary: true }], updatedAt: '2026-12-19T12:00:00Z' },
+      { id: 'c-dora', name: 'Dora Prueba', address: 'Calle Nueva 321, Florida', createdAt: '2026-12-19T12:00:00Z' }];
+    expect((await O.sync.sync()).action).toBe('push');
+    await CAJ.sync.sync();
+    expect(ids(CAJ)).toEqual(['c-ana', 'c-caja', 'c-dora']);
+    expect(CAJ.file.sales.customers.find(c => c.id === 'c-ana').address).toBe('Calle Falsa 456, Olivos');
+  });
+  it('unir clientes: por id, gana el más reciente, no borra y sin listas no falla', () => {
+    const a = { id: 'x', name: 'Viejo', updatedAt: '2026-12-01' }, b = { id: 'x', name: 'Nuevo', updatedAt: '2026-12-02' };
+    expect(mergeCustomers([b], [a])).toEqual([b]);
+    expect(mergeCustomers([a], [b])).toEqual([b]);
+    expect(mergeCustomers([{ id: 'y' }], [])).toEqual([{ id: 'y' }]);
+    expect(mergeCustomers(undefined, undefined)).toEqual([]);
   });
 });
 

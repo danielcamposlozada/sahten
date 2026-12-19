@@ -29,6 +29,20 @@
 
 ---
 
+## 2026-12-19 — Clientes del dueño al día en los equipos de caja y encargado — Claude (Claude Code, director)
+
+- **Fecha y agente:** 19/12/2026, Claude (Claude Code).
+- **Objetivo solicitado:** «necesito que alguien de mostrador, con acceso a la app, pueda cargar un cliente y que automáticamente aparezca la dirección si elige un cliente con dirección guardada» (19/12/2026). La carga de la dirección ya está en 0.4.61 (#181); faltaba que los usuarios del equipo tengan la lista de clientes al día.
+- **Estado inicial observado (verificado en código y con consultas de solo lectura, sin datos personales):** proyecto con 335 clientes (212 con dirección) en `data` y en `public`; un solo miembro (dueño). `applyPublicToFile` copiaba los clientes públicos solo si el equipo no tenía ninguno (`f.sales.customers.length ? local : público`).
+- **Archivos modificados:** `src/online/roles.js` (`mergeCustomers` y su uso en `applyPublicToFile`), `tests/online-sync.test.js` (3 pruebas contra el esquema real con PGlite), `CHANGELOG.md`, `docs/IMPORTAR-CLIENTES.md`.
+- **Decisiones:** se descartó subir los clientes a `project_ops` desde el dueño: la versión pública ya los lleva y alcanza con unir en vez de reemplazar. Problema de documentación propio: al dueño le dije primero que el equipo no recibía los clientes; los recibía la primera vez.
+- **Cambios en base de datos o APIs:** ninguno.
+- **Pruebas:** online-sync + merchandise + price-policy + receipt-branding + sale-costs-merge + cloud-open-merge: 6 archivos, 50/50. Control positivo: con `applyPublicToFile` de `main` fallan las 3 nuevas.
+- **Pendiente conocido, no tocado:** `staffSync` llama `save_ops` con los pedidos y clientes locales antes de leer `get_ops`, y `save_ops` reemplaza todo: con dos equipos del personal, cada uno puede sacar de la nube lo que subió el otro hasta su próxima sincronización. El dueño no pierde nada (une lo que ve), pero conviene corregirlo si hay más de un equipo de caja.
+- **Estado de publicación:** rama `fix/clientes-al-equipo`; sale con 0.4.62.
+
+---
+
 ## 2026-12-18 — Versión 0.4.61 (app) — Claude (Claude Code, director)
 
 - **Fecha y agente:** 18/12/2026, Claude (Claude Code).

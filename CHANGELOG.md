@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- App (usuarios del equipo: encargado y cajero): la lista de clientes del dueño se mantiene al día en sus equipos, con las direcciones guardadas, así al elegir un cliente en el Mostrador se carga su dirección. Antes la recibían solo la primera vez, si su equipo no tenía ningún cliente: con un cliente creado en el Mostrador, los clientes nuevos o corregidos por el dueño no llegaban nunca. Ahora se unen por cliente (gana la versión más reciente) cada vez que el dueño sincroniza un cambio; los clientes del equipo se conservan y nada se borra.
+
 ## 0.4.61
 
 - App (Mostrador, delivery): al elegir el cliente se carga su dirección guardada. Va la principal con piso y referencia; si tiene otras, aparecen como botones debajo, junto a «Otra dirección». La dirección se busca sola: si una única sugerencia coincide en calle, altura y ciudad, queda elegida y se calcula el envío; si no, se muestran las sugerencias para elegir. Una dirección escrita a mano antes de elegir el cliente no se pisa. Cambiar de cliente, pasar a Consumidor Final o a retiro borra la dirección del cliente anterior (aunque se haya corregido a mano), con su piso y referencia; la nota del pedido se conserva. Después de elegir el cliente con el teclado, el cursor pasa a la dirección. También funciona con un cliente nuevo creado con dirección desde el Mostrador.
