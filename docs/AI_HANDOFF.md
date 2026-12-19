@@ -29,6 +29,17 @@
 
 ---
 
+## 2026-12-19 — Integración de las acciones 7, 7b y 7c de la tienda (selectores de pago, #153, #155, #158) — Claude (Claude Code, director)
+
+- **Fecha y agente:** 19/12/2026, Claude (Claude Code).
+- **Objetivo solicitado:** el dueño eligió integrar «Selectores de pago (#153, #155, #158)» (19/12/2026).
+- **Qué se hizo:** merge de `origin/main` (`4aa1a18`, 110 commits) en `ux/07c-fondo-hoja` (contiene #153 y #155). Conflictos solo en `CHANGELOG.md` (quedan las 3 entradas de la tienda en «Sin publicar»; una cuarta ya estaba en una versión publicada y se descartó) y en esta bitácora (se conservan todas las entradas). El PR #158 pasó a apuntar a `main`; #153 y #155 quedan incluidos en él.
+- **Pruebas:** storefront/payment/checkout/tienda 22 archivos 124/124; delivery-web, editorial-web, online-menu, online-app, web-nav, cart-recommendations-web, seo, editorial-home-schema, barrios-pages, mostrador-direccion-cliente, payment-benefit, payment-preference-promotions 12 archivos 213/213; `check:legacy` ok; ambos builds ok; CI del PR en verde.
+- **Revisión independiente (revisor, 19/12):** aprobado con observaciones. Sin cambios en importes, medio de pago enviado, cupones, delivery ni GA4. Observaciones: falta medir a 390/1366 sobre el árbol mergeado (se hace en vivo después del deploy); el ancla de desplazamiento aplica también a otros campos con foco de la hoja; el «apretar afuera y soltar adentro» falta probarlo en táctil real; siguen abiertas las 3 decisiones del dueño del 29/11 (Retiro vuelve a Delivery al reabrir, cerrar mientras se envía oculta un error, cerrar la confirmación pierde los datos de la transferencia). El deploy toma la producción de origen de Cloudflare automáticamente (#176): no hace falta ajustar `SOURCE_DEPLOYMENT_ID`.
+- **Estado de publicación:** al mergear #158 corre `sahten-promo-checkout.yml` y publica la tienda; `release-on-version.yml` no publica instaladores (v0.4.61 ya existe).
+
+---
+
 ## 2026-12-18 — Versión 0.4.61 (app) — Claude (Claude Code, director)
 
 - **Fecha y agente:** 18/12/2026, Claude (Claude Code).
