@@ -1,0 +1,2185 @@
+{
+ "source": "src/ui/payment-choice.js en ux/06-carta-celular (fc1c90c), rama compact:true",
+ "cases": [
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "9b71a2e15228344ed7f2c497c3904963a93af179aede7232b9a413e278d29c4c"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "9b71a2e15228344ed7f2c497c3904963a93af179aede7232b9a413e278d29c4c"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "596cdcf34a59e55cfbf5c2fb32fbb72096b9b0265934df0d31179a62e7b3ec68"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "596cdcf34a59e55cfbf5c2fb32fbb72096b9b0265934df0d31179a62e7b3ec68"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "40f74f815cb2ba2c3a25370917189f2cbcbf433a8e67608a0f2a3670e874f1df"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "40f74f815cb2ba2c3a25370917189f2cbcbf433a8e67608a0f2a3670e874f1df"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "bfba7c9c94a1225ea1352e174af364dbefccf73e493c06a69c52cbb0d8328041"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "bfba7c9c94a1225ea1352e174af364dbefccf73e493c06a69c52cbb0d8328041"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "5c2293d406847c3d0278485662e839e3a0bacaaf655e6df9806fe19c087696ed"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "5c2293d406847c3d0278485662e839e3a0bacaaf655e6df9806fe19c087696ed"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "3d479edfc963cb7f2e93a067851f84066aad9f24853b6a02637bc4bd31355676"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "3d479edfc963cb7f2e93a067851f84066aad9f24853b6a02637bc4bd31355676"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "9b71a2e15228344ed7f2c497c3904963a93af179aede7232b9a413e278d29c4c"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "9b71a2e15228344ed7f2c497c3904963a93af179aede7232b9a413e278d29c4c"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "596cdcf34a59e55cfbf5c2fb32fbb72096b9b0265934df0d31179a62e7b3ec68"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "596cdcf34a59e55cfbf5c2fb32fbb72096b9b0265934df0d31179a62e7b3ec68"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "9b71a2e15228344ed7f2c497c3904963a93af179aede7232b9a413e278d29c4c"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "9b71a2e15228344ed7f2c497c3904963a93af179aede7232b9a413e278d29c4c"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "596cdcf34a59e55cfbf5c2fb32fbb72096b9b0265934df0d31179a62e7b3ec68"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "mercadopago"
+    ],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "596cdcf34a59e55cfbf5c2fb32fbb72096b9b0265934df0d31179a62e7b3ec68"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "8cea5c9163550938423c12b8d2116aec877d93e2f8df0417ef87430cdc034ec5"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "8cea5c9163550938423c12b8d2116aec877d93e2f8df0417ef87430cdc034ec5"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "83676658e31649245fd25682456f606140086224fe92d811be09aeee09c1912f"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "83676658e31649245fd25682456f606140086224fe92d811be09aeee09c1912f"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "2b31cc90ca93ae74bde77d1dd8a79bf42c23ba4d533c274977262c114cfb42d3"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "2b31cc90ca93ae74bde77d1dd8a79bf42c23ba4d533c274977262c114cfb42d3"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "b69c44185b45ecc038d3a541c79e96dc3f33bbeed7ef7b743dcbd73e20861650"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "b69c44185b45ecc038d3a541c79e96dc3f33bbeed7ef7b743dcbd73e20861650"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "8cea5c9163550938423c12b8d2116aec877d93e2f8df0417ef87430cdc034ec5"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "8cea5c9163550938423c12b8d2116aec877d93e2f8df0417ef87430cdc034ec5"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "83676658e31649245fd25682456f606140086224fe92d811be09aeee09c1912f"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "83676658e31649245fd25682456f606140086224fe92d811be09aeee09c1912f"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "8cea5c9163550938423c12b8d2116aec877d93e2f8df0417ef87430cdc034ec5"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "8cea5c9163550938423c12b8d2116aec877d93e2f8df0417ef87430cdc034ec5"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "83676658e31649245fd25682456f606140086224fe92d811be09aeee09c1912f"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "83676658e31649245fd25682456f606140086224fe92d811be09aeee09c1912f"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "8cea5c9163550938423c12b8d2116aec877d93e2f8df0417ef87430cdc034ec5"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "8cea5c9163550938423c12b8d2116aec877d93e2f8df0417ef87430cdc034ec5"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "83676658e31649245fd25682456f606140086224fe92d811be09aeee09c1912f"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo",
+     "transferencia",
+     "qr"
+    ],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "83676658e31649245fd25682456f606140086224fe92d811be09aeee09c1912f"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "55bbb52456e2a8de31eb27e0a6919ee2bbd53b4ad66d64b34aaf569ce41662ab"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "55bbb52456e2a8de31eb27e0a6919ee2bbd53b4ad66d64b34aaf569ce41662ab"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "4073075969f40fff2b6915a5e454c5221555ebb216cf0b6ed6d41908982e4927"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "4073075969f40fff2b6915a5e454c5221555ebb216cf0b6ed6d41908982e4927"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "22f1326c96bc3ce2c219100d6cc7b93353c3175d18c9422ac17df7bbc5d45d9b"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "22f1326c96bc3ce2c219100d6cc7b93353c3175d18c9422ac17df7bbc5d45d9b"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "62e4282f646b78d4e2576b15f2c9f7314c2457751f884a75999a98314a4cb773"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "62e4282f646b78d4e2576b15f2c9f7314c2457751f884a75999a98314a4cb773"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "55bbb52456e2a8de31eb27e0a6919ee2bbd53b4ad66d64b34aaf569ce41662ab"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "55bbb52456e2a8de31eb27e0a6919ee2bbd53b4ad66d64b34aaf569ce41662ab"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "4073075969f40fff2b6915a5e454c5221555ebb216cf0b6ed6d41908982e4927"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "4073075969f40fff2b6915a5e454c5221555ebb216cf0b6ed6d41908982e4927"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "55bbb52456e2a8de31eb27e0a6919ee2bbd53b4ad66d64b34aaf569ce41662ab"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "55bbb52456e2a8de31eb27e0a6919ee2bbd53b4ad66d64b34aaf569ce41662ab"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "4073075969f40fff2b6915a5e454c5221555ebb216cf0b6ed6d41908982e4927"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "4073075969f40fff2b6915a5e454c5221555ebb216cf0b6ed6d41908982e4927"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "55bbb52456e2a8de31eb27e0a6919ee2bbd53b4ad66d64b34aaf569ce41662ab"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "55bbb52456e2a8de31eb27e0a6919ee2bbd53b4ad66d64b34aaf569ce41662ab"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "4073075969f40fff2b6915a5e454c5221555ebb216cf0b6ed6d41908982e4927"
+  },
+  {
+   "args": {
+    "methods": [
+     "efectivo"
+    ],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "4073075969f40fff2b6915a5e454c5221555ebb216cf0b6ed6d41908982e4927"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "4671fcfd6b171737a6a86294e3d994c327984810994722999e62cae814a0b0a9"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "4671fcfd6b171737a6a86294e3d994c327984810994722999e62cae814a0b0a9"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "4671fcfd6b171737a6a86294e3d994c327984810994722999e62cae814a0b0a9"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "4671fcfd6b171737a6a86294e3d994c327984810994722999e62cae814a0b0a9"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [
+     "mercadopago"
+    ],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "964f27aa2b73b5d074af5c6bf5c932d4f9456e6a3efefda2fc7071ae8291c8c7"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "01597d37cebf94162aab783e7d7a892f35a983bd061c505a8999f1ba17903e8d"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "8b7dae0b1ba2d4545fee2c0be54d08c82159cbdeeb3637f02b0032d19e10496c"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "8b7dae0b1ba2d4545fee2c0be54d08c82159cbdeeb3637f02b0032d19e10496c"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "d19a51056bd014e0bdceefa0a2b699c9c16e2d8b8aa16eedc8810adae90b957d"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "d19a51056bd014e0bdceefa0a2b699c9c16e2d8b8aa16eedc8810adae90b957d"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "8b7dae0b1ba2d4545fee2c0be54d08c82159cbdeeb3637f02b0032d19e10496c"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "8b7dae0b1ba2d4545fee2c0be54d08c82159cbdeeb3637f02b0032d19e10496c"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "d19a51056bd014e0bdceefa0a2b699c9c16e2d8b8aa16eedc8810adae90b957d"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "d19a51056bd014e0bdceefa0a2b699c9c16e2d8b8aa16eedc8810adae90b957d"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "8b7dae0b1ba2d4545fee2c0be54d08c82159cbdeeb3637f02b0032d19e10496c"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "mercadopago",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "8b7dae0b1ba2d4545fee2c0be54d08c82159cbdeeb3637f02b0032d19e10496c"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "d19a51056bd014e0bdceefa0a2b699c9c16e2d8b8aa16eedc8810adae90b957d"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "mercadopago",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "d19a51056bd014e0bdceefa0a2b699c9c16e2d8b8aa16eedc8810adae90b957d"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "6df8634c2c92380cd6a7d1fa5ce150df9a16d51426a30affd9d970692c23d9d0"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "standard:efectivo",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "6df8634c2c92380cd6a7d1fa5ce150df9a16d51426a30affd9d970692c23d9d0"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "04634597eda14853c468f31c1435e5a1081903acefa3987b0dac183a52aeef82"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "standard:efectivo",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "04634597eda14853c468f31c1435e5a1081903acefa3987b0dac183a52aeef82"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "8ea16fe60c16daa54609b1d233352255db3cb278fe603c3d22d55d4556d2353e"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "c1",
+    "percent": 0,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "8ea16fe60c16daa54609b1d233352255db3cb278fe603c3d22d55d4556d2353e"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {},
+    "compact": true
+   },
+   "sha256": "55d4324727f1a7eba994bcc1bac5ace63f872fe428643fec28aba1c8c27cc788"
+  },
+  {
+   "args": {
+    "methods": [
+     {
+      "id": "standard:efectivo",
+      "method": "efectivo",
+      "label": "Efectivo"
+     },
+     {
+      "id": "standard:transferencia",
+      "method": "transferencia",
+      "label": "Transferencia"
+     },
+     {
+      "id": "standard:mercadopago",
+      "method": "mercadopago",
+      "label": "Mercado Pago"
+     },
+     {
+      "id": "c1",
+      "method": "qr",
+      "label": "QR"
+     },
+     {
+      "id": "c2",
+      "method": "otro",
+      "label": "QR Banco <x>"
+     },
+     {
+      "id": "c3",
+      "method": "tarjeta",
+      "label": "Débito"
+     }
+    ],
+    "selected": "c1",
+    "percent": 10,
+    "amounts": {
+     "efectivo": "$9.000"
+    },
+    "compact": true
+   },
+   "sha256": "55d4324727f1a7eba994bcc1bac5ace63f872fe428643fec28aba1c8c27cc788"
+  }
+ ]
+}
