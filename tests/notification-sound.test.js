@@ -62,6 +62,19 @@ describe('aviso acústico de pedidos', () => {
     expect(await sound.play()).toBe(true);
   });
 
+  it('resume pendiente no deja el aviso bloqueado; tras un gesto el siguiente pedido suena', async () => {
+    vi.useFakeTimers();
+    try {
+      const { w, ctx, sound, sources } = player({ state: 'suspended' });
+      ctx.resume.mockImplementationOnce(() => new Promise(() => {}));
+      const first = sound.play();
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(await first).toBe(false);
+      w.document.dispatchEvent(new Event('keydown'));
+      expect(await sound.play()).toBe(true);
+      expect(sources[0].start).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
   it('una carga fallida se puede reintentar y la ausencia de audio no lanza errores', async () => {
     const { w, sound } = player();
     w.fetch.mockResolvedValueOnce({ ok: false });

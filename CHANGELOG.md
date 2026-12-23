@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+## 0.4.63
+
+- App: los pedidos web detectados en una consulta periódica vuelven a generar el sonido de darbuka y el aviso de llegada (sin repetir el aviso si Realtime recibe después el mismo pedido). La consulta periódica también respalda un canal Realtime aparentemente activo; los eventos de una tienda cerrada no se importan.
+- Ajustes → Negocio → Impresión: se puede elegir imprimir el ticket del cliente **inmediatamente al recibir** un pedido web o **al aceptar**. Conserva la opción al aceptar para configuraciones anteriores, la impresora y los demás ajustes de cada equipo. «Sin diálogo del sistema» utiliza la impresora elegida en Sahten sin depender de un diálogo de impresión anterior. No se repiten tickets al aceptar ni se imprime el historial al abrir.
+- Audio: el aviso no queda bloqueado para siempre si WebView suspende la reproducción; usa un reproductor alternativo si está disponible. Nuevo botón «Probar sonido de pedido». Impresión: los anuncios opcionales no bloquean el ticket si el servidor no responde (espera máxima de 3 s); conserva las condiciones de cupones y promociones en la vista nativa.
+
 ## 0.4.62
 
 - App (usuarios del equipo: encargado y cajero): la lista de clientes del dueño se mantiene al día en sus equipos, con las direcciones guardadas, así al elegir un cliente en el Mostrador se carga su dirección. Antes la recibían solo la primera vez, si su equipo no tenía ningún cliente: con un cliente creado en el Mostrador, los clientes nuevos o corregidos por el dueño no llegaban nunca. Ahora se unen por cliente (gana la versión más reciente) cada vez que el dueño sincroniza un cambio; los clientes del equipo se conservan y nada se borra.

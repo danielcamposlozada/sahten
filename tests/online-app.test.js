@@ -99,6 +99,36 @@ describe('pedidos en tiempo real y conexión', () => {
     const patch = calls.find(c => c.method === 'PATCH' && c.url.includes('id=eq.web-9')); expect(patch.body).toEqual({ status: 'preparando' });
     w.close();
   }, 60000);
+  it('desde Ajustes, un pedido detectado por REST suena e imprime directamente al recibirlo una sola vez',async()=>{
+    const a=await app(); const w=a.window; await a.p.openDemo();
+    try {
+      const rows=[];
+      backend(w,{
+        '/auth/v1/token':{body:{access_token:'T',refresh_token:'R',expires_in:3600,user:{id:'u1',email:'prueba@example.com'}}},
+        '/rest/v1/stores?select':{body:[]},'/rest/v1/stores':{status:201,body:[{id:'st-1',slug:'mi-local'}]},
+        '/rest/v1/orders':c=>c.method==='PATCH'?{status:204}:{body:rows},
+      });
+      await a.on.connect({url:URL_OK,anonKey:ANON,slug:'mi-local',email:'prueba@example.com',password:'secreta'});
+      const sound=vi.spyOn(w.SAHTEN.notificationSound,'play').mockResolvedValue(true);
+      const direct=vi.spyOn(w.SAHTEN.directPrinting,'print').mockResolvedValue({status:'sent',printer:'IT01'});
+      // Simulates existing native printer preference while running in jsdom.
+      w.document.getElementById('receipt-auto-online').checked=true;
+      w.document.getElementById('receipt-online-timing').value='arrival';
+      w.document.getElementById('receipt-direct-online').checked=true;
+      w.SAHTEN.directPrinting.save();
+      expect(w.SAHTEN.receipts.options()).toMatchObject({autoOnline:true,directOnline:true,onlineTiming:'arrival'});
+      rows.push({id:'REST-new',status:'pendiente',created_at:new Date().toISOString(),payload:{source:'pickup',customerName:'Prueba',total:1000,items:[]}});
+      await a.on.controller.refreshOrders();await vi.waitFor(()=>expect(direct).toHaveBeenCalledOnce());
+      expect(sound).toHaveBeenCalledOnce();
+      expect(direct.mock.calls[0][0]).toContain('Prueba');
+      const o=w.sahtenOrders().find(o=>o.remoteId==='REST-new');
+      expect(o.status).toBe('pendiente');
+      w.orderSetStatus(o.id,'en_preparacion');
+      await a.on.controller.refreshOrders();
+      await wait(20);
+      expect(direct).toHaveBeenCalledOnce();expect(sound).toHaveBeenCalledOnce();
+    }finally{w.close();}
+  },60000);
   it('«Abrir proyecto de la nube…» muestra la lista y «Abrir» carga el proyecto elegido', async () => {
     const a = await app(); await a.p.openDemo(); const w = a.window;
     backend(w, {

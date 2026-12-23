@@ -17,6 +17,7 @@ Estado de cada punto y cómo se verificó. Lo automático corre con `npm test` (
 
 - **Selectores de archivo reales** (Chrome: abrir y guardar `.sahten`; escritorio: diálogos del sistema).
 - **Supabase real**: conectar con un proyecto gratis y recibir un pedido (la app, el esquema y el cliente se probaron contra Postgres real y simulaciones, no contra los servicios de Supabase).
+- **Sonido e impresión física:** Ajustes → Negocio → Impresión → Probar sonido de pedido; seleccionar impresora física, activar impresión online, elegir Inmediatamente al recibir y Sin diálogo. Verificar una orden real recibida normalmente (sin generar pedidos ficticios en producción), un único ticket al aceptar y no reproducir/reimprimir el historial al reabrir.
 - **Instaladores**: los genera el CI de GitHub al publicar una etiqueta `v*`; el código de Rust no se compiló en este equipo.
 - **WhatsApp**: `wa.me` redirige bien con el número y el texto, pero ver el mensaje armado en el celular lo tenés que hacer vos.
 

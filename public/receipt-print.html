@@ -7,7 +7,7 @@ window.renderReceipt = async function (html) {
   const report = async args => { if (!reported) { reported = true; await window.__TAURI_INTERNALS__.invoke('receipt_ready', args); } };
   try {
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    const allowed = new Set(['HTML','HEAD','BODY','META','TITLE','STYLE','DIV','SPAN','STRONG','IMG','P','SECTION','H2','BR','SVG','G','PATH','RECT','CIRCLE','ELLIPSE','POLYGON','POLYLINE','LINE','DEFS','CLIPPATH','MASK']);
+    const allowed = new Set(['HTML','HEAD','BODY','META','TITLE','STYLE','DIV','SPAN','STRONG','IMG','P','SMALL','SECTION','H2','BR','SVG','G','PATH','RECT','CIRCLE','ELLIPSE','POLYGON','POLYLINE','LINE','DEFS','CLIPPATH','MASK']);
     for (const el of [...doc.querySelectorAll('*')]) {
       if (!allowed.has(el.tagName.toUpperCase())) { el.remove(); continue; }
       for (const a of [...el.attributes]) {

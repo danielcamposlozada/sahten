@@ -47,6 +47,8 @@ export function installDirectPrinting(w) {
     select.value = info.selected;
     select.disabled = !info.supported || info.loading;
     status.textContent = info.loading ? 'Buscando impresoras instaladas…' : !info.supported ? 'Disponible en la app de escritorio para Windows y Mac.' : info.error ? 'No se pudieron consultar las impresoras: ' + info.error : !info.printers.length ? 'No hay impresoras instaladas. Agregá la impresora en el sistema y actualizá esta lista.' : info.selected && !info.printers.includes(info.selected) ? 'La impresora elegida no está disponible. Revisá su conexión o elegí otra.' : info.selected ? 'Impresora elegida: ' + info.selected : 'Elegí una impresora para usar el modo sin diálogo.';
+    const timing = w.document.getElementById('receipt-online-timing');
+    if (timing) { timing.value = w.SAHTEN.receipts.options().onlineTiming; timing.disabled = !w.document.getElementById('receipt-auto-online')?.checked; }
     for (const origin of ['local', 'online']) {
       const input = w.document.getElementById('receipt-direct-' + origin), auto = w.document.getElementById('receipt-auto-' + origin);
       if (input) { input.disabled = !info.supported || !info.selected || !auto?.checked; input.checked = w.SAHTEN.receipts.options()[origin === 'local' ? 'directLocal' : 'directOnline']; }
@@ -57,7 +59,7 @@ export function installDirectPrinting(w) {
     select(name) { api.select(name); render(); },
     save() {
       const checked = id => !!w.document.getElementById(id)?.checked;
-      w.SAHTEN.receipts.save({autoLocal:checked('receipt-auto-local'),autoOnline:checked('receipt-auto-online'),directLocal:checked('receipt-direct-local'),directOnline:checked('receipt-direct-online')});
+      w.SAHTEN.receipts.save({autoLocal:checked('receipt-auto-local'),autoOnline:checked('receipt-auto-online'),directLocal:checked('receipt-direct-local'),directOnline:checked('receipt-direct-online'),onlineTiming:w.document.getElementById('receipt-online-timing')?.value || w.SAHTEN.receipts.options().onlineTiming});
       render();
     },
   };
