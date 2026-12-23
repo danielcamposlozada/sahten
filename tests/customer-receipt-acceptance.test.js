@@ -44,3 +44,17 @@ it('no imprime al cancelar ni al modificar una venta local',async()=>{
   expect(enqueue).not.toHaveBeenCalled();
  }finally{w.close();}
 });
+
+it('un servicio de publicidad sin respuesta no bloquea el envío automático',async()=>{
+ const {window:w}=await openApp();
+ try{
+  loadRawDemo(w);
+  const order={id:'slow-ad-web',remoteId:'slow-ad',origin:'menu-online',num:560,source:'pickup',status:'pendiente',customerName:'Prueba',createdAt:new Date().toISOString(),items:[],subtotal:1000,total:1000};
+  w.eval('SAHTEN_ORDERS='+JSON.stringify([order]));
+  vi.spyOn(w.SAHTEN.online.controller,'readPromotionTicketCampaigns').mockImplementation(()=>new Promise(()=>{}));
+  const printer=vi.spyOn(w.SAHTEN.directPrinting,'print').mockResolvedValue({status:'sent'});
+  expect(await w.printComanda(order.id,{automatic:true,direct:true,customer:true})).toBe(true);
+  expect(printer).toHaveBeenCalledOnce();
+  expect(printer.mock.calls[0][0]).toContain('ORDEN #0560');
+ }finally{w.close();}
+},15000);

@@ -175,10 +175,24 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
   // ── Tiempo real (protocolo Phoenix de Supabase Realtime) con respaldo por consulta periódica ──
   function subscribeOrders(storeId, { onInsert, onStatus = () => {}, pollMs = 15000, heartbeatMs = 25000, setTimer = setInterval, clearTimer = clearInterval }) {
     let ws = null, hb = null, poll = null, closed = false, ref = 0, mode = 'conectando';
-    const status = s => { mode = s; onStatus(s); };
+    const status = s => { if (!closed) { mode = s; onStatus(s); } };
     const seen = new Map();
-    const emit = (row, allowUpdate=false) => { if (!row || (seen.has(row.id)&&!allowUpdate)) return; const signature=JSON.stringify([row.payload,row.status,row.payment_provider,row.payment_status,row.payment_ref]); if(seen.get(row.id)===signature)return; seen.set(row.id,signature); onInsert(row); };
-    const startPolling = () => { if (poll || closed) return; status('consulta periódica'); poll = setTimer(async () => { try { (await orders.list(storeId)).reverse().forEach(row=>emit(row,true)); } catch (e) { onStatus('sin conexión'); } }, pollMs); };
+    const emit = (row, allowUpdate=false) => { if (closed || !row || (seen.has(row.id)&&!allowUpdate)) return; const signature=JSON.stringify([row.payload,row.status,row.payment_provider,row.payment_status,row.payment_ref]); if(seen.get(row.id)===signature)return; seen.set(row.id,signature); onInsert(row); };
+    let pollingBusy = false;
+    const startPolling = (degraded = true) => {
+      if (closed) return;
+      if (degraded) status('consulta periódica');
+      if (poll) return;
+      // REST is also a safety net while the socket appears healthy: a missed
+      // Realtime event must not leave the kitchen unaware of a new order.
+      poll = setTimer(async () => {
+        if (closed || pollingBusy) return;
+        pollingBusy = true;
+        try { (await orders.list(storeId)).reverse().forEach(row => emit(row, true)); }
+        catch (e) { if (mode !== 'en vivo') status('sin conexión'); }
+        finally { pollingBusy = false; }
+      }, pollMs);
+    };
     try {
       const WS = WebSocketImpl || (typeof WebSocket !== 'undefined' ? WebSocket : null);
       if (!WS) throw new Error('sin websocket');
@@ -187,12 +201,14 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
       const send = (topic, event, payload) => ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref) }));
       ws.onopen = async () => {
         const tok = (await auth.token()) || key;
+        if (closed) return;
         send('realtime:orders-' + storeId, 'phx_join', { config: { postgres_changes: [{ event: '*', schema: 'public', table: 'orders', filter: 'store_id=eq.' + storeId }] }, access_token: tok });
         hb = setTimer(() => send('phoenix', 'heartbeat', {}), heartbeatMs);
       };
       ws.onmessage = ev => {
+        if (closed) return;
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-        if (m.event === 'phx_reply' && m.topic.startsWith('realtime:orders-')) { if (m.payload && m.payload.status === 'ok') status('en vivo'); else { status('error'); startPolling(); } }
+        if (m.event === 'phx_reply' && m.topic.startsWith('realtime:orders-')) { if (m.payload && m.payload.status === 'ok') { status('en vivo'); startPolling(false); } else { status('error'); startPolling(); } }
         else if (m.event === 'postgres_changes') { const d = m.payload && m.payload.data; if (d && ['INSERT','UPDATE'].includes(d.type)) emit(d.record,d.type==='UPDATE'); }
       };
       ws.onclose = () => { if (!closed) { clearTimer(hb); startPolling(); } };

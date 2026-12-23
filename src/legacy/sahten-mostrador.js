@@ -763,8 +763,8 @@ function orderSetStatus(orderId, status) {
   if (final.includes(status)) o.completedAt = o.updatedAt;
   else delete o.completedAt;
   _saveOrders();
-  // Al aceptar un pedido recibido de la web, imprimir el TICKET DE CLIENTE
-  // únicamente si está activada la impresión automática para pedidos online.
+  // El modo «al aceptar» imprime el TICKET DE CLIENTE al empezar a preparar.
+  // El modo «al recibir» ya se procesa en el controlador de pedidos.
   // La comanda de cocina queda reservada para el botón explícito de la tarjeta.
   if (previous === 'pendiente' && status === 'en_preparacion' && SAHTEN.orderWorkflow?.isOnlineOrder(o)) {
     SAHTEN.receipts.enqueue(o,{origin:'online'});
@@ -849,16 +849,18 @@ async function orderDelete(orderId) {
 // ═══════════════════════════════════════════════════════════
 // COMANDA PRINTING
 // ═══════════════════════════════════════════════════════════
-async function ensurePublishedCustomerTicketPromotion(order) {
+async function ensurePublishedCustomerTicketPromotion(order, isCurrent = () => true) {
   if(order.promotionTicketSnapshot?.kind==='coupon')order.promotionTicketSnapshot.invalidated=true;
   const read=SAHTEN.online?.controller?.readPromotionTicketCampaigns;
   if(typeof read!=='function')return;
   try{
     const config=await read();
+    if(!isCurrent())return;
     if(config?.source!=='published_server'||config.enabled!==true)return;
     if(order.remoteId&&typeof SAHTEN.online.controller.readOrderReward==='function'){
       try{
         const reward=await SAHTEN.online.controller.readOrderReward(order.remoteId);
+        if(!isCurrent())return;
         if(reward){
           const snapshot=SAHTEN.promotions.selectTicketAdvertisement(config,{coupon:reward,channel:'online'});
           if(snapshot){order.promotionTicketSnapshot=snapshot;_saveOrders();SAHTEN.project.markDirty();return;}
@@ -886,12 +888,14 @@ async function ensurePublishedCustomerTicketPromotion(order) {
   }catch(err){
     // No hay publicidad si la verificación de publicación no respondió;
     // la impresión del documento contable sigue disponible.
-    SAHTEN.pushNotification?.({type:'system',title:'Publicidad de ticket no disponible',
+    if(!isCurrent())return;
+    window.pushNotification?.({type:'system',title:'Publicidad de ticket no disponible',
       body:'La orden #'+String(order.num||'')+' se imprime sin anuncios porque no se pudo consultar el estado publicado.'});
   }
 }
 async function printComanda(orderId, options = {}) {
-  const o = SAHTEN_ORDERS.find(x=>x.id===orderId); if(!o) return;
+  let o = SAHTEN_ORDERS.find(x=>x.id===orderId); if(!o) return false;
+  const printProject = SAHTEN.project.session.id;
 
   // ── Resolve logo for printing ──
   // Priority: 1) Custom B&W logo  2) Custom uploaded logo (grayscaled)  3) Text  4) Default SVG in black
@@ -934,7 +938,21 @@ async function printComanda(orderId, options = {}) {
     logoHtml = '<div class="brand">' + _esc(brandName) + '</div>';
   }
 
-  if(options.customer)await ensurePublishedCustomerTicketPromotion(o);
+  if(options.customer){
+    let active=true,timer;
+    const current=()=>active&&printProject===SAHTEN.project.session.id&&SAHTEN_ORDERS.find(x=>x.id===orderId)===o;
+    const lookup=ensurePublishedCustomerTicketPromotion(o,current);
+    // An optional server-verified advertisement must not hold up the cash register.
+    try{
+      if(options.automatic)await Promise.race([lookup,new Promise(resolve=>{timer=setTimeout(resolve,3000);})]);
+      else await lookup;
+    }finally{active=false;clearTimeout(timer);}
+  }
+  const live=SAHTEN_ORDERS.find(x=>x.id===orderId);
+  if(printProject !== SAHTEN.project.session.id || !live || (options.automatic && live.status==='cancelado')) return false;
+  // A sync can replace the order during lookup. Keep its current totals and
+  // don't show an unverified coupon in that case.
+  if(live!==o)o={...live,promotionTicketSnapshot:live.promotionTicketSnapshot?.kind==='coupon'?{...live.promotionTicketSnapshot,invalidated:true}:live.promotionTicketSnapshot};
   const paper = SAHTEN.receiptPaper.current();
   const html = options.customer ? SAHTEN.receipts.html(o, {paper, logoHtml, reviewHtml:SAHTEN.receiptReviews.footer(_custData)}) : SAHTEN.receipts.kitchenHtml(o, {paper, logoHtml});
   const printing = options.direct ? SAHTEN.directPrinting.print(html, {paperWidthMm:paper.paperMm}) : SAHTEN.printDocument(html, {paperWidthMm:paper.paperMm});

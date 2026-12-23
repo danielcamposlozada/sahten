@@ -9,7 +9,7 @@ Disponible desde Sahten 0.4.31, publicada el 29/10/2026 para Windows y Mac. Desc
 3. Elegir perfil, papel y calibración. Para el caso informado: **IT01 · 48 mm · 88 %**. El ajuste se aplica al ancho del contenido; el envío nativo no agrega otra reducción.
 4. En **Impresora predeterminada de Sahten en este equipo**, seleccionar la impresora de esta caja. **Actualizar lista** vuelve a consultar los dispositivos instalados; nunca cambia automáticamente a otra impresora.
 5. En **Mostrador**, activar **Imprimir al confirmar desde Cobrar** y, si se desea, **Sin diálogo del sistema**.
-6. En **Pedidos online**, activar **Imprimir pedidos nuevos recibidos de la web** y, si se desea, **Sin diálogo del sistema**. Incluye retiro y delivery; funciona independientemente de Mostrador.
+6. En **Pedidos online**, activar **Imprimir automáticamente el ticket del cliente**, elegir **Inmediatamente al recibir el pedido** (o **Al aceptar el pedido**) y activar **Sin diálogo del sistema** para la impresora física seleccionada. Incluye retiro y delivery; funciona independientemente de Mostrador. Desde 0.4.63, las preferencias anteriores conservan el modo al aceptar. El botón **Probar sonido de pedido** verifica la reproducción local sin generar pedidos.
 
 Las preferencias pertenecen al equipo y no al negocio: no viajan con el proyecto ni al publicar el catálogo. Activar estas opciones solo en la caja que debe imprimir; dos equipos configurados para imprimir pueden emitir un ticket cada uno. La app debe estar abierta y conectada para recibir e imprimir pedidos web.
 
@@ -17,7 +17,7 @@ Las preferencias pertenecen al equipo y no al negocio: no viajan con el proyecto
 
 ## Qué se imprime y cuándo
 
-Mostrador imprime después de guardar la nueva orden al confirmar desde Cobrar. Ese botón no acredita un pago automáticamente: la situación del cobro sigue siendo la del pedido. Online imprime al importar por primera vez una nueva orden recibida; no imprime el historial inicial, ni actualizaciones de pago/estado, ni sincronizaciones repetidas.
+Mostrador imprime después de guardar la nueva orden al confirmar desde Cobrar. Ese botón no acredita un pago automáticamente: la situación del cobro sigue siendo la del pedido. Online, según la opción, imprime al detectar la nueva orden (Realtime o consulta periódica) o al pasar de Pendiente a En preparación; no imprime el historial inicial ni actualizaciones posteriores de pago/estado. El ID de pedido evita duplicados incluso al cambiar de modo. Si la publicidad promocional opcional no responde en 3 s, el ticket automático sigue sin esperar respuesta.
 
 Se usa la misma plantilla compacta: logo, QR de reseñas si está configurado, productos, importes, dirección/piso/departamento/referencia, pago y vuelto. El estado de la comanda continúa fuera del ticket. No se modifican precios, descuentos, stock ni estados de pago para imprimir.
 

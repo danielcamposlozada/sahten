@@ -29,6 +29,21 @@
 
 ---
 
+## 2026-12-22 — Alertas e impresión al recibir pedidos (0.4.63) — OpenAI Codex
+
+- **Fecha y agente:** 22/12/2026, OpenAI Codex.
+- **Objetivo:** corregir urgentemente la falta de sonido e impresión en la caja y publicar una opción de impresión directa al recibir pedidos.
+- **Estado inicial:** clon aislado, main limpio en 605041e (0.4.62), release v0.4.62 confirmado. El refresco REST de 30 s marcaba cada fila como historial antes de Realtime; el WebView podía dejar resume() pendiente; el modo sin diálogo esperaba un iframe anterior. La interfaz decía «al aceptar» pero el código también encolaba la llegada.
+- **Implementado:** controlador y feed deduplican llegada por contexto, REST periódico de seguridad incluso con Realtime activo, descartan callbacks cerrados y notifican nuevas órdenes que llegaron primero por sincronización. Ajustes por equipo: modo al recibir/al aceptar, conserva al aceptar como predeterminado en preferencias existentes. Impresión directa usa únicamente la impresora seleccionada, evita el iframe previo e informa fallos; las condiciones de promociones se conservan en la vista nativa. El sonido no queda bloqueado, reproduce por Web Audio o alternativa HTML y cuenta con botón de prueba. Una publicidad opcional no bloquea el ticket automático más de 3 s.
+- **Archivos:** src/online/{controller,index,supabase}.js; src/ui/{notification-sound,receipt-settings}.js; src/desktop/receipt-printing.js; src/legacy/sahten-mostrador.js; index.html; public/receipt-print.html; pruebas de controlador, app, sonido, impresión directa y aceptación; docs de impresión/QA/contexto y versiones.
+- **Pruebas realizadas:** primer bloque de regresiones 68/68 (5 archivos); segundo bloque 119/119 (6 archivos, incluidas pruebas de la app real en jsdom, con backend y dispositivo simulados); check:legacy y check:versions 0.4.63 correctos; builds online y sin online correctos. El cambio final de espera de publicidad se comprueba con prueba específica adicional y CI del PR/release.
+- **Cambios en base de datos o APIs:** ninguno. No se enviaron pedidos, cobros ni trabajos de impresión reales. No se modifica la tienda web.
+- **Publicación:** rama fix/order-arrival-notification-printing, versión 0.4.63 propuesta para publicación solicitada por el dueño; comprobar el resultado de CI y release antes de afirmar disponibilidad.
+- **Pendiente:** caja física (IT01 o impresora elegida): actualizar, Ajustes → Negocio → Impresión, Probar sonido, activar impresión online, seleccionar Inmediatamente al recibir y Sin diálogo; hacerlo solo en una caja. Comprobar con pedido real normal, no generar pruebas en producción. Confirmar papel y salida de audio. Verificar latest.json y firmas de los instaladores una vez completado el workflow.
+- **Resumen:** Implementado: sí · Probado: regresiones y app simulada · Publicado: pendiente de CI · Pendiente: salida física y publicación verificada.
+
+---
+
 ## 2026-12-19 — Versión 0.4.62 (app) — Claude (Claude Code, director)
 
 - **Fecha y agente:** 19/12/2026, Claude (Claude Code). Autorizado por el dueño («si», 19/12/2026 12:50) junto con el merge de #183.

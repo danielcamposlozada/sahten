@@ -24,12 +24,27 @@ export function createController(host) {
   const context = () => ({ client, storeId: host.conn.storeId, projectId: host.projectId() });
   const check = ctx => { if (ctx.client !== client || ctx.storeId !== host.conn.storeId || ctx.projectId !== host.projectId()) throw new SupabaseError('Cambió el proyecto o la sesión. Volvé a sincronizar.', { code: 'project_changed' }); };
   let publishing = false;
+  let feedGeneration = 0, baselineReady = false, feedStarted = 0;
+  let knownOrders = new Set();
   const emit = () => listeners.forEach(fn => { try { fn(api.info()); } catch (e) { console.error(e); } });
   const set = (m, e) => { mode = m; error = e || null; emit(); };
   const sessKey = () => 'online-session:' + (host.projectId() || 'x');
   const mk = (conn, session, persist = true) => createClient({ url: conn.url, anonKey: conn.anonKey, fetchImpl: host.fetchImpl, WebSocketImpl: host.WebSocketImpl, session, onSession: s => { if (persist) host.storage.set(sessKey(), s); } });
 
   function importRow(row, { initial = false } = {}) {
+    if (!row?.id) return;
+    const seen = knownOrders.has(row.id);
+    // Only the first history read is silent. A later REST read can beat Realtime.
+    // If the initial fetch failed, older rows are still history, not new tickets.
+    const created = Date.parse(row.created_at || '');
+    initial = initial || (!baselineReady && !(created >= feedStarted));
+    const isActive = ['pendiente','recibido','preparando'].includes(row.status);
+    const announce = isActive && !initial && !seen;
+    const notify = o => host.notify({
+      sound: announce,
+      title: 'Nuevo pedido online #' + String(o.num).padStart(4, '0'),
+      body: o.customerName + ' - ARS ' + Math.round(o.total).toLocaleString('es-AR') + (o.source === 'delivery' ? ' - delivery' : ' - retiro')
+    });
     const existing = host.orders.list().find(o => o.remoteId === row.id);
     if (existing) {
       const fields = paymentFields(row);
@@ -41,44 +56,52 @@ export function createController(host) {
         else fields.completedAt = undefined;
       }
       if (JSON.stringify(fields) !== JSON.stringify(Object.fromEntries(Object.keys(fields).map(k => [k, existing[k]])))) { Object.assign(existing, fields); host.orders.save?.(); host.markDirty(); host.refresh(); }
+      knownOrders.add(row.id);
+      // A cloud-project sync can have inserted this order before the store feed.
+      // The feed remains the owner of the arrival alert; avoid reprinting old orders.
+      if (announce && ['pendiente','en_preparacion'].includes(existing.status)) {
+        host.orders.arrived?.(existing);
+        notify(existing);
+      }
       return;
     }
     // La reconexión también recupera órdenes terminadas/canceladas como historial
     // (sin notificarlas como nuevas ni imprimirlas).
     if (!STATUS_FROM_REMOTE[row.status]) return;
-    const isActive = ['pendiente','preparando'].includes(row.status);
     const o = toLocalOrder(row, host.orders.list());
     if (!o) return;
-    host.orders.add(o, { initial:initial||!isActive });
-    if (isActive) {
-      host.notify({
-        sound: !initial,
-        title: 'Nuevo pedido online #' + String(o.num).padStart(4, '0'),
-        body: o.customerName + ' - ARS ' + Math.round(o.total).toLocaleString('es-AR') + (o.source === 'delivery' ? ' - delivery' : ' - retiro')
-      });
-    }
+    host.orders.add(o, { initial: !announce });
+    knownOrders.add(row.id);
+    if (isActive && !seen) notify(o);
     host.refresh();
   }
 
   async function startFeed() {
     stopFeed();
     if (!client || !host.conn.storeId) return;
-    const ctx = context();
+    const ctx = context(), generation = feedGeneration;
+    const current = () => generation === feedGeneration && ctx.client === client &&
+      ctx.storeId === host.conn.storeId && ctx.projectId === host.projectId();
+    knownOrders = new Set(host.orders.list().map(o => o.remoteId).filter(Boolean));
+    feedStarted = Date.now();
     try {
       for (const o of host.orders.list().filter(o => o.remoteId && o.remoteStatusPending)) { await api.pushStatus(o); check(ctx); }
-      await refreshOrderHistory(ctx, { full:true });check(ctx);
-    } catch (e) { if (e.code === 'project_changed') return; set('conectado', e.message); }
-    feed = client.subscribeOrders(host.conn.storeId, { onInsert: importRow, onStatus: s => { lastFeed = s; emit(); } });
+      await refreshOrderHistory(ctx, { full:true, generation });check(ctx);
+    } catch (e) { if (e.code === 'project_changed' || !current()) return; set('conectado', e.message); }
+    if (!current()) return;
+    feed = ctx.client.subscribeOrders(ctx.storeId, { onInsert: row => { if (current()) importRow(row); }, onStatus: s => { if (current()) { lastFeed = s; emit(); } } });
   }
   // Lectura completa al reabrir; lectura incremental en intervalos normales.
   // Nunca se borra un pedido local porque no aparezca en una página de resultados.
-  async function refreshOrderHistory(ctx=context(), {full=false}={}) {
+  async function refreshOrderHistory(ctx=context(), {full=false,generation=feedGeneration}={}) {
     if(!ctx.client||!ctx.storeId)return 0;
     const rows=full&&typeof ctx.client.orders.listAll==='function'
       ? await ctx.client.orders.listAll(ctx.storeId)
       : await ctx.client.orders.list(ctx.storeId);
     check(ctx);
-    rows.slice().reverse().forEach(row=>importRow(row,{initial:true}));
+    if (generation !== feedGeneration) return 0;
+    rows.slice().reverse().forEach(row=>importRow(row,{initial:full}));
+    baselineReady = true;
     return rows.length;
   }
   let lastFeed = '';
@@ -91,7 +114,7 @@ export function createController(host) {
       return true;
     } catch (e) { return false; }
   }
-  const stopFeed = () => { if (feed) { feed.close(); feed = null; } lastFeed = ''; };
+  const stopFeed = () => { feedGeneration++; baselineReady = false; if (feed) { feed.close(); feed = null; } lastFeed = ''; };
 
   async function stateRpc(name, args) {
     if (!client || !host.conn.storeId) throw new SupabaseError('Conectá la tienda e iniciá sesión primero.', {code:'no_session'});

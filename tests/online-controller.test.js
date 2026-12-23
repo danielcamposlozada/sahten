@@ -167,6 +167,35 @@ describe('menú y pedidos', () => {
     expect(s.imports).toEqual([{initial:false}]);                              // sí habilita la cola para pedidos nuevos
     expect(s.notes.at(-1).title).toMatch(/Nuevo pedido online/); expect(s.refreshed).toBeGreaterThan(0);
   });
+  it('REST periódico antes de Realtime anuncia una sola vez y no reimprime el historial', async () => {
+    const rows = [{id:'old',status:'pendiente',payload:{total:1000}}];
+    const s=setup({conn,storage:{'online-session:p1':session},routes:{'/rest/v1/orders':{body:rows}}});
+    await s.ctl.resume(); const ws=FakeWS.last; await ws.onopen();
+    rows.unshift({id:'fresh',status:'recibido',created_at:new Date().toISOString(),payload:{source:'pickup',total:1234}});
+    await s.ctl.refreshOrders();
+    ws.onmessage({data:JSON.stringify({topic:ws.sent[0].topic,event:'postgres_changes',payload:{data:{type:'INSERT',record:rows[0]}}})});
+    await s.ctl.refreshOrders();
+    expect(s.imports).toEqual([{initial:true},{initial:false}]);
+    expect(s.notes.map(n=>n.sound)).toEqual([false,true]);
+    expect(s.orders).toHaveLength(2);
+  });
+  it('la llegada anunciada por el feed no se pierde si otro equipo sincronizó el pedido primero', async () => {
+    const rows=[];
+    const s=setup({conn,storage:{'online-session:p1':session},routes:{'/rest/v1/orders':{body:rows}}});
+    s.host.orders.arrived=vi.fn(); await s.ctl.resume();
+    const row={id:'from-sync',status:'pendiente',created_at:new Date().toISOString(),payload:{source:'pickup',total:1000}};
+    s.orders.push({id:'web_from-sync',remoteId:row.id,status:'pendiente',remoteStatus:'pendiente',num:1});
+    rows.push(row); await s.ctl.refreshOrders(); await s.ctl.refreshOrders();
+    expect(s.host.orders.arrived).toHaveBeenCalledOnce();
+    expect(s.notes.map(n=>n.sound)).toEqual([true]);expect(s.orders).toHaveLength(1);
+  });
+  it('un feed cerrado no avisa ni importa pedidos de otro proyecto', async () => {
+    const s=setup({conn,storage:{'online-session:p1':session},routes:{'/rest/v1/orders':{body:[]}}});
+    await s.ctl.resume(); const ws=FakeWS.last;await ws.onopen();
+    s.ctl.disconnect();
+    ws.onmessage({data:JSON.stringify({topic:ws.sent[0].topic,event:'postgres_changes',payload:{data:{type:'INSERT',record:{id:'stale',status:'pendiente',payload:{total:1}}}}})});
+    expect(s.orders).toHaveLength(0);expect(s.notes).toHaveLength(0);
+  });
   it('estado del pedido local → web (solo pedidos importados)', async () => {
     const s = setup({ conn, storage: { 'online-session:p1': session }, routes: { '/rest/v1/orders': { body: [] } } });
     await s.ctl.resume();
