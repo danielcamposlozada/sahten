@@ -1,0 +1,13 @@
+.contingency-note{display:flex;align-items:center;gap:13px;padding:15px 18px;margin:0 0 14px;background:#eff2e7;border:1px solid #cdd7bd;border-radius:12px;color:#29462d;font:500 14px/1.45 "DM Sans",sans-serif;box-sizing:border-box}
+.contingency-note strong{font-weight:800;display:block;margin-bottom:2px;font-size:15px}
+.contingency-note p{margin:0}
+.contingency-icon{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:50%;background:#dce8d1;color:#235328}
+.contingency-icon svg,.contingency-cta svg{width:22px;height:22px;flex:none}
+.contingency-cta{display:flex!important;justify-content:center;align-items:center;gap:9px;text-decoration:none!important;text-align:center}
+.contingency-cta.is-disabled{opacity:.55;cursor:not-allowed;pointer-events:none}
+.home-contingency{max-width:1320px;width:calc(100% - 48px);margin:12px auto}
+@media(max-width:600px){.contingency-note{padding:12px 13px;gap:10px;font-size:13px;line-height:1.4;margin-bottom:10px}.contingency-note strong{font-size:14px}.home-contingency{width:calc(100% - 28px);margin:10px auto}}
+
+.whatsapp-contingency #catalog-benefit .catalog-benefit-terms{display:block!important;line-height:1.4}
+/* Preserve the original horizontal hero composition when using the existing vertical editorial reel poster. */
+.home-contingency ~ .hero-rotator .hero-image>img[src="editorial/celebrar.jpg"]{aspect-ratio:4/3;width:100%;height:auto!important;object-fit:cover;object-position:center 15%}
