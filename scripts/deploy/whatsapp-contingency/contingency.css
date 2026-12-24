@@ -1,0 +1,21 @@
+/* Raised, non-blocking notice: the layout reserves its height; it never covers controls. */
+.contingency-note{position:relative;display:grid;grid-template-columns:42px minmax(0,1fr) 30px;align-items:center;gap:14px;padding:16px 18px;margin:8px auto 20px;max-width:740px;background:#183d23;border:1px solid #2c5b36;border-radius:18px;color:#fff4d6;font:500 14px/1.5 "DM Sans",sans-serif;box-sizing:border-box;box-shadow:0 12px 24px rgba(24,61,35,.22),0 2px 5px rgba(24,61,35,.14)}
+.contingency-note:before{content:"";position:absolute;top:-6px;left:44px;width:13px;height:13px;background:#183d23;border-left:1px solid #2c5b36;border-top:1px solid #2c5b36;transform:rotate(45deg);border-radius:2px}
+.contingency-heading{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-bottom:5px}
+.contingency-note strong{font-weight:800;display:block;color:#fff4d6;font-size:17px;line-height:1.2}
+.contingency-note p{margin:0;color:#f7efd8}
+.contingency-date{display:inline-flex;align-items:center;white-space:nowrap;padding:3px 9px;border-radius:999px;background:#ef8e23;color:#183d23;font-weight:800;font-size:11px;line-height:1.5}
+.contingency-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;background:#fff4d6;color:#235328}
+.contingency-icon svg,.contingency-cta svg{width:22px;height:22px;flex:none}
+.contingency-dismiss{align-self:start;display:grid;place-items:center;width:30px;height:30px;min-width:30px;border:1px solid #f7efd849;border-radius:50%;background:#fff4d60c;color:#fff4d6;font:500 22px/1 "DM Sans",sans-serif;cursor:pointer;padding:0}
+.contingency-dismiss:hover,.contingency-dismiss:focus-visible{background:#fff4d62b;outline:2px solid #ef8e23;outline-offset:2px}
+#contingency-notice[hidden],.home-contingency[hidden]{display:none!important}
+.contingency-cta{display:flex!important;justify-content:center;align-items:center;gap:9px;text-decoration:none!important;text-align:center}
+.contingency-cta.is-disabled{opacity:.55;cursor:not-allowed;pointer-events:none}
+.home-contingency{max-width:760px;width:calc(100% - 48px);margin:16px auto}
+@media(max-width:600px){.contingency-note{grid-template-columns:34px minmax(0,1fr) 30px;padding:13px 11px;gap:9px;font-size:12.5px;line-height:1.4;margin:7px auto 14px;border-radius:15px}.contingency-icon{width:34px;height:34px}.contingency-icon svg{width:20px;height:20px}.contingency-note strong{font-size:14px}.contingency-heading{gap:5px;margin-bottom:5px}.contingency-date{font-size:10.5px;padding:2px 7px}.contingency-note:before{left:36px}.contingency-dismiss{width:30px;height:30px}.home-contingency{width:calc(100% - 28px);margin:13px auto}}
+
+
+.whatsapp-contingency #catalog-benefit .catalog-benefit-terms{display:block!important;line-height:1.4}
+/* Preserve the original horizontal hero composition when using the existing vertical editorial reel poster. */
+.home-contingency ~ .hero-rotator .hero-image>img[src="editorial/celebrar.jpg"]{aspect-ratio:4/3;width:100%;height:auto!important;object-fit:cover;object-position:center 15%}
