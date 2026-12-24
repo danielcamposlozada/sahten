@@ -234,10 +234,11 @@ export function createOnline({ w = window, project, events }) {
 
     /** Abrir un proyecto de la nube según el rol: completo (dueño, admin, lectura) o sin costos (encargado, cajero). */
     async openRemote(id, roleName) {
-      signalSuspended=true;projectSignal.stop();
-      const cl = need(); availability.cancel(); salesPublisher.cancel(); deliveryPublisher.cancel(); zonePublisher.cancel(); hoursPublisher.cancel(); configurationPublisher.cancel(); photoPublisher.cancel(); if (sync) sync.cancel(); stopView();
-      const task = progress.start('Abriendo proyecto de la nube');
+      const cl = need(); // no suspension if authorization fails before opening
+      signalSuspended=true;let task;
       try {
+      projectSignal.stop(); availability.cancel(); salesPublisher.cancel(); deliveryPublisher.cancel(); zonePublisher.cancel(); hoursPublisher.cancel(); configurationPublisher.cancel(); photoPublisher.cancel(); if (sync) sync.cancel(); stopView();
+      task = progress.start('Abriendo proyecto de la nube');
       task.update({ detail: 'Descargando base de datos…' });
       let file;
       if (receivesFullProject(roleName)) { const r = await cl.rpc('get_project_data', { pid: id }); file = clone(r.data); }
@@ -253,7 +254,7 @@ export function createOnline({ w = window, project, events }) {
       await controller.resume(); ensureSync();
       if (writeScope(roleName) !== 'none') { try { await sync.sync(); } catch (e) { /* queda en cola */ } }
       availability.resume(); salesPublisher.resume(); deliveryPublisher.resume(); zonePublisher.resume(); hoursPublisher.resume(); configurationPublisher.resume(); readStates(); task.finish(); return true;
-      } catch (e) { task.fail(e); throw e; } finally {signalSuspended=false;projectSignal.refresh();}
+      } catch (e) { task?.fail(e); throw e; } finally {signalSuspended=false;projectSignal.refresh();}
     },
 
     async listMembers() { return need().rpc('list_members', { pid: rid() }); },
