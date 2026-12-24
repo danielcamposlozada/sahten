@@ -29,6 +29,12 @@
 
 ---
 
+## 2026-12-23 — Versión 0.4.64 — OpenAI Codex
+
+- El dueño autorizó publicación de optimización y reconexión de #186; suite final anterior 185 archivos, 1555 pruebas aprobadas, CI exitoso. Versión alineada en archivos de app y actualizador. No incluye control WhatsApp futuro ni migraciones. Publicación pendiente de verificar workflow y firmas de paquetes.
+
+---
+
 ## 2026-12-23 — Reconexión y operación manual durante restricción — OpenAI Codex
 
 - Realtime: reconecta con espera 2/5/15/30/60 s, timeout de join 10 s, detecta heartbeat sin respuesta y renueva token. Al ACK consulta metadata para completar hueco, ignorando eventos de sockets anteriores. Sigue respaldo REST cada 15 s degradado/60 s sano. Latencia de entrega en vivo depende de red y servidor, no espera al poll. No se promete latencia exacta ni hardware probado.
