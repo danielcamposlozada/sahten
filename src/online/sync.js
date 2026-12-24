@@ -99,7 +99,7 @@ export function createSync(deps) {
         if(!result||typeof result.revision!=='string'||!/^\d+$/.test(result.revision)||typeof result.changed!=='boolean'||(result.changed&&result.revision!=='0'&&!result.ops)||
           (!result.changed&&result.revision!==previous?.revision))throw new SupabaseError('La nube devolvió una revisión de operaciones inválida.');
         return {ops:result.ops??null,revision:result.revision,scope,changed:result.changed};
-      }catch(e){if(e.code!=='PGRST202'&&e.code!=='42883')throw e;conditionalSupported=false;}
+      }catch(e){if(e.code!=='PGRST202'&&e.code!=='42883')throw e;conditionalSupported=false;opsCheckpoint=null;deps.store.set(opsKey(),null);}
     }
     const ops=await deps.client.rpc('get_ops',{pid:deps.remoteId()});check();
     return {ops,revision:null,scope,changed:true};

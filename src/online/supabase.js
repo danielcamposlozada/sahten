@@ -274,7 +274,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     let ws = null, hb = null, poll = null, retry = null, deadline = null, attempt = 0, closed = false, ref = 0, mode = 'conectando';
     const status = s => { if (!closed) { mode = s; onStatus(s); } };
     const seen = new Map();
-    const emit = (row, allowUpdate=false) => { if (closed || !row || (seen.has(row.id)&&!allowUpdate)) return; const signature=JSON.stringify([row.payload,row.status,row.payment_provider,row.payment_status,row.payment_ref]); if(seen.get(row.id)===signature)return; seen.set(row.id,signature); onInsert(row); };
+    const emit = (row, allowUpdate=false,meta=null) => { if (closed || !row || (seen.has(row.id)&&!allowUpdate)) return; const signature=JSON.stringify([row.payload,row.status,row.payment_provider,row.payment_status,row.payment_ref]); if(seen.get(row.id)===signature)return; seen.set(row.id,signature); onInsert(row,meta); };
     const metaSig = row => JSON.stringify([row.status,row.payment_provider??null,row.payment_status??null,row.payment_ref??null,row.payment_updated_at??null]);
     const metadata = new Map(initialRows.map(row=>[row.id,metaSig(row)]));
     const revisions = new Map();
@@ -299,7 +299,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
         // and every 10 min. Bound each pass (4 pages) and continue later.
         // A row committed late may precede a cursor; repeating from the head
         // repairs that gap. No creation-time watermark is treated as final.
-        const pageOne=rows,scan=deepRequested||scanCursor||now()-lastDeepAt>=600000;
+        const deepIds=new Set(),pageOne=rows,scan=deepRequested||scanCursor||now()-lastDeepAt>=600000;
         if(scan){
           deepRequested=false;
           let cursor=scanCursor||pageOne.at(-1);
@@ -309,7 +309,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
             if(!Array.isArray(more))throw new SupabaseError('Página de pedidos inválida.');
             if(closed)return 0;
             if(more.some(row=>row.id===cursor.id))throw new SupabaseError('La página de pedidos no avanzó.');
-            rows=rows.concat(more);
+            more.forEach(row=>deepIds.add(row.id));rows=rows.concat(more);
             if(more.length<200){cursor=null;lastDeepAt=now();}else cursor=more.at(-1);
           }
           scanCursor=cursor;
@@ -322,7 +322,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
           if(closed)return 0;
           for(const row of full.slice().reverse()){
             if(!ids.has(row.id)||revisions.get(row.id)!==before.get(row.id))continue;
-            emit(row,true);metadata.set(row.id,metaSig(row));
+            emit(row,true,{historical:deepIds.has(row.id)});metadata.set(row.id,metaSig(row));
           }
         }
         if(mode==='cuota restringida'||mode==='límite temporal'||mode==='sin conexión')status(interval===healthyPollMs?'en vivo':'consulta periódica');
