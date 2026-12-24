@@ -2300,3 +2300,22 @@
 .aj-group:focus-visible { outline: 2px solid var(--accent, #F28C00); outline-offset: 1px; }
 .aj-subtabs { margin-bottom: 0 !important; }
 @media (max-width: 600px) { .aj-groups { display: flex; } .aj-group { flex: 1; padding: 8px 6px; } }
+
+.usage-monitor { padding: 20px; margin-bottom: 16px; }
+.usage-heading { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; }
+.usage-heading h3 { margin:0; font-size:20px; }
+.usage-heading button { min-height:44px; }
+.usage-intro,.usage-meta,.usage-message { font-size:13px; line-height:1.45; color:var(--muted); overflow-wrap:anywhere; }
+.usage-message p { margin:6px 0; }
+.usage-provider { border-top:1px solid var(--border); margin-top:15px; padding-top:12px; }
+.usage-provider h4 { margin:0 0 7px; }
+.usage-grid { margin:8px 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:10px; }
+.usage-metric { margin:0; padding:10px; border:1px solid var(--border); border-radius:8px; }
+.usage-metric dd { margin:4px 0 0; }
+.usage-metric dt { font-size:14px; font-weight:700; }
+.usage-value { font-size:21px; font-weight:700; }
+.usage-quota progress { display:block; width:100%; accent-color:var(--primary); }
+.usage-quota progress[data-level="75"] { accent-color:#ad6600; }
+.usage-quota progress[data-level="90"],.usage-quota progress[data-level="100"] { accent-color:#b34431; }
+.usage-percent,.usage-projection { font-size:13px; }
+.usage-source-link { display:inline-block; padding:6px 0; font-size:13px; }
