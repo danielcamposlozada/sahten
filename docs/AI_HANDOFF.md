@@ -29,6 +29,12 @@
 
 ---
 
+## 2026-12-24 — Release escritorio 0.4.65 — OpenAI Codex
+
+- Autorización expresa del dueño: solo app escritorio, PR #193 exacto 9d11de0, CI 1566/1566. Merge comprobado 3cc0e0b (árbol igual a PR), bump 0.4.65 alineado en siete referencias. Sin PRs web/monitor/ops/señales posteriores, migraciones, plan ni mutaciones prod. Release automático mismo workflow de instaladores firmados, pendiente verificación de CI/manifest y paquetes. No probar pedidos o hardware real. Contingencia web se mantiene.
+
+---
+
 ## 2026-12-24 — Disciplina de solicitudes y sesiones — OpenAI Codex
 
 - **Objetivo y evidencia:** tras 0.4.64, logs 24h: 5.348 HTTP 402 en POST refresh_token desde Windows WebView2 (Tauri localhost), 29 exitosos, 905 GET user exitosos. Es cliente REST propio, sin supabase-js. Estadística agregada Dec09: get_project_data 18.103 llamadas; mayor JSON bruto 2.563.390 bytes (no egress comprimido). Main e5d3e5a; no modificar draft #190.
