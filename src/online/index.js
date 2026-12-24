@@ -8,6 +8,7 @@ import { createAvailabilityPublisher } from './availability.js';
 import { createPhotoPublisher } from './photoPublisher.js';
 import { createController } from './controller.js';
 import { createSync } from './sync.js';
+import { createProjectSignal } from './projectSignal.js';
 import { preserveLocalSales } from './order-preservation.js';
 import { SupabaseError } from './supabase.js';
 import { toPublicProject, applyPublicToFile, canSeePanel, receivesFullProject, writeScope, INVITABLE } from './roles.js';
@@ -30,7 +31,7 @@ export function createOnline({ w = window, project, events, photoReplica = null 
   const session = project.session, config = project.config;
   const conn = () => w.SAHTEN_SUPABASE;
   const roleKey = () => 'online-role:' + (session.id || 'x');
-  let sync = null, viewTimer = null, remoteViewing = false;
+  let sync = null, viewTimer = null, remoteViewing = false, signalSuspended=false;
   const progress = createTransferProgress();
 
   const host = {
@@ -43,12 +44,12 @@ export function createOnline({ w = window, project, events, photoReplica = null 
     orders: { list: () => w.sahtenOrders(), save: () => { if (typeof w._saveOrders === 'function') w._saveOrders(); }, add: (o, { initial = false } = {}) => { w.SAHTEN.pricing?.capture(o, { basis: 'from-quote' }); w.sahtenOrders().unshift(o); if (typeof w._saveOrders === 'function') w._saveOrders(); w.SAHTEN.receipts?.enqueue(o, {origin:'online', initial, timing:'arrival'}); }, arrived: o => w.SAHTEN.receipts?.enqueue(o, {origin:'online', timing:'arrival'}) },
     notify: n => { try { w.pushNotification({ type: 'order', source: 'menu-online', sound: n.sound === true, title: n.title, body: n.body }); } catch (e) { /* sin notificaciones */ } },
     refresh: () => { try { if (w.currentPanel === 'mostrador') w.renderMostrador(); } catch (e) { /* */ } },
-    storage: config,
+    storage: config, browserStorage: (()=>{try{return w.localStorage;}catch{return null;}})(),
   };
   const controller = createController(host);
 
   const role = () => config.get(roleKey(), null);
-  const setRole = r => { config.set(roleKey(), r); applyRole(r, w); };
+  const setRole = r => { config.set(roleKey(), r); applyRole(r, w); projectSignal.refresh(); };
 
   const priceMap = S => p => Object.fromEntries(S.channels.filter(c => c.enabled).map(c => [c.id, channelPriceWithDisc(S, p, c.id)]));
   const publicOf = file => { const S = stateFromSahten(file); return toPublicProject(file, priceMap(S), p => pricingQuoteIds(S, p)); };
@@ -69,11 +70,20 @@ export function createOnline({ w = window, project, events, photoReplica = null 
       saveLocal:()=>session.info().hasFile?session.saveNow({force:true}):false,
       store: config,
     });
-    sync.__client = cl; sync.onChange(() => ui.render && ui.render()); return sync;
+    sync.__client = cl; sync.onChange(() => {ui.render && ui.render();projectSignal.refresh();}); projectSignal.refresh(); return sync;
   }
 
+  const projectSignal=createProjectSignal({
+    context:()=>{
+      const client=controller.client, localId=session.id, id=conn()?.projectId, user=client?.auth.user?.id;
+      if(!ONLINE_ENABLED||!session.isOpen||session.readOnly||remoteViewing||signalSuspended||viewTimer||!sync||sync.__client!==client||!user||!id||!controller.info().signedIn||!role())return null;
+      const info=sync.info();
+      return {client,id,localId,user,role:role(),version:info.version,ready:!client.quotaBlocked?.()&&!['dirty','saving'].includes(session.info().status)&&!['conflicto','sincronizando'].includes(info.state)};
+    },
+    reconcile:()=>sync.sync(),
+  });
   // cada guardado local programa una sincronización (local primero, nube por detrás)
-  session.onChange(i => { if (i.status === 'saved' && sync && !session.readOnly) sync.schedule(); });
+  session.onChange(i => { if (i.status === 'saved' && sync && !session.readOnly) sync.schedule(); projectSignal.refresh(); });
   w.addEventListener && w.addEventListener('online', () => { if (sync) sync.sync().catch(() => {}); if (photoPublisher.info().pending) photoPublisher.flush().catch(() => {}); });
   // Los pedidos web tienen su canal independiente; el proyecto se revisa cada 120 s,
   // también cuando el equipo queda abierto sin nuevas ventas.
@@ -84,12 +94,13 @@ export function createOnline({ w = window, project, events, photoReplica = null 
     syncTickBusy=true;
     try {
       // Realtime owns its single REST fallback; avoid duplicate order polling here.
+      projectSignal.refresh();
       if(sync) await sync.sync();
       await session.backupHourly();
     }catch(e){/* estado de sync y reconexión conservan el pedido local */}
     finally{syncTickBusy=false;}
   },120000);
-  w.addEventListener('beforeunload',()=>w.clearInterval(syncTimer));
+  w.addEventListener('beforeunload',()=>{w.clearInterval(syncTimer);projectSignal.stop();});
 
   const need = () => { if (!controller.client || !controller.info().signedIn) throw new SupabaseError('Iniciá sesión en la conexión con Supabase primero.', { code: 'no_session' }); return controller.client; };
   const rid = () => { const id = conn().projectId; if (!id) throw new SupabaseError('El proyecto todavía no está en la nube.'); return id; };
@@ -151,12 +162,12 @@ export function createOnline({ w = window, project, events, photoReplica = null 
   w.addEventListener('sahten:delivery-state',e=>{if(!conn()?.storeId||session.readOnly||writeScope(role())!=='project')return;deliveryPublisher.set('delivery',e.detail.enabled);});
   salesPublisher.onChange(info=>{if(info.state==='publicado')readStates();if(w.document){w.SAHTEN.salesAvailability?.renderStatus();ui.renderAvailability();w._moAvailabilityStatus?.();}});
   w.addEventListener('sahten:sales-availability',e=>{if(!conn()?.storeId||session.readOnly||writeScope(role())!=='project')return;const {id,available,resumeAt}=e.detail||{};salesPublisher.set(id,available,resumeAt);});
-  let readingStates=false,lastStatesAt=0,lastStatesScope='';
+  let readingStates=false,lastStatesAt=0,lastStatesScope='',lastStatesClient=null;
   async function readStates(force=true){
     if(readingStates||!w.document||!controller.info().signedIn||!conn()?.storeId||remoteViewing||controller.client?.quotaBlocked?.())return;
-    const scope=JSON.stringify([session.id,conn().url,conn().storeId]);if(!force&&scope===lastStatesScope&&Date.now()-lastStatesAt<120000)return;lastStatesScope=scope;lastStatesAt=Date.now();
+    const scope=JSON.stringify([session.id,conn().url,conn().storeId]);const readClient=controller.client;if(!force&&scope===lastStatesScope&&readClient===lastStatesClient&&Date.now()-lastStatesAt<120000)return;lastStatesScope=scope;lastStatesClient=readClient;lastStatesAt=Date.now();
     readingStates=true;const id=session.id,storeId=conn().storeId,url=conn().url,deliveryBefore=w._getTiendaConfig?.().deliveryEnabled,zoneBefore=clone(w._getTiendaConfig?.().deliveryV2||null),hoursBefore=clone(w._getTiendaConfig?.()||{});
-    try{const [remote,delivery,zones,hours,configuration]=await Promise.all([controller.readAvailability(),controller.readDeliveryAvailability().catch(()=>null),controller.readDeliveryZoneState().catch(()=>null),controller.readServiceHours().catch(()=>null),controller.readDeliveryConfiguration().catch(()=>null)]);if(!w.document||id!==session.id||storeId!==conn()?.storeId||url!==conn()?.url)return;let changed=false;
+    try{const [remote,delivery,zones,hours,configuration]=await Promise.all([controller.readAvailability(),controller.readDeliveryAvailability().catch(()=>null),controller.readDeliveryZoneState().catch(()=>null),controller.readServiceHours().catch(()=>null),controller.readDeliveryConfiguration().catch(()=>null)]);if(!w.document||readClient!==controller.client||id!==session.id||storeId!==conn()?.storeId||url!==conn()?.url)return;let changed=false;
       if(delivery&&!deliveryPublisher.info().changes.delivery&&deliveryBefore===w._getTiendaConfig?.().deliveryEnabled)w.SAHTEN.delivery?.operation?.applyRemote(delivery);
       if(zones)w.SAHTEN.delivery?.zoneOperation?.applyRemote(zones,zoneBefore);
       if(hours)w.SAHTEN.delivery?.hours?.applyRemote(hours,hoursBefore);
@@ -202,7 +213,7 @@ export function createOnline({ w = window, project, events, photoReplica = null 
     async resetPassword(email, code, password) { return controller.resetPassword(email, code, password); },
     async resetPasswordWithLink(link, password) { return controller.resetPasswordWithLink(link, password); },
     /** Cerrar sesión: la conexión de la tienda queda guardada en el proyecto. */
-    signOut() { availability.cancel(); salesPublisher.cancel(); deliveryPublisher.cancel(); zonePublisher.cancel(); hoursPublisher.cancel(); configurationPublisher.cancel(); photoPublisher.cancel(); controller.signOut(); if (sync) { sync.cancel(); sync = null; } },
+    signOut() { projectSignal.stop(); availability.cancel(); salesPublisher.cancel(); deliveryPublisher.cancel(); zonePublisher.cancel(); hoursPublisher.cancel(); configurationPublisher.cancel(); photoPublisher.cancel(); controller.signOut(); if (sync) { sync.cancel(); sync = null; } },
 
     async connect(opts) { const r = await controller.connect({ ...opts, projectId: conn().projectId || null }); ensureSync(); availability.resume(); salesPublisher.resume(); deliveryPublisher.resume(); zonePublisher.resume(); hoursPublisher.resume(); configurationPublisher.resume(); readStates(); return r; },
 
@@ -211,7 +222,7 @@ export function createOnline({ w = window, project, events, photoReplica = null 
       const cl = need(); const s = ensureSync();
       const id = await s.link();
       if (conn().storeId) await cl.raw('/rest/v1/stores?id=eq.' + conn().storeId, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { project_id: id }, token: await cl.auth.token() });
-      setRole('owner'); return id;
+      setRole('owner'); projectSignal.refresh(); return id;
     },
     async syncNow() { need(); const result=await ensureSync().sync();await readStates();return result; },
     async pullPromotionsFromCloud() { need(); const result=await ensureSync().pullPromotionsFromCloud(); w.SAHTEN.promotionsEditor?.render(); return result; },
@@ -226,9 +237,11 @@ export function createOnline({ w = window, project, events, photoReplica = null 
 
     /** Abrir un proyecto de la nube según el rol: completo (dueño, admin, lectura) o sin costos (encargado, cajero). */
     async openRemote(id, roleName) {
-      const cl = need(); availability.cancel(); salesPublisher.cancel(); deliveryPublisher.cancel(); zonePublisher.cancel(); hoursPublisher.cancel(); configurationPublisher.cancel(); photoPublisher.cancel(); if (sync) sync.cancel(); stopView();
-      const task = progress.start('Abriendo proyecto de la nube');
+      const cl = need(); // no suspension if authorization fails before opening
+      signalSuspended=true;let task;
       try {
+      projectSignal.stop(); availability.cancel(); salesPublisher.cancel(); deliveryPublisher.cancel(); zonePublisher.cancel(); hoursPublisher.cancel(); configurationPublisher.cancel(); photoPublisher.cancel(); if (sync) sync.cancel(); stopView();
+      task = progress.start('Abriendo proyecto de la nube');
       task.update({ detail: 'Descargando base de datos…' });
       let file;
       if (receivesFullProject(roleName)) { const r = await cl.rpc('get_project_data', { pid: id }); file = clone(r.data); }
@@ -244,7 +257,7 @@ export function createOnline({ w = window, project, events, photoReplica = null 
       await controller.resume(); ensureSync();
       if (writeScope(roleName) !== 'none') { try { await sync.sync(); } catch (e) { /* queda en cola */ } }
       availability.resume(); salesPublisher.resume(); deliveryPublisher.resume(); zonePublisher.resume(); hoursPublisher.resume(); configurationPublisher.resume(); readStates(); task.finish(); return true;
-      } catch (e) { task.fail(e); throw e; }
+      } catch (e) { task?.fail(e); throw e; } finally {signalSuspended=false;projectSignal.refresh();}
     },
 
     async listMembers() { return need().rpc('list_members', { pid: rid() }); },
@@ -255,6 +268,8 @@ export function createOnline({ w = window, project, events, photoReplica = null 
 
     /** Vista remota (dueño): una copia de solo lectura que se refresca sola cuando cambia la versión en la nube. */
     async remoteView() {
+      signalSuspended=true;projectSignal.stop();
+      try {
       const cl = need(); availability.cancel(); salesPublisher.cancel(); deliveryPublisher.cancel(); zonePublisher.cancel(); hoursPublisher.cancel(); configurationPublisher.cancel(); photoPublisher.cancel(); if (sync) sync.cancel(); const id = rid(); let version = -1;
       const load = async () => {
         if(version!==-1){const rows=await cl.raw('/rest/v1/projects?select=version&id=eq.'+encodeURIComponent(id),{token:await cl.auth.token()});if(rows?.[0]?.version===version)return;}
@@ -267,6 +282,7 @@ export function createOnline({ w = window, project, events, photoReplica = null 
       };
       await load(); stopView();
       viewTimer = setInterval(() => load().catch(() => {}), 10000);
+      } finally {signalSuspended=false;projectSignal.refresh();}
     },
     /** Sale de la vista remota: corta el refresco, cierra la copia y vuelve a la lista de proyectos. */
     exitRemoteView() {
@@ -278,6 +294,7 @@ export function createOnline({ w = window, project, events, photoReplica = null 
 
     /** Al abrir un proyecto: retoma la conexión y el rol que tenía. */
     async onProjectOpened() {
+      projectSignal.stop();
       api.payments.clear(); availability.cancel(); salesPublisher.cancel(); deliveryPublisher.cancel(); zonePublisher.cancel(); hoursPublisher.cancel(); configurationPublisher.cancel();
       if (!ONLINE_ENABLED || remoteViewing) return;
       photoPublisher.cancel(); if (sync) { sync.cancel(); sync = null; }
@@ -308,7 +325,7 @@ export function createOnline({ w = window, project, events, photoReplica = null 
   }
   installRoleGuard(role, events);
   let catalogPublishedAt = null;
-  controller.onChange(() => { ui.render(); const at = controller.info().lastSync; if (at && at !== catalogPublishedAt) { catalogPublishedAt = at; availability.resume(); salesPublisher.resume(); deliveryPublisher.resume(); zonePublisher.resume(); hoursPublisher.resume(); configurationPublisher.resume(); } });
+  controller.onChange(() => { projectSignal.refresh(); ui.render(); const at = controller.info().lastSync; if (at && at !== catalogPublishedAt) { catalogPublishedAt = at; availability.resume(); salesPublisher.resume(); deliveryPublisher.resume(); zonePublisher.resume(); hoursPublisher.resume(); configurationPublisher.resume(); } });
   progress.onChange(() => ui.renderProgress());
 
   // el estado de un pedido importado se avisa a la nube

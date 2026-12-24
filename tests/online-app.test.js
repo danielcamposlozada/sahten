@@ -577,3 +577,21 @@ it('Guardar delivery aplica mínimos en su RPC y confirma sin publicar catálogo
  expect(JSON.stringify(writes[0].body)).not.toMatch(/products|paymentMethods|openingHours|"hours"/);expect(calls.some(c=>c.url.includes('/rest/v1/menus'))).toBe(false);expect(w._getTiendaConfig().deliveryConfigurationRevision).toBe(remote.revision);
  }finally{a.window.close();}
 },60000);
+
+it('a failed cloud open before authentication does not disable subsequent metadata realtime',async()=>{
+  const a=await app();await a.p.openDemo();const w=a.window;
+  try{
+    await expect(a.on.openRemote('missing','owner')).rejects.toThrow();
+    const projectId='00000000-0000-4000-8000-000000000001';
+    backend(w,{
+      '/auth/v1/token':{body:{access_token:'T',refresh_token:'R',expires_in:3600,user:{id:'u1',email:'demo@example.test'}}},
+      '/rest/v1/stores?select':{body:[]},'/rest/v1/stores':{status:201,body:[{id:'st-1',slug:'mi-local'}]},
+      '/rest/v1/orders':{body:[]},'/rest/v1/rpc/create_project':{body:projectId},
+    });
+    await a.on.connect({url:URL_OK,anonKey:ANON,slug:'mi-local',email:'demo@example.test',password:'secret'});
+    await a.on.linkProject();
+    const ws=FakeWS.last;await ws.onopen();
+    expect(ws.sent[0].payload.config.postgres_changes).toEqual(['INSERT','UPDATE'].map(event=>({event,schema:'public',table:'project_sync_signal',filter:'project_id=eq.'+projectId})));
+    expect(ws.sent[0].payload.access_token).toBe('T');
+  }finally{a.on.signOut();w.close();}
+},60000);

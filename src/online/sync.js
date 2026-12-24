@@ -62,6 +62,16 @@ export function createSync(deps) {
   const key = () => 'sync:' + deps.projectId();
   let state = 'sin vincular', error = null, pending = false, attempt = 0, retry = null, debounce = null, conflict = null, lastAt = null, busy = false;
   let generation = 0;
+  // The server version is the CAS token. Keep just the acknowledged sales
+  // inputs for reconciliation, not photos/catalog/credentials or another
+  // user's snapshot. Never reuse across projects, roles or changed versions.
+  let salesSnapshot=null;
+  const snapshotScope=()=>JSON.stringify([deps.projectId(),deps.remoteId(),deps.role(),deps.client.auth?.user?.id||null]);
+  const rememberSales=(version,data)=>{
+    if(!data||version==null)return;
+    salesSnapshot={scope:snapshotScope(),version:Number(version),data:clone({sales:data.sales||{},costs:{saleCosts:data.costs?.saleCosts||{}}})};
+  };
+  const cachedSales=version=>salesSnapshot?.scope===snapshotScope()&&salesSnapshot.version===Number(version)?salesSnapshot:null;
   let transfer = null;
   const report = p => transfer?.update(p);
   const guard = () => {
@@ -74,15 +84,43 @@ export function createSync(deps) {
   const last = () => deps.store.get(key(), null);
   const save = v => deps.store.set(key(), v);
 
+  let opsCheckpoint=null,conditionalSupported=typeof deps.client.getOpsIfChanged==='function';
+  const opsScope=()=>JSON.stringify([deps.projectId(),deps.remoteId(),deps.role(),deps.client.auth?.user?.id||null]);
+  const opsKey=()=> 'sync-ops-cursor:'+opsScope();
+  const opsHash=(f=deps.collect())=>{return contentHash({sales:{orders:f.sales.orders,customers:f.sales.customers},stock:f.stock});};
+  async function readOps(check){
+    const scope=opsScope(),hash=opsHash(),persisted=deps.store.get(opsKey(),null);
+    const previous=opsCheckpoint?.scope===scope&&opsCheckpoint.hash===hash?opsCheckpoint:
+      persisted?.scope===scope&&persisted.hash===hash?persisted:null;
+    if(conditionalSupported){
+      try{
+        const result=await deps.client.getOpsIfChanged(deps.remoteId(),previous?.revision??null);check();
+        if(opsHash()!==hash)throw new SupabaseError('Las operaciones locales cambiaron durante la consulta. Reintentá.',{code:'local_changed'});
+        if(!result||typeof result.revision!=='string'||!/^\d+$/.test(result.revision)||typeof result.changed!=='boolean'||(result.changed&&result.revision!=='0'&&!result.ops)||
+          (!result.changed&&result.revision!==previous?.revision))throw new SupabaseError('La nube devolvió una revisión de operaciones inválida.');
+        return {ops:result.ops??null,revision:result.revision,scope,changed:result.changed};
+      }catch(e){if(e.code!=='PGRST202'&&e.code!=='42883')throw e;conditionalSupported=false;opsCheckpoint=null;deps.store.set(opsKey(),null);}
+    }
+    const ops=await deps.client.rpc('get_ops',{pid:deps.remoteId()});check();
+    return {ops,revision:null,scope,changed:true};
+  }
+  function confirmOps(result,{persist=false,hash=opsHash()}={}){
+    if(result.revision==null||result.scope!==opsScope()||hash!==opsHash())return;
+    opsCheckpoint={scope:result.scope,revision:result.revision,hash};
+    // No cursor advances before all changes were applied and a durable save
+    // was acknowledged. Local edits/restored files with another hash re-read.
+    if(persist)deps.store.set(opsKey(),opsCheckpoint);
+  }
+
   const fetchRemoteMeta = async () => {
     const rows = await deps.client.raw('/rest/v1/projects?select=id,version,updated_at,name&id=eq.' + deps.remoteId(), { token: await deps.client.auth.token() });
     return rows && rows[0] || null;
   };
 
   function offline(e) {
-    if (!(e instanceof SupabaseError) || (!e.offline&&e.status!==402)) return false;
+    if (!(e instanceof SupabaseError) || (!e.offline&&e.status!==402&&e.status!==429)) return false;
     pending = true; set('sin conexión', e.message);
-    timer.clear(retry); retry = timer.set(() => api.sync().catch(() => {}), e.status===402?300000:BACKOFF_MS[Math.min(attempt++, BACKOFF_MS.length - 1)]);
+    timer.clear(retry); retry = timer.set(() => api.sync().catch(() => {}), e.status===402?300000:e.status===429?60000:BACKOFF_MS[Math.min(attempt++, BACKOFF_MS.length - 1)]);
     return true;
   }
 
@@ -99,8 +137,8 @@ export function createSync(deps) {
       const prepared = deps.prepareFile ? await deps.prepareFile(f, report) : f;
       check();
       report({ detail: 'Guardando base de datos en la nube…' });
-      const r = await deps.client.rpc('create_project', { p_name: f.project.name || 'Proyecto', p_data: stripForSync(prepared), p_public: deps.publicOf(prepared) });
-      check(); deps.setRemoteId(r); save({ version: 1, hash: syncHash(f), at: new Date(now()).toISOString() }); lastAt = new Date(now()); set('al día'); transfer?.finish(); return r;
+      const sent=stripForSync(prepared);const r = await deps.client.rpc('create_project', { p_name: f.project.name || 'Proyecto', p_data: sent, p_public: deps.publicOf(prepared) });
+      check(); deps.setRemoteId(r); rememberSales(1,sent); save({ version: 1, hash: syncHash(f), at: new Date(now()).toISOString() }); lastAt = new Date(now()); set('al día'); transfer?.finish(); return r;
       } catch (e) { transfer?.fail(e); throw e; } finally { busy = false; transfer = null; }
     },
 
@@ -123,7 +161,7 @@ export function createSync(deps) {
         if (act === 'pull') return await pull(check);
         // Si sólo difieren las operaciones, se reconcilian automáticamente:
         // ni un clic ni la elección destructiva "mi versión / la nube".
-        const remote=await deps.client.rpc('get_project_data',{pid:deps.remoteId()});check();
+        const remote=await deps.client.rpc('get_project_data',{pid:deps.remoteId()});check();rememberSales(remote?.version,remote?.data);
         if(remote?.data && structuralHash(remote.data)===structuralHash(f))
           return await push(f,lh,remote.version,check);
         // Cambios simultáneos de precios/catálogo/fotos requieren decisión;
@@ -199,13 +237,13 @@ export function createSync(deps) {
 
     /** Programar una sincronización (se llama en cada guardado local): espera 5 s y junta los cambios. */
     schedule() { if (!deps.remoteId() || writeScope(deps.role()) === 'none') return; pending = true; timer.clear(debounce); debounce = timer.set(() => api.sync().catch(() => {}), 5000); },
-    cancel() { generation++; timer.clear(debounce); timer.clear(retry); },
+    cancel() { generation++; salesSnapshot=null;opsCheckpoint=null;timer.clear(debounce); timer.clear(retry); },
   };
 
   async function push(f, lh, baseVersion, check = guard()) {
     // No pisar pedidos que ya existen en la nube pero aún no están en
     // este equipo. Incluso "usar mi versión" conserva el historial remoto.
-    const remote=await deps.client.rpc('get_project_data',{pid:deps.remoteId()});check();
+    const remote=cachedSales(baseVersion)||await deps.client.rpc('get_project_data',{pid:deps.remoteId()});check();rememberSales(remote?.version,remote?.data);
     if(Number(remote.version)!==Number(baseVersion)){
       conflict={remote,local:{hash:lh}};set('conflicto');
       return {action:'conflict',conflict};
@@ -225,10 +263,10 @@ export function createSync(deps) {
     const prepared = deps.prepareFile ? await deps.prepareFile(combined, report) : combined;
     check();
     report({ detail: 'Guardando proyecto y pedidos conciliados en la nube…' });
-    const r = await deps.client.rpc('save_project', { pid: deps.remoteId(), p_data: stripForSync(prepared), p_public: deps.publicOf(prepared), base_version: baseVersion });
+    const sent=stripForSync(prepared);const r = await deps.client.rpc('save_project', { pid: deps.remoteId(), p_data: sent, p_public: deps.publicOf(prepared), base_version: baseVersion });
     check();
     if (r.conflict) { conflict = { remote: r, local: { hash: syncHash(combined) } }; set('conflicto'); return { action: 'conflict', conflict }; }
-    save({ version: r.version, hash: syncHash(combined), at: r.updated_at });
+    rememberSales(r.version,sent);save({ version: r.version, hash: syncHash(combined), at: r.updated_at });
     conflict = null; pending = false; attempt = 0; lastAt = new Date(now()); set('al día');
     await mergeStaffOps(check);
     return { action: 'push', version: r.version };
@@ -238,7 +276,7 @@ export function createSync(deps) {
     report({ detail: 'Descargando base de datos…' });
     const r = await deps.client.rpc('get_project_data', { pid: deps.remoteId() });
     check();
-    let incoming = r.data; const local = deps.collect(), before = syncHash(local);
+    rememberSales(r.version,r.data);let incoming = r.data; const local = deps.collect(), before = syncHash(local);
     if (!incoming || typeof incoming !== 'object') throw new SupabaseError('El servidor no devolvió un proyecto válido.');
     incoming = deps.restoreFile ? await deps.restoreFile(incoming, local.images, report) : { ...incoming, images: local.images };
     check();
@@ -274,21 +312,22 @@ export function createSync(deps) {
 
   // administrador/dueño: trae los pedidos y el stock que cargaron encargado y cajero
   async function mergeStaffOps(check = guard()) {
-    try {
-      const ops = await deps.client.rpc('get_ops', { pid: deps.remoteId() });
-      check();
-      const f = deps.collect(); const merged = mergeOps(f, ops);
-      if (syncHash(merged) !== syncHash(f)) {
-        if (!deps.backupBeforeSync) throw new SupabaseError('No hay respaldo disponible para conciliar pedidos.');
-        await deps.backupBeforeSync();
-        check();
-        if(syncHash(deps.collect())!==syncHash(f))throw new SupabaseError('Los pedidos cambiaron durante la conciliación.');
-        await deps.apply(merged);
-        if (deps.hasLocalFile?.() && await deps.saveLocal()===false) throw new SupabaseError('No se pudo guardar la conciliación.');
-        pending=true;
-        timer.set(()=>api.sync().catch(()=>{}),5000);
+    const result=await readOps(check);
+    if(!result.changed){confirmOps(result);return;}
+    const f=deps.collect(),merged=mergeOps(f,result.ops);
+    let persisted=false;
+    if(syncHash(merged)!==syncHash(f)){
+      if(!deps.backupBeforeSync)throw new SupabaseError('No hay respaldo disponible para conciliar pedidos.');
+      await deps.backupBeforeSync();check();
+      if(syncHash(deps.collect())!==syncHash(f))throw new SupabaseError('Los pedidos cambiaron durante la conciliación.');
+      await deps.apply(merged);check();
+      if(deps.hasLocalFile?.()){
+        if(await deps.saveLocal()===false)throw new SupabaseError('No se pudo guardar la conciliación.');
+        check();persisted=true;
       }
-    } catch (e) { if (!(e instanceof SupabaseError)) throw e; }
+      pending=true;timer.set(()=>api.sync().catch(()=>{}),5000);
+    }
+    confirmOps(result,{persist:persisted,hash:opsHash(merged)});
   }
 
   // lectura: solo baja
@@ -318,17 +357,17 @@ export function createSync(deps) {
       if(deps.hasLocalFile?.() && await deps.saveLocal()===false)throw new SupabaseError('No se pudo guardar la copia local de los pedidos.');
       save({ version: r.version, hash: '' });
     }
-    const ops = await deps.client.rpc('get_ops', { pid: deps.remoteId() });
-    check();
-    const beforeOps=deps.collect(),merged=mergeOps(beforeOps,ops);
+    const result=await readOps(check);
+    const beforeOps=deps.collect(),merged=result.changed?mergeOps(beforeOps,result.ops):beforeOps;
+    let persisted=false;
     if(syncHash(merged)!==syncHash(beforeOps)){
       if(!deps.backupBeforeSync)throw new SupabaseError('Falta respaldo para conciliar pedidos.');
       await deps.backupBeforeSync();check();
       if(syncHash(deps.collect())!==syncHash(beforeOps))throw new SupabaseError('Cambió el proyecto durante la descarga.');
       await deps.apply(merged);
-      if(deps.hasLocalFile?.() && await deps.saveLocal()===false)throw new SupabaseError('No se pudieron guardar los pedidos conciliados.');
+      if(deps.hasLocalFile?.()){if(await deps.saveLocal()===false)throw new SupabaseError('No se pudieron guardar los pedidos conciliados.');check();persisted=true;}
     }
-    pending = false; attempt = 0; lastAt = new Date(now()); set('al día'); return { action: 'ops' };
+    confirmOps(result,{persist:persisted,hash:opsHash(merged)});pending = false; attempt = 0; lastAt = new Date(now()); set('al día'); return { action: 'ops' };
   }
 
   return api;

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { root, readJSON } from './helpers.js';
 import { createSync, decide, mergeOps, stripForSync, syncHash, BACKOFF_MS } from '../src/online/sync.js';
+import { createProjectSignal } from '../src/online/projectSignal.js';
 import { SupabaseError } from '../src/online/supabase.js';
 import { migrate, emptyFile } from '../src/project/schema.js';
 import { toPublicProject, mergeCustomers } from '../src/online/roles.js';
@@ -41,7 +42,7 @@ function pgClient(who, { offline = false } = {}) {
 }
 
 /** Un «equipo»: su archivo local, su carpeta de config y sus ganchos. */
-function device(who, { remoteId = null, file, client } = {}) {
+function device(who, { remoteId = null, file, client, durable=false } = {}) {
   const d = { file: JSON.parse(JSON.stringify(file || emptyFile('La Esquina'))), remoteId, cfg: {}, applied: [], timers: [], role: who === 'owner' ? 'owner' : who };
   const timer = { set: (fn, ms) => { d.timers.push({ fn, ms }); return d.timers.length; }, clear: id => { if (d.timers[id - 1]) d.timers[id - 1].fn = null; } };
   d.client = client || pgClient(who);
@@ -49,7 +50,7 @@ function device(who, { remoteId = null, file, client } = {}) {
     client: d.client, remoteId: () => d.remoteId, setRemoteId: id => { d.remoteId = id; }, role: () => d.role, projectId: () => 'local-1',
     collect: () => JSON.parse(JSON.stringify(d.file)), apply: async f => { d.file = JSON.parse(JSON.stringify(f)); d.applied.push(f); },
     publicOf: f => toPublicProject(f, () => ({ mostrador: 1000 })),
-    backupBeforeSync: async () => true,
+    backupBeforeSync: async () => true,hasLocalFile:()=>durable,saveLocal:async()=>true,
     store: { get: (k, dflt) => (k in d.cfg ? d.cfg[k] : dflt), set: (k, v) => { d.cfg[k] = v; } }, timer, now: () => Date.now(),
   });
   return d;
@@ -270,4 +271,82 @@ describe('precios sin costos', () => {
       expect(channelPrice(st, q, 'rappi')).toBe(channelPrice(s, p, 'rappi'));
     }
   });
+});
+it('acknowledged version avoids full project snapshot download on repeated local saves, but checks changed versions',async()=>{
+ const cl=pgClient('owner'),calls=[],client={...cl,rpc:async(name,args)=>{calls.push(name);return cl.rpc(name,args);}};
+ const a=device('owner',{file:withProducts(2),client});const id=await a.sync.link();
+ for(let i=0;i<10;i++){a.file.project.name='Prueba '+i;expect((await a.sync.sync()).action).toBe('push');}
+ expect(calls.filter(x=>x==='get_project_data')).toHaveLength(0);
+ expect(calls.filter(x=>x==='save_project')).toHaveLength(10);
+ const b=device('owner',{remoteId:id,file:(await remote(id)).data});b.cfg['sync:local-1']={version:(await remote(id)).version,hash:syncHash(b.file)};
+ b.file.project.name='Otro equipo';await b.sync.sync();
+ a.file.project.name='Edición local';expect((await a.sync.sync()).action).toBe('conflict');
+ expect(calls.filter(x=>x==='get_project_data')).toHaveLength(1);
+});
+
+it('conditional operations RPC protects roles, avoids unchanged payloads and persists only applied cursor',async()=>{
+ await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261224041957_conditional_project_ops.sql'),'utf8'));
+ const cl=pgClient('owner'),requests=[],client={...cl,getOpsIfChanged:async(pid,revision)=>{
+  const result=await cl.rpc('get_ops_if_changed',{pid,known_revision:revision});requests.push({revision,result});return result;
+ }};
+ const a=device('owner',{file:withProducts(2),client,durable:true});const id=await a.sync.link();
+ const big={orders:[{id:'incremental-order',num:1,status:'pendiente',createdAt:'2026-12-23T16:00:00Z',updatedAt:'2026-12-23T16:00:00Z',total:1000,notes:'x'.repeat(40000)}],customers:[]};
+ await cl.rpc('save_ops',{pid:id,p_sales:big,p_stock:null});
+ const first=await cl.rpc('get_ops_if_changed',{pid:id,known_revision:null});
+ expect(first.changed).toBe(true);expect(first.ops.sales.orders).toHaveLength(1);
+ await cl.rpc('save_ops',{pid:id,p_sales:big,p_stock:null});
+ const same=await cl.rpc('get_ops_if_changed',{pid:id,known_revision:first.revision});
+ expect(same).toEqual({revision:first.revision,changed:false,ops:null});
+ expect(JSON.stringify(first).length).toBeGreaterThan(40000);expect(JSON.stringify(same).length).toBeLessThan(100);
+ await expect(pgClient('caj').rpc('get_ops_if_changed',{pid:id,known_revision:null})).rejects.toThrow(/forbidden/);
+ expect((await a.sync.sync()).action).toBe('noop');expect(a.file.sales.orders.map(o=>o.id)).toContain('incremental-order');
+ const stored=Object.entries(a.cfg).find(([k])=>k.startsWith('sync-ops-cursor:'));expect(stored?.[1].revision).toBe(first.revision);
+ const restarted=device('owner',{remoteId:id,file:a.file,client,durable:true});restarted.cfg={...a.cfg};
+ // The first synchronization may push the locally reconciled order; the conditional read should still avoid repeating the ops.
+ await restarted.sync.sync();expect(requests.at(-1).revision).toBe(first.revision);expect(requests.at(-1).result.ops).toBeNull();
+ const old=device('owner',{remoteId:id,file:withProducts(2),client,durable:true});old.cfg={...a.cfg};
+ try{await old.sync.sync();}catch{}
+ // Restored older file may conflict before operations read; it must never reuse a cursor on unmatched local operations.
+ const changed={...big,orders:[{...big.orders[0],status:'listo'}]};await cl.rpc('save_ops',{pid:id,p_sales:changed,p_stock:null});
+ const revised=await cl.rpc('get_ops_if_changed',{pid:id,known_revision:first.revision});expect(revised.changed).toBe(true);expect(revised.revision).not.toBe(first.revision);
+});
+it('does not advance operations cursor if local sales change while conditional RPC is in flight',async()=>{
+ let release;const cl=pgClient('owner'),client={...cl,getOpsIfChanged:()=>new Promise(r=>release=r)};
+ const a=device('owner',{file:withProducts(2),client,durable:true});await a.sync.link();
+ const pending=a.sync.sync();while(!release)await new Promise(r=>setTimeout(r,0));
+ a.file.sales.orders.push({id:'new-local',createdAt:'2026-12-24T00:00:00Z',status:'pendiente'});
+ release({revision:'1',changed:true,ops:{sales:{orders:[]}}});
+ await expect(pending).rejects.toMatchObject({code:'local_changed'});
+ expect(a.file.sales.orders.map(o=>o.id)).toContain('new-local');expect(Object.keys(a.cfg).some(k=>k.startsWith('sync-ops-cursor:'))).toBe(false);
+});
+it('older server falls back once to original authenticated get_ops without hiding errors',async()=>{
+ const cl=pgClient('owner');let tries=0,oldCalls=0;const client={...cl,
+ getOpsIfChanged:async()=>{tries++;throw new SupabaseError('missing',{status:404,code:'PGRST202'});},
+ rpc:async(name,args)=>{if(name==='get_ops')oldCalls++;return cl.rpc(name,args);}
+ };
+ const a=device('owner',{file:withProducts(2),client});await a.sync.link();await a.sync.sync();await a.sync.sync();
+ expect(tries).toBe(1);expect(oldCalls).toBe(2);
+});
+
+it('a metadata signal reconciles two real CAS clients and preserves concurrent local edits',async()=>{
+  const A=device('owner',{file:withProducts(2)});const id=await A.sync.link();
+  const B=device('owner',{file:structuredClone(A.file),remoteId:id});
+  await B.sync.sync({resolve:()=> 'theirs'});
+  let signal,queued,promise;const handler=createProjectSignal({
+    context:()=>({client:B.client,id,localId:'B',user:ID.owner,role:'owner',version:B.sync.info().version,ready:true}),
+    reconcile:()=>promise=B.sync.sync(),
+    subscribe:(_cl,_id,cb)=>{signal=cb;return()=>{};},
+    set:cb=>{queued=cb;return 1;},clear:()=>{queued=null;}
+  });
+  handler.refresh();
+  A.file.catalog.productos[0].name='A new';await A.sync.sync();
+  signal((await remote(id)).version);await queued();await promise;
+  expect(B.file.catalog.productos[0].name).toBe('A new');
+  B.file.catalog.productos[0].name='B unsynced';
+  A.file.catalog.productos[0].name='A again';await A.sync.sync();
+  signal((await remote(id)).version);await queued();await promise;
+  expect(B.sync.info().state).toBe('conflicto');
+  expect(B.file.catalog.productos[0].name).toBe('B unsynced');
+  expect((await remote(id)).data.catalog.productos[0].name).toBe('A again');
+  handler.stop();
 });

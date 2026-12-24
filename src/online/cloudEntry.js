@@ -1,7 +1,7 @@
 // Inicio de sesión nativo Sahten: usuario + contraseña/código, sin pedir URL o anon key.
 // El token se persiste SOLO después de comprobar permisos en project_members.
 // No reemplaza un proyecto local sin aprobación del usuario.
-import { createClient, SupabaseError } from './supabase.js';
+import { createClient, createRequestCooldown, SupabaseError } from './supabase.js';
 import { SAHTEN_AUTH_URL, SAHTEN_AUTH_PUBLISHABLE_KEY } from './cloudConfig.js';
 import { showLoginCode, showPasswordRecovery } from './authDialogs.js';
 import { receivesFullProject, applyPublicToFile, ROLES } from './roles.js';
@@ -31,7 +31,8 @@ export function createCloudEntry({w,project,online}) {
   const accountKey='sahten:email-login';
   const remember=email=>config.set(accountKey,String(email).trim());
   const remembered=()=>config.get(accountKey,'')||'';
-  const newClient=()=>createClient({url:SAHTEN_AUTH_URL,anonKey:SAHTEN_AUTH_PUBLISHABLE_KEY,fetchImpl:w.fetch?.bind(w),WebSocketImpl:w.WebSocket});
+  const cooldown=createRequestCooldown(config,SAHTEN_AUTH_URL,(()=>{try{return w.localStorage;}catch{return null;}})());
+  const newClient=()=>createClient({cooldown,url:SAHTEN_AUTH_URL,anonKey:SAHTEN_AUTH_PUBLISHABLE_KEY,fetchImpl:w.fetch?.bind(w),WebSocketImpl:w.WebSocket});
   let pending=null,active=false;
 
   async function openAccount(client) {

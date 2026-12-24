@@ -4,12 +4,14 @@
 import { ROLE_LABEL, ROLE_DESC, INVITABLE, canManageUsers } from './roles.js';
 import { PROJECT_ACTION, CATALOG_ACTION, PROJECT_HELP, CATALOG_HELP, FILES_HELP, cloudHelp } from './cloud-help.js';
 import { publishMenuConfirmed } from './menuConfirm.js';
+import { createUsageMonitorCard } from './usage-monitor.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
 const ACTION = { create: 'Creó el proyecto', save: 'Guardó cambios', invite: 'Invitó a', join: 'Se unió como', role: 'Cambió un rol a', remove: 'Quitó a un usuario' };
 
 export function createOnlineUi({ online, w = window }) {
   const d = w.document;
+  const usageMonitor = createUsageMonitorCard({ online, w });
   const $ = id => d.getElementById(id);
   const root = () => $('panel-nube');
   const val = id => ($(id) ? $(id).value.trim() : '');
@@ -54,8 +56,8 @@ export function createOnlineUi({ online, w = window }) {
         <div class="info-banner" style="margin-bottom:16px"><strong>Opcional · cuesta $0.</strong> Conectá el proyecto a tu cuenta gratis de Supabase para recibir pedidos en tiempo real, mantener el menú actualizado sin republicar y compartir el proyecto con tu equipo. Sin esto, todo funciona igual con el archivo .sahten. Paso a paso: docs/SUPABASE.md.</div>
         ${connectCard(c)}
         ${c.signedIn ? syncCard(sy, role) : ''}
-        <div id="nube-users"></div><div id="nube-audit"></div>`;
-      ui.renderProgress(); ui.renderAvailability();
+        <div id="nube-usage-monitor"></div><div id="nube-users"></div><div id="nube-audit"></div>`;
+      ui.renderProgress(); ui.renderAvailability(); usageMonitor.render();
       if (w.currentPanel==='nube' && c.signedIn && sy.linked && canManageUsers(role)) ui.renderUsers();
       if (w.currentPanel==='nube' && c.signedIn && sy.linked && ['owner', 'admin'].includes(role)) ui.renderAudit();
     },
@@ -68,6 +70,7 @@ export function createOnlineUi({ online, w = window }) {
     async disconnect() { if (await w.sahtenConfirm('¿Desconectar este proyecto de la nube? Los datos locales no se tocan.', { okLabel: 'Desconectar', danger: true })) { online.availability?.cancel(); online.salesPublisher?.cancel(); online.deliveryPublisher?.cancel(); online.zonePublisher?.cancel(); online.hoursPublisher?.cancel(); online.configurationPublisher?.cancel(); online.photoPublisher.cancel(); online.controller.disconnect(); ui.render(); } },
     async syncMenu() { await run('nube-msg', () => publishMenuConfirmed(online, w), n => (n == null ? 'No se cambió nada: el menú publicado sigue igual.' : `Menú actualizado en línea (${n} productos).`)); },
     async link() { await run('nube-msg', () => online.linkProject(), 'Proyecto subido a la nube.'); },
+    async retryConnection(){await run('nube-msg',()=>online.controller.retryConnection(),'Conexión verificada. Los pedidos y cambios pendientes se recuperan de forma normal.');},
     async syncNow() { const r = await run('nube-msg', () => online.syncNow(), r => ({ noop: 'Todo al día.', push: 'Cambios subidos.', pull: 'Cambios de la nube descargados.', conflict: 'Hay un conflicto: elegí qué versión conservar.', offline: 'Sin conexión: queda pendiente y se reintenta solo.' }[r.action] || 'Listo.')); return r; },
     async resolve(choice) { await run('nube-msg', () => online.resolve(choice), 'Conflicto resuelto.'); },
     async openRemote(id, roleName) { await run('nube-msg', () => online.openRemote(id, roleName), 'Proyecto abierto.'); },
@@ -127,6 +130,7 @@ export function createOnlineUi({ online, w = window }) {
     const conn = online.conn();
     return `<div class="card" style="padding:20px;margin-bottom:16px"><div style="font-size:15px;font-weight:700;margin-bottom:10px">${c.configured ? 'Tu cuenta y tu negocio' : 'Accedé a Sahten'}</div>
       <div style="font-size:13px;margin-bottom:10px">Estado: <b>${esc(c.mode)}</b>${c.signedIn ? ' · ' + esc(c.email || '') : ''}${c.feed ? ' · pedidos: ' + esc(c.feed) : ''}${c.error ? `<br><span style="color:var(--red)">${esc(c.error)}</span>` : ''}</div>
+      ${c.cooldown?'<div class="info-banner" role="status">Conexión en pausa hasta '+new Date(c.cooldown.until).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})+'. Tus datos locales siguen disponibles. '+(c.cooldown.status===402?'<button class="btn" onclick="SAHTEN.online.ui.retryConnection()">Reintentar conexión ahora</button> (máximo una comprobación por minuto).':'El servidor limitó temporalmente las solicitudes; esperamos el plazo indicado.')+'</div>':''}
       ${c.configured ? `<div style="font-size:12px;color:var(--muted);margin-bottom:10px">Proyecto: ${esc(conn.url)} · tienda web: <b>${esc(conn.slug || '—')}</b></div>
         ${c.signedIn ? `<button class="btn btn-accent" data-cloud-action onclick="SAHTEN.online.ui.syncMenu()">Publicar catálogo en la tienda</button>${cloudHelp(CATALOG_ACTION,CATALOG_HELP)} ` : `<div style="display:grid;gap:8px;max-width:420px;margin-bottom:10px">${f('nb-mail', 'Email', 'email')}${f('nb-pass', 'Contraseña', 'password')}</div><button class="btn btn-accent" onclick="SAHTEN.online.ui.signIn()">Iniciar sesión</button> <button class="btn" onclick="SAHTEN.online.userMenu.loginWithCode()">Ingresar con código por correo</button> <button class="btn" onclick="SAHTEN.online.userMenu.recoverPassword()">Recuperar contraseña</button> `}
         <button class="btn" onclick="SAHTEN.online.ui.disconnect()">Desconectar</button>`

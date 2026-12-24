@@ -320,3 +320,24 @@ it('guarda un único horario con revisión y traduce un conflicto sin publicar e
  conflict=true;await expect(s.ctl.setServiceHours('opening',{hours,revision:'rev-1'})).rejects.toMatchObject({code:'service_hours_conflict',status:409,message:expect.stringContaining('otro equipo')});
  expect(s.calls.some(c=>c.url.includes('/rest/v1/menus'))).toBe(false);
 });
+
+it('duplicate resume shares one refresh and late project A refresh cannot overwrite B saved session',async()=>{
+  let finish;const old={access_token:'old',refresh_token:'old-r',expires_at:1,user:{id:'a'}},next={access_token:'b',refresh_token:'b-r',expires_at:9e9,user:{id:'b'}};
+  let id='p1';const s=setup({conn:{url:URL_OK,anonKey:ANON,storeId:'st'},storage:{'online-session:p1':old,'online-session:p2':next},routes:{'/auth/v1/token?grant_type=refresh_token':()=>new Promise(r=>finish=r),'/rest/v1/orders':{body:[]}}});
+  s.host.projectId=()=>id;
+  const a=s.ctl.resume(),duplicate=s.ctl.resume();expect(s.calls.filter(c=>c.url.includes('refresh_token'))).toHaveLength(1);
+  id='p2';await s.ctl.resume();finish({body:{access_token:'new-a',refresh_token:'new-a-r',expires_in:3600,user:{id:'a'}}});
+  expect(await a).toBe(false);expect(await duplicate).toBe(false);expect(s.store['online-session:p2']).toEqual(next);expect(s.ctl.client.auth.user.id).toBe('b');s.ctl.disconnect();
+});
+it('an old active row discovered in a historical page is imported silently, not auto-printed',async()=>{
+ const id=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0'),mk=i=>({id:id(i),created_at:new Date(Date.UTC(2025,0,1,0,0,i)).toISOString(),status:'pendiente',payload:{items:[{name:'Fatay',qty:1,unitPrice:100}],total:100,source:'pickup',customerName:'Histórico'}});
+ const base=Array.from({length:200},(_,i)=>mk(i+2)).reverse(),old=mk(1);let deep=false;
+ const s=setup({conn:{url:URL_OK,anonKey:ANON,storeId:'st'},storage:{'online-session:p1':{access_token:'T',refresh_token:'R',expires_at:9e9,user:{id:'u'}}},routes:{
+  '/rest/v1/orders':call=>{const u=new URL(call.url);if(u.searchParams.get('select')==='*')return {body:u.searchParams.has('id')?[old]:u.searchParams.get('offset')==='0'?base:[]};
+   return {body:u.searchParams.has('or')?(deep?[old]:[]):base};
+  }
+ }});
+ await s.ctl.resume();deep=true;await s.ctl.refreshOrders();
+ const index=s.orders.findIndex(o=>o.remoteId===old.id);expect(index).toBeGreaterThanOrEqual(0);
+ expect(s.notes.some(n=>n.sound===true)).toBe(false);expect(s.imports.at(-1)?.initial).toBe(true);s.ctl.disconnect();
+});

@@ -135,7 +135,8 @@ Vigentes según la documentación del dueño; **verificá siempre contra el cód
 | Arquitectura base y migración | `docs/ARQUITECTURA.md`, `docs/AUDITORIA.md`, `docs/AUDITORIA-UX.md`, `docs/SISTEMA-DISENO.md` |
 | Formato de archivo | `docs/FORMATO-SAHTEN.md` |
 | Web, SEO, marca | `docs/SEO-GEO-AEO.md`, `docs/brand/sahten/README.md`, `docs/PUBLICAR.md`, `docs/PROMPT-AGENTES.md` |
-| Supabase / nube / roles | `docs/SUPABASE.md`, `docs/CONTROLES-EN-VIVO.md` |
+| Supabase / nube / roles | `docs/SUPABASE.md`, `docs/CONTROLES-EN-VIVO.md`, `docs/MONITOREO-USO.md` |
+| Monitor de consumo (sin publicar) | `src/usage-monitor/`, `src/online/usage-monitor.js`, Edge Function aislada `sahten-usage-monitor`; solo owner/admin, proveedor y caché del lado servidor. |
 | Pagos | `docs/MERCADO-PAGO.md` |
 | Promociones, cupones, complementos | `docs/GUIA-PROMOCIONES-Y-CUPONES.md`, `docs/sahten/*` |
 | Delivery y horarios | `docs/DELIVERY-GEOGRAFICO.md`, `docs/HORARIOS-Y-DELIVERY.md`, `docs/DISPONIBILIDAD.md` |
