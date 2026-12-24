@@ -619,3 +619,5 @@ Los campos de historia y movimiento, publicados en la web el 29/10, también se 
 - i18n mínimo (`t()`, es-AR) para los textos del núcleo.
 - Tests con Vitest (95): baseline de precios idéntico a v3 en 6 escenarios, GF mensual, costos, combos, precios, proyección,
   stock, asistente de estrategia y eventos.
+
+- Propuesta: sincronización de escritorios por señal Realtime de versión, sin replicar JSON de proyecto y con fallback periódico.

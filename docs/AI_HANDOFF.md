@@ -1517,3 +1517,6 @@
   4. Leé el issue #41 y la rama `assets/fotos-sahten-2026-10-31` antes de tocar Home/banners/Catering/mapa.
   5. Tareas de documentación sugeridas (cada una en su rama y con su entrada de handoff): actualizar `docs/ARQUITECTURA.md`; separar de `SEO-GEO-AEO.md` el registro histórico de despliegues; ordenar la sección «Sin publicar» del CHANGELOG (solo con acuerdo del dueño y recordando el disparador de `release-on-version.yml`); unificar el color naranja de marca.
   6. Desde ahora, **toda** intervención de cualquier agente agrega su entrada al principio de este archivo.
+
+### Señal mínima de sincronización Realtime
+Propuesta aislada: project_sync_signal (UUID + versión), RLS membresía, conexión autenticada metadata-only independiente de pedidos, coalescencia y CAS existentes. Ver docs/PROJECT-REALTIME.md. Sin migración aplicada ni prueba de red real.
