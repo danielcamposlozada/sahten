@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { root, readJSON } from './helpers.js';
 import { createSync, decide, mergeOps, stripForSync, syncHash, BACKOFF_MS } from '../src/online/sync.js';
+import { createProjectSignal } from '../src/online/projectSignal.js';
 import { SupabaseError } from '../src/online/supabase.js';
 import { migrate, emptyFile } from '../src/project/schema.js';
 import { toPublicProject, mergeCustomers } from '../src/online/roles.js';
@@ -270,4 +271,27 @@ describe('precios sin costos', () => {
       expect(channelPrice(st, q, 'rappi')).toBe(channelPrice(s, p, 'rappi'));
     }
   });
+});
+
+it('a metadata signal reconciles two real CAS clients and preserves concurrent local edits',async()=>{
+  const A=device('owner',{file:withProducts(2)});const id=await A.sync.link();
+  const B=device('owner',{file:structuredClone(A.file),remoteId:id});
+  await B.sync.sync({resolve:()=> 'theirs'});
+  let signal,queued,promise;const handler=createProjectSignal({
+    context:()=>({client:B.client,id,localId:'B',user:ID.owner,role:'owner',version:B.sync.info().version,ready:true}),
+    reconcile:()=>promise=B.sync.sync(),
+    subscribe:(_cl,_id,cb)=>{signal=cb;return()=>{};},
+    set:cb=>{queued=cb;return 1;},clear:()=>{queued=null;}
+  });
+  handler.refresh();
+  A.file.catalog.productos[0].name='A new';await A.sync.sync();
+  signal((await remote(id)).version);await queued();await promise;
+  expect(B.file.catalog.productos[0].name).toBe('A new');
+  B.file.catalog.productos[0].name='B unsynced';
+  A.file.catalog.productos[0].name='A again';await A.sync.sync();
+  signal((await remote(id)).version);await queued();await promise;
+  expect(B.sync.info().state).toBe('conflicto');
+  expect(B.file.catalog.productos[0].name).toBe('B unsynced');
+  expect((await remote(id)).data.catalog.productos[0].name).toBe('A again');
+  handler.stop();
 });
