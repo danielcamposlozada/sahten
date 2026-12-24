@@ -29,6 +29,20 @@
 
 ---
 
+## 2026-12-24 — Auditoría de tráfico y egress Supabase — OpenAI Codex
+
+- **Objetivo:** atribuir consumo y restricciones antes de optimizar; auditoría exclusivamente de solo lectura.
+- **Estado inicial:** rama main remota `e5d3e5a` (0.4.64). No se utilizó checkout local, no se tocaron ramas de otros agentes. Verificar que los equipos tienen instalada la versión antes de interpretar mejoras.
+- **Documentación creada:** [AUDITORIA-EGRESS-2026-12-24.md](AUDITORIA-EGRESS-2026-12-24.md): baseline, metodología, limitaciones de content-length, ciclo, hipótesis, matriz de pruebas.
+- **Resultados de consultas de solo lectura:** 26.172 eventos gateway, 6.306 Auth; 5.348 POST refresh_token 402 atribuibles a Windows/Tauri y un origen de IP por grupo; bucle observado después de restricción. Respuestas REST grandes sin headers de tamaño; no imputar egress real a partir de tamaños JSON. PG stats desde 09/12: 60.947 consultas orders, 44.223 auditoría, 44.203 miembros, 18.103 get_project_data; mayor snapshot JSON bruto 2.563.390 bytes. Performance advisors listados en informe. No se reiniciaron estadísticas.
+- **Decisiones:** priorizar versionado de snapshots, pedidos incrementales, cache/refresh cooldown; separar recomendaciones RLS/índices de reducción de egress. No inferir cuota a partir de mezclas de períodos. Medidor oficial no expuesto por conector; panel/API autorizada pendiente.
+- **Pruebas:** consultas log agregadas, pg_stat_statements, tamaños agregados y performance advisors; no hubo pedidos de prueba, escrituras ni test de hardware o despliegue. No aplica suite de software porque no se modificó código.
+- **Publicado:** únicamente documentación en rama aislada `docs/auditoria-egress-2026-12-24` para revisión en PR borrador; nada a producción.
+- **Pendiente:** verificar medidores y ciclo, instalación 0.4.64, comparar intervalos antes/después normalizados por uso y equipos, medir tamaño de red en staging; reconciliar al restaurarse cuota.
+- **Resumen:** Implementado: documentación · Probado: lecturas agregadas · Publicado: no · Pendiente: impacto real tras restablecimiento/instalación.
+
+---
+
 ## 2026-12-23 — Versión 0.4.64 — OpenAI Codex
 
 - El dueño autorizó publicación de optimización y reconexión de #186; suite final anterior 185 archivos, 1555 pruebas aprobadas, CI exitoso. Versión alineada en archivos de app y actualizador. No incluye control WhatsApp futuro ni migraciones. Publicación pendiente de verificar workflow y firmas de paquetes.
