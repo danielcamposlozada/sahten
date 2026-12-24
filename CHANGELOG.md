@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Web (borrador): WhatsApp como opción secundaria solo con autorización pública explícita. Las revisiones de catálogo, disponibilidad, servicio, promociones y checkout reemplazan la descarga periódica de la carta completa; compatibilidad con servidor antiguo por lectura escalar y respaldo, y pausa de cinco minutos ante cuota HTTP 402. Pendiente integrar migraciones y probar en staging, no publicado.
+
 ## 0.4.64
 
 - App: reduce consultas repetidas a Supabase. El respaldo de pedidos usa metadatos livianos y descarga el ticket completo cuando cambia; Realtime conserva sonido e impresión. El equipo/auditoría se consulta al abrir Nube, con caché; estados y sincronización de proyecto cada dos minutos, autorizaciones de delivery cada minuto. Un HTTP 402 por cuota pone en pausa las llamadas por cinco minutos sin borrar datos locales ni abandonar la sesión guardada; el canal Realtime se reconecta solo y consulta pedidos faltantes al volver.
