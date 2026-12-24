@@ -1,0 +1,10 @@
+{
+  "source_deploy": "386c5f83-9a65-4acb-bc7a-005917546794",
+  "config_revision": "87f46964-d9c3-48a2-93b3-b9e5f1830f0a",
+  "changed": [
+    "pedir/index.html"
+  ],
+  "files": 71,
+  "previous_sha256": "604c02976e0f849b476d1aefe024cd6c6e69723676fa92f4d63747bd7b7f9a6f",
+  "new_sha256": "6995fc5d1e4b0dc166d8d1c34309ad35f3993830094c71fe00268348c4128e9a"
+}
