@@ -35,6 +35,13 @@
 - Migración propuesta `20261224010000_whatsapp_order_control.sql`: tabla pública mínima de control (store_id, enabled, revision, updated_at), RLS lectura únicamente, escritura RPC dueños/admin, CAS, trigger para conservar flag publicado incluso desde app antigua. Getter público liviano; publicación Realtime de tabla si existe. No se ha aplicado a Supabase. Probar migración en staging antes de habilitar UI en producción; después verificar getter, cambios y clientes antiguos; el switch no sustituye contingencia web.
 - Pruebas PGlite reales sobre esquema local y app simulada: roles, default, CAS, preservación de catálogo, 402 sin confirmación falsa. Pruebas y CI de esta rama antes de merge.
 - Señales por área implementadas como segunda migración propuesta `20261224011000_public_web_revisions.sql` con trigger universal sobre menus.json, ignora generatedAt y detecta cambios de MP aunque updated_at quede igual. Pruebas de metadatos, roles, cambios aislados y tiendas; sin apply. Los cambios privados que no pasan por menus requieren hooks separados revisados. Ver `docs/PUBLIC-LIVE-REVISIONS.md`.
+## 2026-12-24 — Optimización web y fotos opt-in, propuesta — OpenAI Codex
+- No alteró V6 canonical fe549947, reglas/precios, órdenes, Supabase ni PR190. Branch sucesora #192. Adapter Pages valida fuentes exactas del catálogo público vigente y SHA de derivados, manifest versionado, WebP/AVIF 320/640/960; checkout usa exact URL y checksum; admin callback solo tras publicación confirmada, réplica opcional con CAS y 402 pendiente, no tocar original; URL nuevo y borrado inmediato en metadata; las derivadas pueden llegar más tarde.
+- Opcional proxy Worker fixed store, revisión global verificada antes de cada hit, misses coalesced, listas permitidas anidadas, no checkout ni datos privados, 402 no stale ni retry duplicado. Default apagado, sin recurso de pago ni servicio habilitado. No prometer autorización offline: V6 manual exact patch sigue independiente.
+- Pruebas locales: fixture 2 clientes/caché, 402 con hit, race, nested secrecy y exact URL; pipeline derivadas sintéticas (no rendimiento real); CRUD adapter; controller/cloud photos 44/44; opt-in generated checkout + pruebas restantes verificadas. Build online/offline pasaron; full local se interrumpió por IPC channel closed, no declarar full hasta CI remoto. Supabase original Storage 402, faltan prueba de fotos exactas y staging Worker/RLS. Ver scripts/deploy/public-edge-draft/README.md para límites, opt-in y rollback.
+
+---
+
 ## 2026-12-23 — Regresiones detectadas por CI del PR190 — OpenAI Codex
 
 - **Observación:** primer CI (51481256656 y 51481256618) ejecutó 1572 tests: 1566 aprobados, 6 fallos y 2 rechazos tardíos al cerrar JSDOM. No alcanzó el empaquetado ni publicación.

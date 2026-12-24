@@ -8,17 +8,18 @@ from urllib.parse import urlsplit
 def make(spec,root,out):
     out.mkdir(parents=True,exist_ok=False)
     mapping={};total=0
+    origin=urlsplit(spec['sourceOrigin']);assert origin.scheme=='https' and origin.netloc and not origin.path and not origin.query and not origin.fragment,'explicit HTTPS origin required'
     for x in spec['sources']:
         url=x['url'];sha=x['sha256'];p=(root/x['file']).resolve()
         if not p.is_relative_to(root.resolve()) or not p.is_file():raise ValueError('missing exact source')
         u=urlsplit(url)
-        if u.scheme not in ('https','') or u.query or u.fragment or not re.fullmatch('[a-f0-9]{64}',sha) or url in mapping:raise ValueError('invalid source identity')
+        if (u.scheme,u.netloc)!=(origin.scheme,origin.netloc) or u.query or u.fragment or not re.fullmatch('[a-f0-9]{64}',sha) or url in mapping:raise ValueError('invalid source identity')
         source=p.read_bytes()
         if hashlib.sha256(source).hexdigest()!=sha:raise ValueError('source hash mismatch')
         suffix=re.search(r'/([a-f0-9]{64})\.[a-z]+$',u.path)
-        if suffix and suffix[1]!=sha:raise ValueError('URL content identity mismatch')
+        if not suffix or suffix[1]!=sha:raise ValueError('URL content identity mismatch')
         with Image.open(p) as opened:
-            image=ImageOps.exif_transpose(opened).convert('RGB')
+            image=ImageOps.exif_transpose(opened).convert('RGBA' if 'A' in opened.getbands() else 'RGB')
             variants=[]
             for w in sorted(set(min(image.width,n) for n in (320,640,960))):
                 resized=image.resize((w,round(image.height*w/image.width)),Image.Resampling.LANCZOS)

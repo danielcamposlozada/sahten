@@ -23,6 +23,8 @@ import addressSuggestionsSrc from '../delivery/address-suggestions.js?raw';
 import incentiveCss from '../delivery/incentive.css?raw';
 import messageSrc from './orderMessage.js?raw';
 import webStateSrc from './web-state.js?raw';
+import projectionCacheSrc from './public-cache-client.js?raw';
+import photoVariantsSrc from './public-photo-variants.js?raw';
 import contrastSrc from '../ui/contrast.js?raw';
 import reviewLinkSrc from '../ui/review-link.js?raw';
 import storefrontSrc from './storefront.js?raw';
@@ -40,7 +42,7 @@ import { buildSitePages } from './pages.js';
 import { brandFiles, brandInline } from './brand.js';
 
 /** El código compartido (envío por zonas y mensaje de WhatsApp) viaja adentro de la web, sin imports. */
-export const sharedScript = () => [couponTermsSrc,loyaltyPhoneSrc, promotionPolicySrc, promotionCostReviewSrc, storefrontUpsellsSrc, storySrc, salesAvailabilitySrc, orderDetailsSrc, deliverySrc, serviceHoursSrc, checkoutServiceChoiceSrc, incentiveSrc, addressSuggestionsSrc, messageSrc, webStateSrc, contrastSrc, reviewLinkSrc, seoSrc, storefrontSrc, paymentBenefitSrc, cartRecommendationsSrc, promotionsSrc, fatayUpgradeSrc, paymentChoiceSrc,editorialStateSrc].map(s => s.replace(/^import[^\n]*\n/gm, '').replace(/^export\s+/gm, '').replace(/<\/script/gi, '<\\/script')).join('\n');
+export const sharedScript = () => [couponTermsSrc,loyaltyPhoneSrc, promotionPolicySrc, promotionCostReviewSrc, storefrontUpsellsSrc, storySrc, salesAvailabilitySrc, orderDetailsSrc, deliverySrc, serviceHoursSrc, checkoutServiceChoiceSrc, incentiveSrc, addressSuggestionsSrc, messageSrc, webStateSrc, projectionCacheSrc, photoVariantsSrc, contrastSrc, reviewLinkSrc, seoSrc, storefrontSrc, paymentBenefitSrc, cartRecommendationsSrc, promotionsSrc, fatayUpgradeSrc, paymentChoiceSrc,editorialStateSrc].map(s => s.replace(/^import[^\n]*\n/gm, '').replace(/^export\s+/gm, '').replace(/<\/script/gi, '<\\/script')).join('\n');
 
 const safeJson = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(new RegExp(String.fromCharCode(0x2028), 'g'), '\\u2028').replace(new RegExp(String.fromCharCode(0x2029), 'g'), '\\u2029');
 

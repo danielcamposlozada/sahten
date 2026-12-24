@@ -26,7 +26,7 @@ import { createTransferProgress } from './progress.js';
 export const ONLINE_ENABLED = typeof __SAHTEN_ONLINE__ === 'undefined' ? true : !!__SAHTEN_ONLINE__;
 const clone = v => JSON.parse(JSON.stringify(v));
 
-export function createOnline({ w = window, project, events }) {
+export function createOnline({ w = window, project, events, photoReplica = null }) {
   const session = project.session, config = project.config;
   const conn = () => w.SAHTEN_SUPABASE;
   const roleKey = () => 'online-role:' + (session.id || 'x');
@@ -34,6 +34,8 @@ export function createOnline({ w = window, project, events }) {
   const progress = createTransferProgress();
 
   const host = {
+    // Explicit injection only; default app never configures or activates an external photo replica.
+    photoReplica,
     progress,
     conn: new Proxy({}, { get: (_, k) => conn()[k], set: (_, k, v) => { conn()[k] = v; return true; }, ownKeys: () => Reflect.ownKeys(conn()), getOwnPropertyDescriptor: (_, k) => Object.getOwnPropertyDescriptor(conn(), k), deleteProperty: (_, k) => delete conn()[k] }),
     images: () => w.SAHTEN_IMAGES || {},

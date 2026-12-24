@@ -377,7 +377,10 @@ export function createController(host) {
         check(ctx);
         if (!allowed()) throw new SupabaseError('Se canceló la publicación automática.', { code: 'project_changed' });
         task?.update({ detail: 'Guardando el menú publicado…' });
-        await ctx.client.store.publishMenu(ctx.storeId, m); check(ctx); lastSync = new Date().toISOString(); syncStoreName(); emit(); task?.finish(); return m.products.length;
+        await ctx.client.store.publishMenu(ctx.storeId, m); check(ctx);
+        // Optional replica hook: never changes the authoritative publish result and never receives secrets.
+        try { Promise.resolve(host.photoReplica?.schedule({storeId:ctx.storeId,projectId:ctx.projectId})).catch(() => {}); } catch (e) { /* replica pending is separate from menu publication */ }
+        lastSync = new Date().toISOString(); syncStoreName(); emit(); task?.finish(); return m.products.length;
       } catch (e) { task?.fail(e); throw e; } finally { publishing = false; }
     },
 

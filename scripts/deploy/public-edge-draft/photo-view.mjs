@@ -1,6 +1,7 @@
 // Pure helper: original URL remains unchanged; derivative selection only on exact manifest identity.
 export function photoAttributes(original,manifest,{size='(max-width: 600px) 45vw, 300px',offline=false}={}){
- const entry=manifest?.version===1&&manifest.photos?.[original];
+ const sourceDigest=typeof original==='string'&&/\/([a-f0-9]{64})\.(?:jpg|jpeg|png|webp|avif)$/.exec(original)?.[1];
+ const entry=sourceDigest&&manifest?.version===1&&manifest.photos?.[original]?.originalSha256===sourceDigest&&manifest.photos[original];
  const rows=entry?.variants?.filter(v=>/^\/photos\/v1\/[a-f0-9]{64}-\d+-[a-f0-9]{16}\.(webp|avif)$/.test(v.src)&&v.src.startsWith('/photos/v1/'+entry.originalSha256+'-')&&Number.isInteger(v.width)&&v.width>0&&Number.isInteger(v.height)&&v.height>0)||[];
  const webp=rows.filter(v=>v.format==='webp'&&v.src.endsWith('.webp')).sort((a,b)=>a.width-b.width);
  const avif=rows.filter(v=>v.format==='avif'&&v.src.endsWith('.avif')).sort((a,b)=>a.width-b.width);
