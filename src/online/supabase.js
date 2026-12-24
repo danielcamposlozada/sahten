@@ -239,7 +239,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
         let tok;try{tok=(await auth.token())||key;}catch{startPolling();return;}
         if (closed) return;
         send('realtime:orders-' + storeId, 'phx_join', { config: { postgres_changes: [{ event: '*', schema: 'public', table: 'orders', filter: 'store_id=eq.' + storeId }] }, access_token: tok });
-        hb = setTimer(() => send('phoenix', 'heartbeat', {}), heartbeatMs);
+        hb = setTimer(() => {try{send('phoenix','heartbeat',{});}catch{clearTimer(hb);startPolling();}}, heartbeatMs);
       };
       ws.onmessage = ev => {
         if (closed) return;
@@ -249,7 +249,9 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
       };
       ws.onclose = () => { if (!closed) { clearTimer(hb); startPolling(); } };
       ws.onerror = () => { if (!closed) startPolling(); };
-    } catch (e) { startPolling(); }
+    } catch (e) { /* REST fallback below */ }
+    // Start even if the socket never emits open/error or the join ACK is lost.
+    startPolling();
     return { refresh, get mode() { return mode; }, close() { closed = true; clearTimer(hb); clearTimer(poll); try { ws && ws.close(); } catch (e) { /* */ } } };
   }
 

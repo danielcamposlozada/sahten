@@ -203,7 +203,7 @@ describe('pedidos en tiempo real', () => {
     expect(got).toHaveLength(1); expect(got[0].payload.customerName).toBe('Ana');
     ws.msg({topic:join.topic,event:'postgres_changes',payload:{data:{type:'UPDATE',record:{id:'o1',payload:{customerName:'Ana'},payment_status:'refunded'}}}});
     expect(got).toHaveLength(2);expect(got[1].payment_status).toBe('refunded');
-    timers[0].fn();                                            // latido
+    timers.find(t=>t.ms===25000).fn();                           // latido
     expect(ws.sent.at(-1)).toMatchObject({ topic: 'phoenix', event: 'heartbeat' });
   });
   it('si el canal falla o se cae, sigue por consulta periódica sin perder pedidos', async () => {
@@ -212,7 +212,7 @@ describe('pedidos en tiempo real', () => {
     ws.msg({ topic: ws.sent[0].topic, event: 'phx_reply', payload: { status: 'error' } });
     expect(states).toContain('consulta periódica');
     f.calls.length = 0;
-    const poll = timers.find(t => t.ms === 15000);
+    const poll = timers.find(t => t.ms === 15000 && t.fn);
     await poll.fn();
     expect(f.calls[0].url).toContain('/rest/v1/orders?select=id,status,created_at,payment_provider,payment_status,payment_ref,payment_updated_at&store_id=eq.store-1&order=created_at.desc');
     expect(f.calls[0].url).not.toContain('created_at=gt.');
@@ -230,6 +230,18 @@ describe('pedidos en tiempo real', () => {
     row.status='preparando';await sub.refresh();expect(f.calls).toHaveLength(3);expect(got).toHaveLength(1);
     expect(f.calls[2].url).toContain('id=in.(o1)');await sub.refresh();expect(f.calls).toHaveLength(4);expect(got).toHaveLength(1);
     sub.close();
+  });
+  it('inicia respaldo antes del ACK y vuelve a 15 segundos si se cae un canal sano',async()=>{
+    const {f,timers,sub,states}=mk();const ws=FakeWS.last;
+    expect(timers.find(t=>t.ms===15000&&t.fn)).toBeTruthy();
+    await ws.open();ws.msg({topic:ws.sent[0].topic,event:'phx_reply',payload:{status:'ok'}});
+    expect(timers.find(t=>t.ms===15000&&t.fn)).toBeFalsy();
+    expect(timers.find(t=>t.ms===60000&&t.fn)).toBeTruthy();
+    ws.onclose();
+    expect(timers.find(t=>t.ms===60000&&t.fn)).toBeFalsy();
+    const poll=timers.find(t=>t.ms===15000&&t.fn);expect(poll).toBeTruthy();
+    await poll.fn();expect(f.calls.filter(c=>c.url.includes('/orders'))).toHaveLength(1);
+    expect(states.at(-1)).toBe('consulta periódica');sub.close();
   });
   it('un 402 activa un corte de cinco minutos compartido por los RPC y REST',async()=>{
     let now=0;const f=fakeFetch({'/rest/v1/':{status:402,body:{message:'quota'}}});
