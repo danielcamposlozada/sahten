@@ -148,10 +148,11 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     const old=readCooldown();
     if(!quotaBlocked())return true;
     if(old.status===429||gate.probe||now()-(old.lastProbeAt||0)<60000)throw quotaError();
-    writeCooldown({...old,lastProbeAt:now()});
+    writeCooldown({...old,lastProbeAt:now()});const claimed=readCooldown();
     let release;gate.probe=new Promise(resolve=>{release=resolve;});
     try{
       await rawRequest('/rest/v1/stores?select=id&limit=1',{},true);
+      const latest=readCooldown();if(latest.writtenAt!==claimed.writtenAt||latest.status!==claimed.status||latest.until!==claimed.until){if(quotaBlocked())throw quotaError();return true;}
       writeCooldown({until:0,status:402,attempt:0});return true;
     }finally{gate.probe=null;release();}
   }
@@ -269,11 +270,11 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     const metaSig = row => JSON.stringify([row.status,row.payment_provider??null,row.payment_status??null,row.payment_ref??null,row.payment_updated_at??null]);
     const metadata = new Map(initialRows.map(row=>[row.id,metaSig(row)]));
     const revisions = new Map();
-    let pollingBusy = null, interval = null, legacySchema=false;
+    let pollingBusy = null, interval = null, legacySchema=false,lastRefreshError=null;
     const refresh = () => {
       if(closed || quotaBlocked())return Promise.resolve(0);
       if(pollingBusy)return pollingBusy;
-      pollingBusy=(async()=>{
+      lastRefreshError=null;pollingBusy=(async()=>{
         const before = new Map(revisions);
         if(legacySchema){const rows=await orders.list(storeId);if(!closed)rows.slice().reverse().forEach(row=>emit(row,true));return rows.length;}
         let rows;
@@ -295,7 +296,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
         }
         if(mode==='cuota restringida'||mode==='límite temporal'||mode==='sin conexión')status(interval===healthyPollMs?'en vivo':'consulta periódica');
         return rows.length;
-      })().catch(e=>{if(e.status===402)status('cuota restringida');else if(e.status===429)status('límite temporal');else if(mode!=='en vivo')status('sin conexión');return 0;}).finally(()=>{pollingBusy=null;});
+      })().catch(e=>{lastRefreshError=e;if(e.status===402)status('cuota restringida');else if(e.status===429)status('límite temporal');else if(mode!=='en vivo')status('sin conexión');return 0;}).finally(()=>{pollingBusy=null;});
       return pollingBusy;
     };
     const startPolling = (degraded = true) => {
@@ -364,7 +365,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     }
     startPolling();
     connectSocket();
-    return { refresh, resumeNow(){if(!closed&&!quotaBlocked()){clearTimer(retry);retry=null;connectSocket();return refresh();}}, get mode() { return mode; }, close() { closed=true;clearConnectionTimers();clearTimer(poll);clearTimer(retry);try{ws?.close();}catch{}ws=null; } };
+    return { refresh, async resumeNow(){if(!closed&&!quotaBlocked()){clearTimer(retry);retry=null;connectSocket();const count=await refresh();if(lastRefreshError)throw lastRefreshError;return count;}}, get mode() { return mode; }, close() { closed=true;clearConnectionTimers();clearTimer(poll);clearTimer(retry);try{ws?.close();}catch{}ws=null; } };
   }
 
   const storage = {

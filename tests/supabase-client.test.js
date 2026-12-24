@@ -354,3 +354,16 @@ it('successful manual recovery propagates clearing cooldown to another context s
  const a=make(),b=make();await expect(a.raw('/rest/v1/orders')).rejects.toMatchObject({status:402});expect(b.quotaBlocked()).toBe(true);
  now+=60001;status=200;await a.probeRecovery();expect(b.quotaBlocked()).toBe(false);
 });
+it('a late successful manual probe does not erase a newer rate limit from another client',async()=>{
+ let now=1000,complete;const m=new Map(),storage={get:(k,d)=>m.get(k)??d,set:(k,v)=>m.set(k,v)};
+ const a=createClient({url:URL_OK,anonKey:ANON,now:()=>now,cooldown:createRequestCooldown(storage,URL_OK),fetchImpl:()=>new Promise(r=>complete=r)});
+ const b=createClient({url:URL_OK,anonKey:ANON,now:()=>now,cooldown:createRequestCooldown(storage,URL_OK)});
+ a.restrictQuota();now+=60001;const pending=a.probeRecovery();b.restrictQuota(429,'120');
+ complete({ok:true,status:200,json:async()=>({})});await expect(pending).rejects.toMatchObject({status:429});expect(a.quotaBlocked()).toBe(true);
+});
+it('explicit feed recovery rejects failed reconciliation instead of reporting zero as success',async()=>{
+ const f=fakeFetch({'/rest/v1/orders':{status:402,body:{message:'quota'}}});
+ const timers=[];const c=createClient({url:URL_OK,anonKey:ANON,fetchImpl:f,WebSocketImpl:FakeWS,session:{access_token:'T',refresh_token:'R',expires_at:9e9,user:{id:'u'}}});
+ const feed=c.subscribeOrders('store',{onInsert:()=>{},setTimer:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimer:()=>{}});
+ await expect(feed.resumeNow()).rejects.toMatchObject({status:402});expect(feed.mode).toBe('cuota restringida');feed.close();
+});

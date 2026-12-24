@@ -156,7 +156,9 @@ export function createController(host) {
       const ctx=context();await ctx.client.probeRecovery();check(ctx);
       if(ctx.client.auth.session){await ctx.client.auth.token();check(ctx);}
       if(feed)await feed.resumeNow();else if(ctx.client.auth.session)await startFeed();
-      check(ctx);set(ctx.client.auth.session?'conectado':'sin sesión');return true;
+      check(ctx);if(ctx.client.quotaBlocked())throw new SupabaseError('La conexión todavía está limitada. Los pedidos y datos locales se conservan.',{status:ctx.client.cooldownInfo().status});
+      if(lastFeed==='sin conexión'||lastFeed==='límite temporal'||lastFeed==='cuota restringida')throw new SupabaseError('Todavía no se pudo verificar la recepción de pedidos. Reintentá cuando se restablezca la conexión.');
+      set(ctx.client.auth.session?'conectado':'sin sesión');return true;
     },
     async refreshOrders() { return feed?.refresh ? feed.refresh() : refreshOrderHistory(context()); },
 
