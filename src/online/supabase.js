@@ -71,15 +71,19 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
   const v = validateConnection({ url, anonKey }); if (!v.ok) throw new SupabaseError(v.problem, { code: 'invalid_connection' });
   const base = v.url, key = v.anonKey;
   const f = fetchImpl || ((...a) => fetch(...a));
-  let sess = session;
+  let sess = session, quotaUntil = 0, refreshing = null;
+  const quotaError = () => new SupabaseError('Supabase restringió temporalmente el proyecto por cuota. Los datos locales se conservan.', {status:402,code:'quota_restricted'});
+  const quotaBlocked = () => now() < quotaUntil;
 
   async function raw(path, { method = 'GET', body, headers = {}, token, binary = false, download = false } = {}) {
+    if (quotaBlocked()) throw quotaError();
     let res;
     try { res = await f(base + path, { method, headers: { apikey: key, Authorization: 'Bearer ' + (token || key), 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : (binary ? body : JSON.stringify(body)) }); }
     catch (e) { throw new SupabaseError('Sin conexión con Supabase. Revisá tu internet.', { offline: true }); }
     if (download && res.ok) return new Uint8Array(await res.arrayBuffer());
     let data = null; try { data = res.status === 204 ? null : await res.json(); } catch (e) { data = null; }
     if (!res.ok) {
+      if (res.status === 402) { quotaUntil = now() + 300000; throw quotaError(); }
       const code = (data && (data.code || data.error_code || data.error)) || '';
       const msg = MESSAGES[code] || MESSAGES[data && data.error_code] || (data && (data.message || data.msg || data.error_description)) || ('Error ' + res.status);
       throw new SupabaseError(msg, { status: res.status, code: String(code) });
@@ -93,7 +97,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     get session() { return sess; },
     async signIn(email, password) { return setSession(await raw('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })); },
     async signUp(email, password) { const d = await raw('/auth/v1/signup', { method: 'POST', body: { email, password } }); return d && d.access_token ? setSession(d) : { pendingConfirmation: true, user: d && (d.user || d) }; },
-    async refresh() { if (!sess || !sess.refresh_token) throw new SupabaseError('Hay que volver a iniciar sesión.', { code: 'no_session' }); return setSession(await raw('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: sess.refresh_token } })); },
+    async refresh() { if (!sess || !sess.refresh_token) throw new SupabaseError('Hay que volver a iniciar sesión.', { code: 'no_session' }); if(refreshing)return refreshing;const original=sess;refreshing=raw('/auth/v1/token?grant_type=refresh_token', { method:'POST',body:{refresh_token:original.refresh_token} }).then(result=>{if(sess!==original)throw new SupabaseError('Cambió la sesión.',{code:'no_session'});return setSession(result);}).finally(()=>{refreshing=null;});return refreshing; },
     signOut() { sess = null; onSession(null); },
     /** Solicita un código temporal solo para cuentas existentes (no crea usuarios). */
     async sendLoginCode(email) {
@@ -159,6 +163,13 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
         + '&order=created_at.desc&limit='+Math.min(200,Math.max(1,limit))
         +'&offset='+Math.max(0,offset));
     },
+    async listMeta(storeId) {
+      return authed('/rest/v1/orders?select=id,status,created_at,payment_provider,payment_status,payment_ref,payment_updated_at&store_id=eq.' + encodeURIComponent(storeId) + '&order=created_at.desc&limit=200&offset=0');
+    },
+    async byIds(storeId, ids) {
+      if (!ids.length) return [];
+      return authed('/rest/v1/orders?select=*&store_id=eq.' + encodeURIComponent(storeId) + '&id=in.(' + ids.map(encodeURIComponent).join(',') + ')');
+    },
     async listAll(storeId) {
       const all=[],pageSize=200;
       for(let page=0;page<100;page++){
@@ -173,25 +184,50 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
   };
 
   // ── Tiempo real (protocolo Phoenix de Supabase Realtime) con respaldo por consulta periódica ──
-  function subscribeOrders(storeId, { onInsert, onStatus = () => {}, pollMs = 15000, heartbeatMs = 25000, setTimer = setInterval, clearTimer = clearInterval }) {
+  function subscribeOrders(storeId, { onInsert, onStatus = () => {}, pollMs = 15000, healthyPollMs = 60000, initialRows = [], heartbeatMs = 25000, setTimer = setInterval, clearTimer = clearInterval }) {
     let ws = null, hb = null, poll = null, closed = false, ref = 0, mode = 'conectando';
     const status = s => { if (!closed) { mode = s; onStatus(s); } };
     const seen = new Map();
     const emit = (row, allowUpdate=false) => { if (closed || !row || (seen.has(row.id)&&!allowUpdate)) return; const signature=JSON.stringify([row.payload,row.status,row.payment_provider,row.payment_status,row.payment_ref]); if(seen.get(row.id)===signature)return; seen.set(row.id,signature); onInsert(row); };
-    let pollingBusy = false;
+    const metaSig = row => JSON.stringify([row.status,row.payment_provider??null,row.payment_status??null,row.payment_ref??null,row.payment_updated_at??null]);
+    const metadata = new Map(initialRows.map(row=>[row.id,metaSig(row)]));
+    const revisions = new Map();
+    let pollingBusy = null, interval = null, legacySchema=false;
+    const refresh = () => {
+      if(closed || quotaBlocked())return Promise.resolve(0);
+      if(pollingBusy)return pollingBusy;
+      pollingBusy=(async()=>{
+        const before = new Map(revisions);
+        if(legacySchema){const rows=await orders.list(storeId);if(!closed)rows.slice().reverse().forEach(row=>emit(row,true));return rows.length;}
+        let rows;
+        try{rows=await orders.listMeta(storeId);}catch(error){
+          if(error.code!=='42703'&&error.code!=='PGRST204')throw error;
+          legacySchema=true;
+          const full=await orders.list(storeId);if(!closed)full.slice().reverse().forEach(row=>emit(row,true));return full.length;
+        }
+        if(closed)return 0;
+        const changed=rows.filter(row=>metadata.get(row.id)!==metaSig(row));
+        for(let i=0;i<changed.length;i+=50){
+          const batch=changed.slice(i,i+50),ids=new Set(batch.map(row=>row.id));
+          const full=await orders.byIds(storeId,[...ids]);
+          if(closed)return 0;
+          for(const row of full.slice().reverse()){
+            if(!ids.has(row.id)||revisions.get(row.id)!==before.get(row.id))continue;
+            emit(row,true);metadata.set(row.id,metaSig(row));
+          }
+        }
+        if(mode==='cuota restringida'||mode==='sin conexión')status(interval===healthyPollMs?'en vivo':'consulta periódica');
+        return rows.length;
+      })().catch(e=>{if(e.status===402)status('cuota restringida');else if(mode!=='en vivo')status('sin conexión');return 0;}).finally(()=>{pollingBusy=null;});
+      return pollingBusy;
+    };
     const startPolling = (degraded = true) => {
       if (closed) return;
       if (degraded) status('consulta periódica');
-      if (poll) return;
-      // REST is also a safety net while the socket appears healthy: a missed
-      // Realtime event must not leave the kitchen unaware of a new order.
-      poll = setTimer(async () => {
-        if (closed || pollingBusy) return;
-        pollingBusy = true;
-        try { (await orders.list(storeId)).reverse().forEach(row => emit(row, true)); }
-        catch (e) { if (mode !== 'en vivo') status('sin conexión'); }
-        finally { pollingBusy = false; }
-      }, pollMs);
+      const next=degraded?pollMs:healthyPollMs;
+      if(poll&&interval===next)return;
+      clearTimer(poll);interval=next;
+      poll=setTimer(refresh,next);
     };
     try {
       const WS = WebSocketImpl || (typeof WebSocket !== 'undefined' ? WebSocket : null);
@@ -200,7 +236,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
       ws = new WS(wsUrl);
       const send = (topic, event, payload) => ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref) }));
       ws.onopen = async () => {
-        const tok = (await auth.token()) || key;
+        let tok;try{tok=(await auth.token())||key;}catch{startPolling();return;}
         if (closed) return;
         send('realtime:orders-' + storeId, 'phx_join', { config: { postgres_changes: [{ event: '*', schema: 'public', table: 'orders', filter: 'store_id=eq.' + storeId }] }, access_token: tok });
         hb = setTimer(() => send('phoenix', 'heartbeat', {}), heartbeatMs);
@@ -209,12 +245,12 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
         if (closed) return;
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.event === 'phx_reply' && m.topic.startsWith('realtime:orders-')) { if (m.payload && m.payload.status === 'ok') { status('en vivo'); startPolling(false); } else { status('error'); startPolling(); } }
-        else if (m.event === 'postgres_changes') { const d = m.payload && m.payload.data; if (d && ['INSERT','UPDATE'].includes(d.type)) emit(d.record,d.type==='UPDATE'); }
+        else if (m.event === 'postgres_changes') { const d = m.payload && m.payload.data; if (d && ['INSERT','UPDATE'].includes(d.type) && d.record?.id) { revisions.set(d.record.id,(revisions.get(d.record.id)||0)+1); metadata.set(d.record.id,metaSig(d.record)); emit(d.record,d.type==='UPDATE'); } }
       };
       ws.onclose = () => { if (!closed) { clearTimer(hb); startPolling(); } };
       ws.onerror = () => { if (!closed) startPolling(); };
     } catch (e) { startPolling(); }
-    return { get mode() { return mode; }, close() { closed = true; clearTimer(hb); clearTimer(poll); try { ws && ws.close(); } catch (e) { /* */ } } };
+    return { refresh, get mode() { return mode; }, close() { closed = true; clearTimer(hb); clearTimer(poll); try { ws && ws.close(); } catch (e) { /* */ } } };
   }
 
   const storage = {
@@ -229,5 +265,5 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
       return raw('/storage/v1/object/public/sahten-photos/' + path.split('/').map(encodeURIComponent).join('/'), { download: true });
     },
   };
-  return { url: base, anonKey: key, auth, rpc, store, orders, storage, subscribeOrders, raw };
+  return { url: base, anonKey: key, auth, rpc, store, orders, storage, subscribeOrders, raw, quotaBlocked };
 }

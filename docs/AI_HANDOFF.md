@@ -29,6 +29,19 @@
 
 ---
 
+## 2026-12-23 — Reducir tráfico Supabase — OpenAI Codex
+
+- **Objetivo:** reducir egress y consultas redundantes tras la restricción HTTP 402, conservando los pedidos web y el modo local.
+- **Estado inicial:** main 8c70779, 0.4.63. No se modificó la base de datos, la tienda ni el release.
+- **Implementado:** un único poll de respaldo de pedidos (60 s con Realtime operativo / 15 s degradado), consulta metadatos de los 200 recientes y baja completas las filas nuevas o con cambios de estado/pago. El historial completo inicial se mantiene. Si una instalación antigua no tiene columnas de metadatos, mantiene consulta compatible completa a la frecuencia reducida. Los eventos WebSocket concurrentes tienen prioridad, para no revertir un evento con una respuesta antigua. No se elimina el historial local. En la ventana reciente el mecanismo anterior también se limitaba a 200 filas; no se garantiza recuperar >200 nuevos pedidos durante una desconexión prolongada sin reabrir y conciliar historial.
+- **Otros ahorros:** miembros/auditoría solo se consultan con Nube visible y caché 5 min por conexión, proyecto, sesión, rol; invalidación tras cambios. Estados y sync del proyecto: 120 s, no toca programación tras guardado local (5 s). Autorizaciones: TTL 60 s + single-flight; vista remota consulta versión antes de snapshot completo. Un 402 de Supabase activa cooldown de 5 min por cliente, no falsea éxito y no altera permisos. Token de sesión se refresca single-flight.
+- **Estimación de ahorro, no medición de egress:** antes 360 consultas de pedidos/h por terminal sano, ahora 60/h (+ filas que realmente cambian) = 83% menos consultas en reposo y no se vuelve a bajar payload completo de pedidos idénticos. Sin Realtime 240/h vs antes hasta 360/h = 33% menos (más detalle si hay cambios); cinco consultas de estado/30 s → cada 120 s = 75% menos; proyecto/ops cada 120 s vs 30 s (sin contar guardados); autorizaciones 20→60 s + eliminación de repetición por render. Los logs no miden bytes y no se prometen GB.
+- **Fuentes:** https://supabase.com/docs/guides/platform/manage-your-usage/egress y https://supabase.com/kb/faqs/platform/exceed-egress-quota.
+- **Pendiente de fase separada:** columna updated_at de órdenes con trigger INSERT/UPDATE e índice store_id,updated_at,id, cursor durable y reconciliación de pagos tardíos fuera de ventana, revisión de get_ops versión/merge atómico (no reemplazar ventas de dos cajas). La base actual tiene created_at y payment_updated_at, no updated_at general. No aplicar migraciones hasta revisión y aprobación. Optimizar polling web por separado para no interferir con flujo WhatsApp/checkout. La restricción de cuota no se levanta con código.
+- **Pruebas:** ver suites de regresión del PR, pruebas con fixtures y backend simulado; no se probaron dispositivos ni producción. Sin publicar ni mergear; esperar revisión del dueño.
+
+---
+
 ## 2026-12-22 — Alertas e impresión al recibir pedidos (0.4.63) — OpenAI Codex
 
 - **Fecha y agente:** 22/12/2026, OpenAI Codex.

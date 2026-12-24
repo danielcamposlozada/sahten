@@ -25,7 +25,7 @@ export function createController(host) {
   const check = ctx => { if (ctx.client !== client || ctx.storeId !== host.conn.storeId || ctx.projectId !== host.projectId()) throw new SupabaseError('Cambió el proyecto o la sesión. Volvé a sincronizar.', { code: 'project_changed' }); };
   let publishing = false;
   let feedGeneration = 0, baselineReady = false, feedStarted = 0;
-  let knownOrders = new Set();
+  let knownOrders = new Set(), baselineRows = [];
   const emit = () => listeners.forEach(fn => { try { fn(api.info()); } catch (e) { console.error(e); } });
   const set = (m, e) => { mode = m; error = e || null; emit(); };
   const sessKey = () => 'online-session:' + (host.projectId() || 'x');
@@ -82,14 +82,14 @@ export function createController(host) {
     const ctx = context(), generation = feedGeneration;
     const current = () => generation === feedGeneration && ctx.client === client &&
       ctx.storeId === host.conn.storeId && ctx.projectId === host.projectId();
-    knownOrders = new Set(host.orders.list().map(o => o.remoteId).filter(Boolean));
+    knownOrders = new Set(host.orders.list().map(o => o.remoteId).filter(Boolean)); baselineRows = [];
     feedStarted = Date.now();
     try {
       for (const o of host.orders.list().filter(o => o.remoteId && o.remoteStatusPending)) { await api.pushStatus(o); check(ctx); }
       await refreshOrderHistory(ctx, { full:true, generation });check(ctx);
     } catch (e) { if (e.code === 'project_changed' || !current()) return; set('conectado', e.message); }
     if (!current()) return;
-    feed = ctx.client.subscribeOrders(ctx.storeId, { onInsert: row => { if (current()) importRow(row); }, onStatus: s => { if (current()) { lastFeed = s; emit(); } } });
+    feed = ctx.client.subscribeOrders(ctx.storeId, { initialRows:baselineRows, onInsert: row => { if (current()) importRow(row); }, onStatus: s => { if (current()) { lastFeed = s; emit(); } } });
   }
   // Lectura completa al reabrir; lectura incremental en intervalos normales.
   // Nunca se borra un pedido local porque no aparezca en una página de resultados.
@@ -100,6 +100,7 @@ export function createController(host) {
       : await ctx.client.orders.list(ctx.storeId);
     check(ctx);
     if (generation !== feedGeneration) return 0;
+    if(full)baselineRows=rows;
     rows.slice().reverse().forEach(row=>importRow(row,{initial:full}));
     baselineReady = true;
     return rows.length;
@@ -141,7 +142,7 @@ export function createController(host) {
     info: () => ({ mode, error, signedIn: !!(client && client.auth.user), email: client && client.auth.user && client.auth.user.email, configured: !!(host.conn.url && host.conn.anonKey), storeId: host.conn.storeId || '', slug: host.conn.slug || '', feed: lastFeed, lastSync }),
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get client() { return client; },
-    async refreshOrders() { return refreshOrderHistory(context()); },
+    async refreshOrders() { return feed?.refresh ? feed.refresh() : refreshOrderHistory(context()); },
 
     /** Conectar: valida, inicia sesión (o crea la cuenta), busca o crea la tienda por slug y guarda la conexión en el proyecto. */
     async connect({ url, anonKey, slug, email, password, signUp = false, projectId = null }) {

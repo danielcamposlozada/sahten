@@ -214,9 +214,30 @@ describe('pedidos en tiempo real', () => {
     f.calls.length = 0;
     const poll = timers.find(t => t.ms === 15000);
     await poll.fn();
-    expect(f.calls[0].url).toContain('/rest/v1/orders?select=*&store_id=eq.store-1&order=created_at.desc');
+    expect(f.calls[0].url).toContain('/rest/v1/orders?select=id,status,created_at,payment_provider,payment_status,payment_ref,payment_updated_at&store_id=eq.store-1&order=created_at.desc');
     expect(f.calls[0].url).not.toContain('created_at=gt.');
     sub.close(); expect(ws.closed).toBe(true);
+  });
+  it('poll sano liviano: una consulta por ciclo, solo descarga pedido cambiado y no repite aviso', async () => {
+    const row={id:'o1',status:'pendiente',payload:{items:[{name:'x'.repeat(4096)}]}};
+    const f=fakeFetch({'/rest/v1/orders':c=>({body:c.url.includes('select=*')?[row]:[{id:row.id,status:row.status}]})});
+    const timers=[];const c=createClient({url:URL_OK,anonKey:ANON,fetchImpl:f,WebSocketImpl:FakeWS,session:{access_token:'T',refresh_token:'R',expires_at:9e9,user:{id:'u'}}});
+    const got=[];const sub=c.subscribeOrders('store-1',{initialRows:[row],onInsert:r=>got.push(r),setTimer:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimer:()=>{}});
+    const ws=FakeWS.last;await ws.open();ws.msg({topic:ws.sent[0].topic,event:'phx_reply',payload:{status:'ok'}});
+    expect(timers.find(t=>t.ms===60000)).toBeTruthy();
+    await Promise.all([sub.refresh(),sub.refresh(),sub.refresh()]);expect(f.calls).toHaveLength(1);
+    expect(f.calls[0].url).not.toContain('select=*');expect(got).toHaveLength(0);
+    row.status='preparando';await sub.refresh();expect(f.calls).toHaveLength(3);expect(got).toHaveLength(1);
+    expect(f.calls[2].url).toContain('id=in.(o1)');await sub.refresh();expect(f.calls).toHaveLength(4);expect(got).toHaveLength(1);
+    sub.close();
+  });
+  it('un 402 activa un corte de cinco minutos compartido por los RPC y REST',async()=>{
+    let now=0;const f=fakeFetch({'/rest/v1/':{status:402,body:{message:'quota'}}});
+    const c=createClient({url:URL_OK,anonKey:ANON,fetchImpl:f,now:()=>now});
+    await expect(c.raw('/rest/v1/orders')).rejects.toMatchObject({status:402,code:'quota_restricted'});
+    await expect(c.rpc('list_members',{})).rejects.toMatchObject({status:402});
+    expect(f.calls).toHaveLength(1);now=300001;
+    await expect(c.raw('/rest/v1/orders')).rejects.toMatchObject({status:402});expect(f.calls).toHaveLength(2);
   });
   it('sin WebSocket disponible usa consulta periódica desde el comienzo y entrega lo nuevo', async () => {
     const rows = [{ id: 'n1', payload: {}, created_at: '2999-01-01T00:00:00Z' }];
