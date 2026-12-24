@@ -6,9 +6,9 @@ export function installWhatsAppOrders({online,w}) {
   const permitted=c=>!!c.store&&!!c.client&&online.controller.info().signedIn&&!w.SAHTEN.project.session.readOnly&&(!c.role||['owner','admin'].includes(c.role));
   const valid=s=>typeof s?.enabled==='boolean'&&Number.isSafeInteger(s.revision)&&s.revision>=0;
   function refreshContext(){const next=context();if(!same(ctx,next)){ctx=next;state=null;busy=false;message='';generation++;lastRead=0;}}
-  const current=(c,g)=>same(c,context())&&generation===g;
+  const current=(c,g)=>!!w.document&&same(c,context())&&generation===g;
   function render(){
-    const el=w.document.getElementById('mo-whatsapp-orders-control');if(!el)return;
+    const el=w.document?.getElementById('mo-whatsapp-orders-control');if(!el)return;
     const input=el.querySelector('input'),status=el.querySelector('[role=status]'),reload=el.querySelector('button');
     const allowed=permitted(context());el.hidden=!!context().role&&!['owner','admin'].includes(context().role);
     input.disabled=!allowed||busy||!state;input.checked=state?.enabled===true;input.indeterminate=!state;
@@ -29,7 +29,7 @@ export function installWhatsAppOrders({online,w}) {
     catch(e){if(current(c,g)){state=null;message='Cambio sin confirmar en la web: '+(e.message||e)+'. Consultá el estado para reintentar.';}}
     finally{if(current(c,g)){busy=false;render();}}
   }
-  return {mount(){refreshContext();const el=w.document.getElementById('mo-whatsapp-orders-control');if(!el)return;
+  return {mount(){refreshContext();const el=w.document?.getElementById('mo-whatsapp-orders-control');if(!el)return;
     el.querySelector('input').onchange=e=>{void set(e.target.checked);};el.querySelector('button').onclick=()=>{void read();};render();
     if((!state||Date.now()-lastRead>=60000)&&!busy&&!message&&permitted(ctx))void read();},read,set,info:()=>({state,busy,message})};
 }
