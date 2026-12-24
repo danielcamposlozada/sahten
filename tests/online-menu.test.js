@@ -322,13 +322,13 @@ describe('web publicada', () => {
     expect(a.opened).toHaveLength(0);
     expect(a.d.querySelector('#sheet').textContent).toMatch(/Recibimos tu pedido/);
   });
-  it('con Supabase y sin conexión: avisa al cliente y ofrece WhatsApp; no da el pedido por enviado', async () => {
+  it('con Supabase y sin conexión: avisa al cliente y no permite un segundo envío por WhatsApp ni da el pedido por enviado', async () => {
     const m = baseMenu({ supabase: { url: 'https://abc.supabase.co', anonKey: 'anon', storeId: 'store-1' } });
     const a = await web({ menu: m, fetchMap: { '/rest/v1/orders': new Error('Failed to fetch') } });
     a.click('[data-inc]'); a.click('#bar button');a.click('#cart-next'); a.click('[data-type="pickup"]'); a.type('#f-name', 'Ana'); a.type('#f-phone', '1155551234'); a.click('#send');
     await a.wait(30);
     expect(a.d.querySelector('#err').textContent).toMatch(/No pudimos enviar tu pedido/);
-    expect(a.d.querySelector('#err a').href).toContain('wa.me/5491155550123');
+    expect(a.d.querySelector('#err a')).toBeNull();expect(a.d.querySelector('#err').textContent).toContain('Confirmá con el local si ya recibió');expect(a.d.querySelector('#send-wa').hidden).toBe(true);
     expect(a.d.querySelector('#sheet').textContent).not.toMatch(/Recibimos/);
     expect(a.d.querySelector('#send')).toBeTruthy();                    // se puede reintentar
   });

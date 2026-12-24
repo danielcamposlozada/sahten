@@ -14,17 +14,8 @@
   });
   document.dispatchEvent(new CustomEvent('sahten:menu',{detail:menu}));
  }
- async function refresh(){
-  if(busy||document.visibilityState==='hidden'||!menu.supabase?.url)return;
-  busy=true;var abort=new AbortController(),timer=setTimeout(function(){abort.abort();},8000);
-  try{var s=menu.supabase,r=await fetch(s.url+'/rest/v1/menus?select=json&store_id=eq.'+encodeURIComponent(s.storeId),{headers:{apikey:s.anonKey,Authorization:'Bearer '+s.anonKey},signal:abort.signal});
-   if(!r.ok)throw Error('catalog');var rows=await r.json(),live=rows?.[0]?.json;
-   if(Array.isArray(live?.products)){menu.products=live.products;menu.payments=live.payments;menu.promotions=live.promotions;menu.config=live.config;update();}
-   try{var coupons=await fetch(s.url+'/rest/v1/rpc/get_public_loyalty_programs',{method:'POST',headers:{apikey:s.anonKey,Authorization:'Bearer '+s.anonKey,'Content-Type':'application/json'},body:JSON.stringify({p_store_id:s.storeId}),signal:abort.signal});programs=coupons.ok?await coupons.json():[];}catch(e){programs=[];}update();
-  }catch(e){/* La copia publicada permanece disponible; el checkout valida al confirmar. */}
-  finally{clearTimeout(timer);busy=false;}
- }
- update();refresh();setInterval(refresh,10000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);
+ function apply(live){for(var key of ['products','payments','promotions','config','delivery','store','cartRecommendations'])if(Object.hasOwn(live,key))menu[key]=live[key];update();}
+ update();if(menu.supabase?.url){var hub=getStorePublicPageFeed(menu.supabase);hub.subscribe(['catalog_revision','availability_revision','service_revision','promotions_revision','checkout_revision'],apply);hub.loyalty(function(rows){programs=rows;update();});}setInterval(update,15000);
  document.querySelectorAll('video').forEach(function(video){video.addEventListener('play',function(){document.querySelectorAll('video').forEach(function(other){if(other!==video)other.pause();});});});
  var narrow=window.matchMedia('(max-width: 760px)');
  function fitReels(){document.querySelectorAll('.extra-reel').forEach(function(reel){

@@ -151,3 +151,20 @@ it('passes the allowed rates to checkout without returning costs or margins, and
  await db.query("update public.menus set json=jsonb_set(json,'{products,0,price}','11000'::jsonb) where store_id=$1",[sid]);
  expect((await lookup()).coverageApproval).toEqual({});
 });
+
+it('configuración pública de fidelidad emite solo contador y no expone datos privados ni repite por timestamp',async()=>{
+ await db.exec(read('supabase/migrations/20261224010000_whatsapp_order_control.sql'));
+ await db.exec(read('supabase/migrations/20261224011000_public_web_revisions.sql'));
+ const migration=read('supabase/migrations/20261224012000_public_loyalty_revision.sql');
+ await db.exec(migration);await db.exec(migration);
+ const before=await rpc('get_store_web_revisions',[sid]);
+ await db.query("update sahten_private.loyalty_programs set updated_at=clock_timestamp() where store_id=$1 and id='second_online'",[sid]);
+ expect(await rpc('get_store_web_revisions',[sid])).toEqual(before);
+ await db.query("update sahten_private.loyalty_programs set enabled=not enabled where store_id=$1 and id='second_online'",[sid]);
+ const after=await rpc('get_store_web_revisions',[sid]);
+ expect(after).toEqual({...before,revision:before.revision+1,promotions_revision:before.promotions_revision+1});
+ await db.exec('set role anon');try{
+   expect(await rpc('get_store_web_revisions',[sid])).toEqual(after);
+   await expect(db.query('select * from sahten_private.loyalty_programs')).rejects.toThrow(/permission denied/);
+ }finally{await db.exec('reset role');}
+});

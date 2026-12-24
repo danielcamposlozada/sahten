@@ -227,10 +227,10 @@ it('páginas informativas actualizan solo horarios y schema desde la nube sin pe
  const m=structuredClone(menu);m.store.openingHours=sahtenOpeningHours();m.delivery={hours:sahtenDeliveryPolicy().hours};m.site.delivery={title:'Delivery y retiro',hours:'Texto anterior'};m.supabase={url:'https://server.test',storeId:'store-test',anonKey:'public-test-only'};
  const files=await buildPublishFiles(m),html=files.find(f=>f.path==='delivery-y-retiro/index.html').data;
  let current=sahtenOpeningHours(),calls=[];current.weekly[1][0]={start:'12:30',end:'15:00'};
- const dom=new JSDOM(html,{url:'https://local.example/delivery-y-retiro/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.fetch=async url=>{calls.push(String(url));return Response.json([{opening:current,delivery:m.delivery.hours,legacy:null}]);};}});
+ const dom=new JSDOM(html,{url:'https://local.example/delivery-y-retiro/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.WebSocket=undefined;w.fetch=async url=>{calls.push(String(url));if(String(url).includes('/rpc/get_store_web_revisions'))return Response.json({},{status:404});if(decodeURIComponent(String(url)).includes('select=updated_at,'))return Response.json([{updated_at:JSON.stringify(current),whatsapp_enabled:false}]);return Response.json([{store:{openingHours:current},delivery:m.delivery}]);};}});
  try{
   await vi.waitFor(()=>expect(dom.window.document.querySelector('[data-service-hours="opening"]').textContent).toContain('12:30'));
-  expect(new URL(calls[0]).searchParams.get('select')).toBe('opening:json->store->openingHours,delivery:json->delivery->hours,legacy:json->delivery->deliveryV2->hours');expect(calls[0]).not.toContain('products');
+  expect(calls.some(url=>new URL(url).searchParams.get('select')==='store:json->store,delivery:json->delivery')).toBe(true);expect(calls.every(url=>!url.includes('products'))).toBe(true);
   const schema=()=>JSON.parse(dom.window.document.querySelector('#restaurant-schema').textContent);expect(schema().openingHours).toContain('Mo 12:30-15:00');expect(dom.window.document.querySelector('footer').textContent).toContain('12:30');expect(dom.window.document.querySelector('[data-service-hours="delivery"]').textContent).not.toContain('12:30');
   current={...current,enabled:false};dom.window.dispatchEvent(new dom.window.Event('focus'));
   await vi.waitFor(()=>expect(dom.window.document.querySelector('[data-service-hours="opening"]').closest('[data-service-hours-block]').hidden).toBe(true));expect(schema().openingHours).toBeUndefined();

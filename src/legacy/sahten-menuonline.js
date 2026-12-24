@@ -15,6 +15,7 @@ function _menuConfigDefaults() {
     showImages: true,
     autoSyncPhotos: false,
     whatsappNumber: '',
+    whatsappOrdersEnabled: false,
     deliveryNote: '',
     site: SAHTEN_SITE.siteDefaults(),
   };
@@ -104,6 +105,7 @@ function renderMenuOnline() {
               <label class="f">Título<input type="text" class="custom-input" data-mo-set="title" value="${_esc(MENU_CONFIG.title)}"></label>
               <label class="f">Subtítulo<input type="text" class="custom-input" data-mo-set="subtitle" value="${_esc(MENU_CONFIG.subtitle)}"></label>
               <label class="f">WhatsApp donde llegan los pedidos<input type="tel" class="custom-input" data-mo-set="whatsappNumber" placeholder="+54 9 11 1234-5678" value="${_esc(MENU_CONFIG.whatsappNumber)}"></label>
+              <div id="mo-whatsapp-orders-control" class="mo-checks"><label><span class="mo-sw"><input type="checkbox" id="mo-whatsapp-orders-enabled" disabled><span></span></span>Permitir pedidos por WhatsApp</label><small id="mo-whatsapp-orders-status" role="status" aria-live="polite">Consultando estado publicado…</small><button type="button" class="btn" id="mo-whatsapp-orders-reload">Consultar estado</button></div>
               <label class="f">Nota de delivery (aparece al pedir)<textarea class="custom-input" rows="2" style="resize:vertical" data-mo-set="deliveryNote">${_esc(MENU_CONFIG.deliveryNote)}</textarea></label>
               <div class="mo-checks" title="Estos ajustes se guardan en el proyecto. Para aplicarlos en la web usá Publicar catálogo en la tienda.">
                 <label><span class="mo-sw"><input type="checkbox" data-mo-check="showPrices" ${MENU_CONFIG.showPrices !== false ? 'checked' : ''}><span></span></span>Mostrar precios</label>
@@ -118,6 +120,7 @@ function renderMenuOnline() {
       </div>
     </div>`;
   _moBind(panel);
+  SAHTEN.online.whatsappOrders?.mount();
   _moRefresh();
   if (_moUi.tab === 'site') _sbRender();
 }

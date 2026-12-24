@@ -329,6 +329,13 @@ export function createController(host) {
         p_settings:settings,p_expected_revision:revision
       });
     },
+    async readWhatsAppOrderState() {
+      const ctx=context(); if(!ctx.client||!ctx.storeId)throw new SupabaseError('Conectá la tienda en Nube y usuarios.');
+      const result=await ctx.client.rpc('get_store_whatsapp_order_state',{p_store_id:ctx.storeId});check(ctx);return result;
+    },
+    async setWhatsAppOrderState(enabled,revision) {
+      return stateRpc('set_store_whatsapp_order_state',{p_enabled:enabled,p_expected_revision:revision});
+    },
     async readDeliveryZoneState() {
       if (!client || !host.conn.storeId) return null;
       const ctx=context(),result=await ctx.client.rpc('get_delivery_zone_states',{p_store_id:ctx.storeId});check(ctx);return result;
