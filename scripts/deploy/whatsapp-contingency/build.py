@@ -60,6 +60,10 @@ hide_kibbe='<script>(function(){var until=Date.parse("2026-12-24T03:00:00Z");if(
 for f in out.rglob('*.html'):
  if f in (home,order):continue
  t=static_hours(mirror(f.read_text()));t=no_remote_images(t)
+ if f.relative_to(out).as_posix()=='menu/index.html':
+  promo_refresh='draw();refresh();setInterval(refresh,10000);window.addEventListener("focus",refresh);'
+  assert t.count(promo_refresh)==1,'unexpected public menu promo polling'
+  t=t.replace(promo_refresh,'menu.promotions={enabled:false};draw();',1)
  # keep status/prices/schema exactly; only hide the specified SKU in visible list until expiry
  if 'Kibbe Pequeño' in t:t=t.replace('</body>',hide_kibbe+'</body>',1)
  f.write_text(t)
