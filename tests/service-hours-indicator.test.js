@@ -118,7 +118,7 @@ const supabase={url:'https://server.test',storeId:'store-test',anonKey:'public-t
 function pageWithScript(menu,{now,rows}){
  const html='<!doctype html><html><body><header><p class="sahten-shell-status" data-service-status hidden></p></header>'+serviceHoursPageScript(menu)+'</body></html>';
  const calls=[];
- const dom=new JSDOM(html,{url:'https://local.example/catering/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.Date.now=()=>now;w.fetch=async url=>{calls.push(String(url));return Response.json(rows());};}});
+ const dom=new JSDOM(html,{url:'https://local.example/catering/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.Date.now=()=>now;w.WebSocket=undefined;w.fetch=async url=>{calls.push(String(url));if(String(url).includes('/rpc/get_store_web_revisions'))return Response.json({},{status:404});if(decodeURIComponent(String(url)).includes('select=updated_at,'))return Response.json([{updated_at:JSON.stringify(rows()),whatsapp_enabled:false}]);const row=rows()[0];return Response.json([{store:{openingHours:row.opening},delivery:{hours:row.delivery??row.legacy}}]);};}});
  return {dom,calls,status:()=>dom.window.document.querySelector('[data-service-status]')};
 }
 
@@ -129,7 +129,7 @@ describe('encabezado de las páginas editoriales',()=>{
   try{
    await vi.waitFor(()=>expect(p.status().hidden).toBe(false));
    expect(p.status().textContent).toBe('Cerrado · abrimos hoy a las 18:00');expect(p.status().dataset.state).toBe('closed');
-   expect(new URL(p.calls[0]).searchParams.get('select')).toBe('opening:json->store->openingHours,delivery:json->delivery->hours,legacy:json->delivery->deliveryV2->hours');
+   await vi.waitFor(()=>expect(p.calls.some(c=>new URL(c).searchParams.get('select')==='store:json->store,delivery:json->delivery')).toBe(true));
    current={...current,enabled:false};
    await vi.waitFor(()=>{p.dom.window.dispatchEvent(new p.dom.window.Event('focus'));expect(p.status().hidden).toBe(true);});expect(p.status().textContent).toBe('');
   }finally{await new Promise(r=>setTimeout(r,50));p.dom.window.close();}
@@ -147,7 +147,7 @@ describe('encabezado de las páginas editoriales',()=>{
   const d=new JSDOM(html).window.document;
   expect(d.querySelector('header .sahten-shell-status[data-service-status]').hidden).toBe(true);
   expect(html).not.toContain('copia vieja');
-  expect([...d.querySelectorAll('script:not([src])')].filter(s=>s.textContent.includes('opening:json->store->openingHours'))).toHaveLength(1);
+  expect(d.querySelectorAll('script[data-sahten-live-hours]')).toHaveLength(1);
   expect(html).toContain('function serviceHoursIndicator(');
   // Sin script nuevo no se toca lo que ya estaba.
   expect(applyEditorialShell(page,{page:'catering',homeFooter:footer,version:'t',cartStorageKey:'k'})).toContain('copia vieja');

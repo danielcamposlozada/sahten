@@ -42,8 +42,9 @@ try{
  // Igual que el deploy: ayudantes del motor de promociones + editorial-state.js sin import/export + runtime.
  const state=await fs.readFile('src/online/editorial-state.js','utf8');
  const runtime=await fs.readFile('media/sahten-editorial/home-runtime.js','utf8');
+ const webState=await fs.readFile('src/online/web-state.js','utf8');
  const helpers="const PROMOTIONS_TZ='America/Argentina/Buenos_Aires';\n"+[localDateParts,scheduleMatches,activeCampaigns,salesPaused].map(f=>f.toString()).join('\n');
- await fs.writeFile(path.join(output,'editorial','home.js'),helpers+'\n'+state.replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')+'\n'+runtime);
+ await fs.writeFile(path.join(output,'editorial','home.js'),helpers+'\n'+[state,webState].map(s=>s.replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')).join('\n')+'\n'+runtime);
  await fs.mkdir(path.join(output,'img'),{recursive:true});
  await fs.copyFile('docs/brand/sahten/photos/sahten-sitto-marcel.jpg',path.join(output,'img','site_familia.jpg'));
  await fs.copyFile('docs/brand/sahten/photos/sahten-local-equipo.jpg',path.join(output,'img','site_historia.jpg'));

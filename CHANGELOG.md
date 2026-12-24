@@ -2,7 +2,10 @@
 
 ## Sin publicar
 
+- Integración normal (borrador): une app owner/admin + contrato público de revisiones y checkout, portada y páginas SEO con una señal ligera por página, sin repetir la carta completa. Conserva precio en carrito abierto y actualiza precio publicado al quitarlo. Evita pedidos duplicados entre WhatsApp y el checkout. Configuración pública de fidelidad también emite solo contador, sin datos privados. No se aplicaron migraciones ni se publicó esta fase.
+
 - Menú Online: control separado «Permitir pedidos por WhatsApp» para dueño y administrador; conserva checkout principal. Depende de migración de estado operativo específica, por aplicar con aprobación. Confirma lectura del servidor y no publica catálogo ni precios pendientes; ante error mantiene estado sin verificar.
+- Web (borrador): WhatsApp como opción secundaria solo con autorización pública explícita. Las revisiones de catálogo, disponibilidad, servicio, promociones y checkout reemplazan la descarga periódica de la carta completa; compatibilidad con servidor antiguo por lectura escalar y respaldo, y pausa de cinco minutos ante cuota HTTP 402. Pendiente integrar migraciones y probar en staging, no publicado.
 
 ## 0.4.64
 

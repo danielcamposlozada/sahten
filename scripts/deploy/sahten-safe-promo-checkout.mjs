@@ -141,8 +141,9 @@ async function run(){
  await fs.writeFile(path.join(output,'editorial','editorial-shell.js'),cartHelpers+'\n'+shellRuntime);
  const state=await fs.readFile('src/online/editorial-state.js','utf8');
  const runtime=await fs.readFile('media/sahten-editorial/home-runtime.js','utf8');
+ const webState=await fs.readFile('src/online/web-state.js','utf8');
  const helpers="const PROMOTIONS_TZ='America/Argentina/Buenos_Aires';\n"+[localDateParts,scheduleMatches,activeCampaigns,salesPaused].map(f=>f.toString()).join('\n');
- await fs.writeFile(path.join(output,'editorial','home.js'),helpers+'\n'+state.replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')+'\n'+runtime);
+ await fs.writeFile(path.join(output,'editorial','home.js'),helpers+'\n'+[state,webState].map(s=>s.replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')).join('\n')+'\n'+runtime);
  await fs.writeFile(path.join(output,INDEXNOW_KEY+'.txt'),INDEXNOW_KEY);
  await fs.writeFile(path.join(output,'index.html'),homepage);
  await fs.writeFile(path.join(output,'sitemap.xml'),sitemapWithBarrios(editorialSitemap(assets.get('/sitemap.xml').toString('utf8'),menu.site.seo.url),menu.site.seo.url,new Date(),barrioHashes));

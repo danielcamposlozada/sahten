@@ -128,7 +128,7 @@ export function applyEditorialShell(html,{page,homeFooter,version,cartStorageKey
       if(!alreadyRefined)refineInformationalPage(d,page,root);
       // Las páginas conservadas de producción traen una copia anterior del script de horarios: se reemplaza.
       if(hoursScript){
-        d.querySelectorAll('script:not([src])').forEach(el=>{if(el.textContent.includes('opening:json->store->openingHours'))el.remove();});
+        d.querySelectorAll('script:not([src])').forEach(el=>{if(el.hasAttribute('data-sahten-live-hours')||el.textContent.includes('opening:json->store->openingHours'))el.remove();});
         d.body.insertAdjacentHTML('beforeend',hoursScript);
       }
     }
