@@ -31,7 +31,7 @@
 
 ## 2026-12-24 — Release escritorio 0.4.65 — OpenAI Codex
 
-- Autorización expresa del dueño: solo app escritorio, PR #193 exacto 9d11de0, CI 1566/1566. Merge comprobado 3cc0e0b (árbol igual a PR), bump 0.4.65 alineado en siete referencias. Sin PRs web/monitor/ops/señales posteriores, migraciones, plan ni mutaciones prod. Release automático mismo workflow de instaladores firmados, pendiente verificación de CI/manifest y paquetes. No probar pedidos o hardware real. Contingencia web se mantiene.
+- Autorización expresa del dueño: solo app escritorio, PR #193 exacto 9d11de0, CI 1566/1566. Merge comprobado 3cc0e0b (árbol igual a PR), bump 0.4.65 alineado en siete referencias. Sin PRs web/monitor/ops/señales posteriores, migraciones, plan ni mutaciones prod. Release workflow 51515503640 attempt 2 exitoso, 185 archivos/1566 tests, check:versions y builds normal/offline. Windows exitoso primer intento; Mac cancelado por runner no asignado 15 min, reintento selectivo del mismo job/commit exitoso y publicación v0.4.65 a 05:39:24 UTC (02:39 ART). Target 57d9bac8. Descargados los 8 assets y SHA256 coinciden con GitHub; Ed25519/Blake2b, trusted comment y firmas de manifest para 7 plataformas/3 paquetes actualizador verificadas. No notarización Apple configurada; hardware físico (sonido/papel) y recuperación API real no probados. Canonical web fe549947 intacto antes y después. No Supabase ni otros PRs. Actualizar desde Ajustes → Esta app → Buscar actualizaciones.
 
 ---
 
