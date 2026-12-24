@@ -29,6 +29,16 @@
 
 ---
 
+## 2026-12-23 — WhatsApp opcional y señal de controles web — OpenAI Codex
+
+- **Implementado:** en rama de trabajo desde 0.4.64, no mezclar con el parche temporal servido por Cloudflare. Checkout principal sigue online; WhatsApp secundario solo con flag explícito y consulta vigente, efectivo/transferencia y datos válidos. Estado de sesión evita volver y duplicar el pedido por ambos canales; no se confunden solicitudes WhatsApp con pedidos confirmados. El mensaje usa subtotal/descuento/entrega/total estimados y dirección completa.
+- **Señal pública:** get_store_web_revisions, get_store_whatsapp_order_state, tabla store_web_revisions de contadores públicos por tienda, contrato coordinado con rama de migraciones. Lee de nuevo RPC al recibir evento/ACK, selectivo por área; no se suscribe a pedidos ni a catálogos. Respaldo 60s sano/10s degradado visible, fallback escalar updated_at y flag explícito con reconciliación completa cada 120s, 5 minutos de pausa ante 402. Cambios de horarios, zonas, disponibilidad, método de pago y campañas se aplican sin reemplazar precios del carrito ni foco. No se publica borradores comerciales.
+- **Probado localmente:** storefront-web-state 7/7, storefront 18/18 (incluye flag habilitar/deshabilitar en checkout abierto), delivery-web 19/19, storefront-payment-choice 4/4, storefront-payment-scroll 6/6, storefront-auto-welcome 7/7, storefront-upsells 3/3. Sin pedidos reales ni WhatsApp enviado. Los mocks antiguos de select=json y temporizador fijo se adaptaron a la señal. No se corrió suite completa en esta rama.
+- **Pendiente previo a producción:** revisión del código, integrar migraciones de la rama compañera, probar Realtime real y recuperación de conexión, E2E de salida WhatsApp y guardia de doble pedido, optimizar polling separado en home y SEO, integrar toggle de app y documentar controles publicados vs borradores. Salud de Supabase y aceptación del usuario antes de revertir contingencia temporal. No homologar tiempos de propagación exactos sin prueba.
+- **BD/despliegue:** ninguno. No mergear hasta revisión. La contingencia existente sigue activa. El cambio posterior de tarifa $19k corresponde a mínimos de zonas 3 y 4 verificados SQL read-only; no se modificó.
+
+---
+
 ## 2026-12-23 — Versión 0.4.64 — OpenAI Codex
 
 - El dueño autorizó publicación de optimización y reconexión de #186; suite final anterior 185 archivos, 1555 pruebas aprobadas, CI exitoso. Versión alineada en archivos de app y actualizador. No incluye control WhatsApp futuro ni migraciones. Publicación pendiente de verificar workflow y firmas de paquetes.

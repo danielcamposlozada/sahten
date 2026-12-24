@@ -159,14 +159,35 @@ it('restaura descripciones editoriales en la carta y búsqueda tras cargar el ca
  const base=fixture();base.products[0].description='';base.site.productDescriptions={p:{name:'Fatay',description:'Empanada con carne y sésamo.'}};
  base.supabase={url:'https://db.example',anonKey:'public-test',storeId:'store',slug:'local'};
  const live={...base,site:{enabled:false},products:[{...base.products[0],description:''}]};
- const timers=[];
- const dom=new JSDOM(buildIndexHtml(base,{storefront:true}),{url:'https://local.example/tienda/pedir/',runScripts:'dangerously',beforeParse(w){w.scrollTo=()=>{};w.setInterval=fn=>{timers.push(fn);return timers.length};w.fetch=async url=>String(url).includes('/stores?')?{ok:true,json:async()=>[{id:'store',menus:{json:live}}]}:String(url).includes('/menus?')?{ok:true,json:async()=>[{json:live}]}:{ok:false};}});
+ let stamp='2026-12-23T20:00:00Z';
+ const dom=new JSDOM(buildIndexHtml(base,{storefront:true}),{url:'https://local.example/tienda/pedir/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.scrollTo=()=>{};w.WebSocket=undefined;w.setInterval=()=>1;w.fetch=async url=>{url=decodeURIComponent(String(url));if(url.includes('/stores?'))return {ok:true,json:async()=>[{id:'store',menus:{json:live}}]};if(url.includes('/rpc/get_store_web_revisions'))return {ok:false,status:404};if(url.includes('select=updated_at,'))return {ok:true,json:async()=>[{updated_at:stamp,whatsapp_enabled:false}]};if(url.includes('/menus?'))return {ok:true,json:async()=>[{...live}]};return {ok:false,status:404};};}});
  await new Promise(r=>setTimeout(r,50));const d=dom.window.document;
  expect(d.querySelector('.desc').textContent).toBe('Empanada con carne y sésamo.');
  const search=d.querySelector('#catalog-search');search.value='sesamo';search.dispatchEvent(new dom.window.Event('input',{bubbles:true}));expect(d.querySelectorAll('#grid .card')).toHaveLength(1);
  live.products[0].description='Texto nuevo del negocio.';
- timers.find(fn=>String(fn).includes('availabilityRefreshing'))();await new Promise(r=>setTimeout(r,30));
+ stamp='2026-12-23T20:00:01Z';dom.window.dispatchEvent(new dom.window.Event('focus'));await new Promise(r=>setTimeout(r,30));
  search.value='';search.dispatchEvent(new dom.window.Event('input',{bubbles:true}));
  expect(d.querySelector('.desc').textContent).toBe('Texto nuevo del negocio.');
  expect(dom.window.__menu().products[0].price).toBe(100);dom.window.close();
+});
+
+it('WhatsApp opcional solo aparece con flag público explícito, y se apaga en un checkout abierto al revisar estado',async()=>{
+ const m=fixture();m.store.whatsapp='5491100000000';m.supabase={url:'https://db.example',anonKey:'public-test',storeId:'store',slug:'local'};m.config.whatsappOrdersEnabled=true;
+ let flag=false,revision=0;
+ const dom=new JSDOM(buildIndexHtml(m,{storefront:true}),{url:'https://local.example/tienda/pedir/',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){
+  w.scrollTo=()=>{};w.WebSocket=undefined;w.setInterval=()=>1;w.fetch=async url=>{url=decodeURIComponent(String(url));
+   if(url.includes('/stores?'))return {ok:true,json:async()=>[{id:'store',menus:{json:m}}]};
+   if(url.includes('/rpc/get_store_web_revisions'))return {ok:true,json:async()=>({revision,catalog_revision:0,availability_revision:0,service_revision:0,promotions_revision:0,checkout_revision:revision})};
+   if(url.includes('/rpc/get_store_whatsapp_order_state'))return {ok:true,json:async()=>({enabled:flag,revision})};
+   if(url.includes('/menus?'))return {ok:true,json:async()=>[{...m}]};
+   return {ok:false,status:404};};
+ }});
+ try{await new Promise(r=>setTimeout(r,80));const d=dom.window.document;d.querySelector('#grid [data-inc]').click();dom.window.openCart();d.querySelector('#cart-next').click();
+ const input=(id,value)=>{const el=d.getElementById(id);el.value=value;el.dispatchEvent(new dom.window.Event('input',{bubbles:true}));};
+ d.querySelector('[data-type="pickup"]')?.click();input('f-name','Prueba');input('f-phone','1100000000');
+ await new Promise(r=>setTimeout(r,30));expect(d.getElementById('send-wa').hidden).toBe(true);
+ flag=true;revision++;dom.window.dispatchEvent(new dom.window.Event('focus'));await new Promise(r=>setTimeout(r,120));expect(d.getElementById('send-wa').hidden).toBe(false);
+ expect(d.getElementById('send').textContent).toContain('Enviar pedido');
+ flag=false;revision++;dom.window.dispatchEvent(new dom.window.Event('focus'));await new Promise(r=>setTimeout(r,120));expect(d.getElementById('send-wa').hidden).toBe(true);
+ }finally{dom.window.close();}
 });
