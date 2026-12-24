@@ -16,6 +16,19 @@ export function createOnlineUi({ online, w = window }) {
   const say = (id, msg, err) => { const el = $(id); if (el) el.innerHTML = msg ? `<div class="info-banner" style="margin:10px 0;${err ? 'background:rgba(192,57,43,.1);border-color:rgba(192,57,43,.35)' : ''}">${esc(msg)}</div>` : ''; };
   const run = async (slot, fn, ok) => { try { say(slot, 'Un momento…'); const r = await fn(); say(slot, ok ? (typeof ok === 'function' ? ok(r) : ok) : ''); ui.render(); return r; } catch (e) { say(slot, e.message || String(e), true); } };
   let inviting = false;
+  let scope = '', scopeClient = null, membersCache = null, auditCache = null;
+  const cached = async (kind, fetch, force=false) => {
+    const conn=online.conn?.()||{},client=online.controller?.client;
+    const next = JSON.stringify([conn.url,conn.projectId,online.controller?.info()?.email,online.role()]);
+    if(next!==scope||client!==scopeClient){scope=next;scopeClient=client;membersCache=auditCache=null;}
+    let entry=kind==='members'?membersCache:auditCache;
+    if(!force&&entry?.promise)return entry.promise;
+    if(!force&&entry&&entry.until>Date.now())return entry.rows;
+    entry={promise:null,until:0,rows:null};
+    if(kind==='members')membersCache=entry;else auditCache=entry;
+    entry.promise=Promise.resolve().then(fetch).then(rows=>{entry.rows=rows;entry.until=Date.now()+300000;return rows;}).finally(()=>{entry.promise=null;});
+    return entry.promise;
+  };
 
   const ui = {
     renderAvailability() {
@@ -43,8 +56,8 @@ export function createOnlineUi({ online, w = window }) {
         ${c.signedIn ? syncCard(sy, role) : ''}
         <div id="nube-users"></div><div id="nube-audit"></div>`;
       ui.renderProgress(); ui.renderAvailability();
-      if (c.signedIn && sy.linked && canManageUsers(role)) ui.renderUsers();
-      if (c.signedIn && sy.linked && ['owner', 'admin'].includes(role)) ui.renderAudit();
+      if (w.currentPanel==='nube' && c.signedIn && sy.linked && canManageUsers(role)) ui.renderUsers();
+      if (w.currentPanel==='nube' && c.signedIn && sy.linked && ['owner', 'admin'].includes(role)) ui.renderAudit();
     },
 
     async connect() {
@@ -68,11 +81,11 @@ export function createOnlineUi({ online, w = window }) {
         slot.querySelectorAll('[data-remote]').forEach(btn => btn.addEventListener('click', () => ui.openRemote(btn.dataset.remote, btn.dataset.role)));
       } catch (e) { say('nube-remote', e.message || String(e), true); }
     },
-    async renderUsers() {
+    async renderUsers(force=false) {
       const host = $('nube-users'); if (!host) return;
       if (online.role() !== 'owner') { host.innerHTML = ''; return; }
       try {
-        const members = await online.listMembers();
+        const members = await cached('members',()=>online.listMembers(),force);
         if (online.role() !== 'owner' || !host.isConnected) return;
         host.innerHTML = `<div class="card cloud-team"><h3>Equipo y permisos</h3>
           <p>Solo el dueño puede invitar personas y cambiar sus roles. Cada persona entra con su propia cuenta.</p>
@@ -93,16 +106,16 @@ export function createOnlineUi({ online, w = window }) {
       const email = val('nb-inv-mail'), r = val('nb-inv-role');
       inviting = true; const button = $('nb-inv-send'); if (button) { button.disabled = true; button.textContent = 'Creando invitación…'; }
       say('nube-users-msg', 'Creando invitación…');
-      try { await online.invite(email, r); await ui.renderUsers(); say('nube-users-msg', `Invitación creada para ${email} como ${ROLE_LABEL[r]}. Avisale a la persona que cree su cuenta con ese correo.`); ui.renderAudit(); }
+      try { await online.invite(email, r); await ui.renderUsers(true); say('nube-users-msg', `Invitación creada para ${email} como ${ROLE_LABEL[r]}. Avisale a la persona que cree su cuenta con ese correo.`); ui.renderAudit(true); }
       catch (e) { say('nube-users-msg', e.message || String(e), true); }
       finally { inviting = false; const current = $('nb-inv-send'); if (current) { current.disabled = false; current.textContent = 'Crear invitación'; } }
     },
-    async setRole(uid, role) { try { await online.setMemberRole(uid, role); } catch (e) { w.alert(e.message); } ui.renderUsers(); ui.renderAudit(); },
-    async removeMember(uid) { if (!(await w.sahtenConfirm('¿Quitar a este usuario del proyecto?', { okLabel: 'Quitar', danger: true }))) return; try { await online.removeMember(uid); } catch (e) { w.alert(e.message); } ui.renderUsers(); ui.renderAudit(); },
-    async renderAudit() {
+    async setRole(uid, role) { try { await online.setMemberRole(uid, role); } catch (e) { w.alert(e.message); } ui.renderUsers(true); ui.renderAudit(true); },
+    async removeMember(uid) { if (!(await w.sahtenConfirm('¿Quitar a este usuario del proyecto?', { okLabel: 'Quitar', danger: true }))) return; try { await online.removeMember(uid); } catch (e) { w.alert(e.message); } ui.renderUsers(true); ui.renderAudit(true); },
+    async renderAudit(force=false) {
       const host = $('nube-audit'); if (!host) return;
       try {
-        const rows = await online.audit(40);
+        const rows = await cached('audit',()=>online.audit(40),force);
         host.innerHTML = `<div class="card" style="padding:20px"><div style="font-size:15px;font-weight:700;margin-bottom:10px">Registro de auditoría</div>${rows.length ? rows.map(r => `<div style="display:flex;gap:10px;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border)"><span style="color:var(--muted);font-family:'DM Mono',monospace;min-width:110px">${new Date(r.at).toLocaleString('es-AR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span>${esc(ACTION[r.action] || r.action)} ${esc(r.detail && (r.detail.email || r.detail.role || (r.detail.version ? 'versión ' + r.detail.version : '')) || '')}</span></div>`).join('') : '<div style="font-size:13px;color:var(--muted)">Sin movimientos.</div>'}</div>`;
       } catch (e) { host.innerHTML = ''; }
     },

@@ -203,7 +203,7 @@ describe('pedidos en tiempo real', () => {
     expect(got).toHaveLength(1); expect(got[0].payload.customerName).toBe('Ana');
     ws.msg({topic:join.topic,event:'postgres_changes',payload:{data:{type:'UPDATE',record:{id:'o1',payload:{customerName:'Ana'},payment_status:'refunded'}}}});
     expect(got).toHaveLength(2);expect(got[1].payment_status).toBe('refunded');
-    timers[0].fn();                                            // latido
+    await timers.find(t=>t.ms===25000).fn();                           // latido
     expect(ws.sent.at(-1)).toMatchObject({ topic: 'phoenix', event: 'heartbeat' });
   });
   it('si el canal falla o se cae, sigue por consulta periódica sin perder pedidos', async () => {
@@ -212,11 +212,62 @@ describe('pedidos en tiempo real', () => {
     ws.msg({ topic: ws.sent[0].topic, event: 'phx_reply', payload: { status: 'error' } });
     expect(states).toContain('consulta periódica');
     f.calls.length = 0;
-    const poll = timers.find(t => t.ms === 15000);
+    const poll = timers.find(t => t.ms === 15000 && t.fn);
     await poll.fn();
-    expect(f.calls[0].url).toContain('/rest/v1/orders?select=*&store_id=eq.store-1&order=created_at.desc');
+    expect(f.calls[0].url).toContain('/rest/v1/orders?select=id,status,created_at,payment_provider,payment_status,payment_ref,payment_updated_at&store_id=eq.store-1&order=created_at.desc');
     expect(f.calls[0].url).not.toContain('created_at=gt.');
     sub.close(); expect(ws.closed).toBe(true);
+  });
+  it('poll sano liviano: una consulta por ciclo, solo descarga pedido cambiado y no repite aviso', async () => {
+    const row={id:'o1',status:'pendiente',payload:{items:[{name:'x'.repeat(4096)}]}};
+    const f=fakeFetch({'/rest/v1/orders':c=>({body:c.url.includes('select=*')?[row]:[{id:row.id,status:row.status}]})});
+    const timers=[];const c=createClient({url:URL_OK,anonKey:ANON,fetchImpl:f,WebSocketImpl:FakeWS,session:{access_token:'T',refresh_token:'R',expires_at:9e9,user:{id:'u'}}});
+    const got=[];const sub=c.subscribeOrders('store-1',{initialRows:[row],onInsert:r=>got.push(r),setTimer:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimer:()=>{}});
+    const ws=FakeWS.last;await ws.open();ws.msg({topic:ws.sent[0].topic,event:'phx_reply',payload:{status:'ok'}});
+    expect(timers.find(t=>t.ms===60000)).toBeTruthy();
+    await Promise.all([sub.refresh(),sub.refresh(),sub.refresh()]);expect(f.calls).toHaveLength(1);
+    expect(f.calls[0].url).not.toContain('select=*');expect(got).toHaveLength(0);
+    row.status='preparando';await sub.refresh();expect(f.calls).toHaveLength(3);expect(got).toHaveLength(1);
+    expect(f.calls[2].url).toContain('id=in.(o1)');await sub.refresh();expect(f.calls).toHaveLength(4);expect(got).toHaveLength(1);
+    sub.close();
+  });
+  it('inicia respaldo antes del ACK y vuelve a 15 segundos si se cae un canal sano',async()=>{
+    const {f,timers,sub,states}=mk();const ws=FakeWS.last;
+    expect(timers.find(t=>t.ms===15000&&t.fn)).toBeTruthy();
+    await ws.open();ws.msg({topic:ws.sent[0].topic,event:'phx_reply',payload:{status:'ok'}});
+    expect(timers.find(t=>t.ms===15000&&t.fn)).toBeFalsy();
+    expect(timers.find(t=>t.ms===60000&&t.fn)).toBeTruthy();
+    ws.onclose();
+    expect(timers.find(t=>t.ms===60000&&t.fn)).toBeFalsy();
+    const poll=timers.find(t=>t.ms===15000&&t.fn);expect(poll).toBeTruthy();
+    await poll.fn();expect(f.calls.filter(c=>c.url.includes('/orders'))).toHaveLength(1);
+    expect(states.at(-1)).toBe('consulta periódica');sub.close();
+  });
+  it('reconecta un socket caído y recupera su hueco sin repetir pedidos ni confiar en el socket viejo',async()=>{
+    let rows=[];
+    const fetchImpl=fakeFetch({'/rest/v1/orders':c=>({body:rows})});
+    const timers2=[];const c=createClient({url:URL_OK,anonKey:ANON,fetchImpl,WebSocketImpl:FakeWS,session:{access_token:'T',refresh_token:'R',expires_at:9e9,user:{id:'u'}}});
+    const received=[];const feed=c.subscribeOrders('s',{onInsert:r=>received.push(r),setTimer:(fn,ms)=>{timers2.push({fn,ms});return timers2.length;},clearTimer:id=>{if(timers2[id-1])timers2[id-1].fn=null;}});
+    const first=FakeWS.last;await first.open();first.msg({topic:first.sent[0].topic,event:'phx_reply',payload:{status:'ok'}});await feed.refresh();
+    const row={id:'new',status:'pendiente',created_at:new Date().toISOString(),payload:{total:1}};
+    first.msg({topic:first.sent[0].topic,event:'postgres_changes',payload:{data:{type:'INSERT',record:row}}});expect(received).toHaveLength(1);
+    first.onclose();rows=[row,{...row,id:'gap'}];
+    const retry=timers2.find(t=>t.ms===2000&&t.fn);expect(retry).toBeTruthy();retry.fn();
+    const second=FakeWS.last;expect(second).not.toBe(first);await second.open();
+    second.msg({topic:second.sent[0].topic,event:'phx_reply',payload:{status:'ok'}});await feed.refresh();
+    expect(received.map(r=>r.id)).toEqual(['new','gap']);
+    first.msg({topic:first.sent[0].topic,event:'postgres_changes',payload:{data:{type:'INSERT',record:{...row,id:'stale'}}}});
+    second.msg({topic:second.sent[0].topic,event:'postgres_changes',payload:{data:{type:'INSERT',record:rows[1]}}});
+    expect(received.map(r=>r.id)).toEqual(['new','gap']);feed.close();
+  });
+  it('un 402 activa un corte de cinco minutos compartido por los RPC y REST',async()=>{
+    let now=0;const f=fakeFetch({'/rest/v1/':{status:402,body:{message:'quota'}}});
+    const quotaState={until:0};const c=createClient({url:URL_OK,anonKey:ANON,fetchImpl:f,now:()=>now,quotaState});
+    await expect(c.raw('/rest/v1/orders')).rejects.toMatchObject({status:402,code:'quota_restricted'});
+    const recreated=createClient({url:URL_OK,anonKey:ANON,fetchImpl:f,now:()=>now,quotaState});
+    await expect(recreated.rpc('list_members',{})).rejects.toMatchObject({status:402});
+    expect(f.calls).toHaveLength(1);now=300001;
+    await expect(c.raw('/rest/v1/orders')).rejects.toMatchObject({status:402});expect(f.calls).toHaveLength(2);
   });
   it('sin WebSocket disponible usa consulta periódica desde el comienzo y entrega lo nuevo', async () => {
     const rows = [{ id: 'n1', payload: {}, created_at: '2999-01-01T00:00:00Z' }];

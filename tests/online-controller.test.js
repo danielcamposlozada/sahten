@@ -235,6 +235,14 @@ describe('menú y pedidos', () => {
     let saves=0;s.host.orders.save=()=>saves++;
     await s.ctl.resume();expect(s.orders).toHaveLength(2);expect(s.orders.find(o=>o.remoteId==='old-paid')).toMatchObject({status:'entregado',paymentStatus:'refunded'});expect(s.orders.find(o=>o.remoteId==='another-old').status).toBe('entregado');expect(saves).toBe(1);expect(s.notes).toHaveLength(0);
   });
+  it('una sesión guardada vencida durante cuota 402 queda disponible para recuperación sin nuevo login',async()=>{
+    const s=setup({conn,storage:{'online-session:p1':{...session,expires_at:1}},routes:{'/auth/v1/token?grant_type=refresh_token':{status:402,body:{message:'quota'}}}});
+    expect(await s.ctl.resume()).toBe(true);
+    expect(s.ctl.info().signedIn).toBe(true);
+    expect(s.ctl.info().feed).toBe('cuota restringida');
+    expect(s.calls).toHaveLength(1);
+    s.ctl.disconnect();
+  });
   it('sin sesión guardada o vencida: lo informa y no escucha', async () => {
     const s = setup({ conn });
     expect(await s.ctl.resume()).toBe(false); expect(s.ctl.info().mode).toBe('sin sesión');

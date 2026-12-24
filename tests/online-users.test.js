@@ -79,3 +79,5 @@ describe('invitaciones y permisos del equipo', () => {
     a.dom.window.close();
   });
 });
+
+it('usa caché de equipo y auditoría en redibujos repetidos, refresco explícito invalida',async()=>{const a=setup();try{await Promise.all([a.ui.renderUsers(),a.ui.renderUsers()]);await a.ui.renderUsers();expect(a.online.listMembers).toHaveBeenCalledTimes(1);await a.ui.renderUsers(true);expect(a.online.listMembers).toHaveBeenCalledTimes(2);await Promise.all([a.ui.renderAudit(),a.ui.renderAudit()]);expect(a.online.audit).toHaveBeenCalledTimes(1);}finally{a.dom.window.close();}});

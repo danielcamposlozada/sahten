@@ -72,22 +72,20 @@ export function createOnline({ w = window, project, events }) {
   // cada guardado local programa una sincronización (local primero, nube por detrás)
   session.onChange(i => { if (i.status === 'saved' && sync && !session.readOnly) sync.schedule(); });
   w.addEventListener && w.addEventListener('online', () => { if (sync) sync.sync().catch(() => {}); if (photoPublisher.info().pending) photoPublisher.flush().catch(() => {}); });
-  // No depende de que el usuario pulse Sincronizar: revisa cambios cada 30 s,
+  // Los pedidos web tienen su canal independiente; el proyecto se revisa cada 120 s,
   // también cuando el equipo queda abierto sin nuevas ventas.
   let syncTickBusy=false;
   const syncTimer=w.setInterval(async()=>{
     if(syncTickBusy||!ONLINE_ENABLED||remoteViewing||!session.isOpen||session.readOnly
-       ||!controller.info().signedIn||!conn()?.projectId)return;
+       ||!controller.info().signedIn||!conn()?.projectId||controller.client?.quotaBlocked?.())return;
     syncTickBusy=true;
     try {
-      // Prioritize the store feed over project sync so newly arrived orders can alert immediately.
-      // A temporary orders API error must not prevent project synchronization.
-      try { await controller.refreshOrders(); } catch { /* Realtime/next poll can recover. */ }
+      // Realtime owns its single REST fallback; avoid duplicate order polling here.
       if(sync) await sync.sync();
       await session.backupHourly();
     }catch(e){/* estado de sync y reconexión conservan el pedido local */}
     finally{syncTickBusy=false;}
-  },30000);
+  },120000);
   w.addEventListener('beforeunload',()=>w.clearInterval(syncTimer));
 
   const need = () => { if (!controller.client || !controller.info().signedIn) throw new SupabaseError('Iniciá sesión en la conexión con Supabase primero.', { code: 'no_session' }); return controller.client; };
@@ -150,9 +148,10 @@ export function createOnline({ w = window, project, events }) {
   w.addEventListener('sahten:delivery-state',e=>{if(!conn()?.storeId||session.readOnly||writeScope(role())!=='project')return;deliveryPublisher.set('delivery',e.detail.enabled);});
   salesPublisher.onChange(info=>{if(info.state==='publicado')readStates();if(w.document){w.SAHTEN.salesAvailability?.renderStatus();ui.renderAvailability();w._moAvailabilityStatus?.();}});
   w.addEventListener('sahten:sales-availability',e=>{if(!conn()?.storeId||session.readOnly||writeScope(role())!=='project')return;const {id,available,resumeAt}=e.detail||{};salesPublisher.set(id,available,resumeAt);});
-  let readingStates=false;
-  async function readStates(){
-    if(readingStates||!w.document||!controller.info().signedIn||!conn()?.storeId||remoteViewing)return;
+  let readingStates=false,lastStatesAt=0,lastStatesScope='';
+  async function readStates(force=true){
+    if(readingStates||!w.document||!controller.info().signedIn||!conn()?.storeId||remoteViewing||controller.client?.quotaBlocked?.())return;
+    const scope=JSON.stringify([session.id,conn().url,conn().storeId]);if(!force&&scope===lastStatesScope&&Date.now()-lastStatesAt<120000)return;lastStatesScope=scope;lastStatesAt=Date.now();
     readingStates=true;const id=session.id,storeId=conn().storeId,url=conn().url,deliveryBefore=w._getTiendaConfig?.().deliveryEnabled,zoneBefore=clone(w._getTiendaConfig?.().deliveryV2||null),hoursBefore=clone(w._getTiendaConfig?.()||{});
     try{const [remote,delivery,zones,hours,configuration]=await Promise.all([controller.readAvailability(),controller.readDeliveryAvailability().catch(()=>null),controller.readDeliveryZoneState().catch(()=>null),controller.readServiceHours().catch(()=>null),controller.readDeliveryConfiguration().catch(()=>null)]);if(!w.document||id!==session.id||storeId!==conn()?.storeId||url!==conn()?.url)return;let changed=false;
       if(delivery&&!deliveryPublisher.info().changes.delivery&&deliveryBefore===w._getTiendaConfig?.().deliveryEnabled)w.SAHTEN.delivery?.operation?.applyRemote(delivery);
@@ -164,9 +163,9 @@ export function createOnline({ w = window, project, events }) {
       if(changed){w._saveMenuConfig?.();if(!session.readOnly)project.markDirty();w._moAvailabilityStatus?.();if(w.currentPanel==='mostrador')w.renderMostrador();if(w.currentPanel==='menuonline')w.renderMenuOnline?.();if(w.currentPanel==='productos')w.renderProductos();}
     }catch{/* servidor anterior o desconectado: no cambia el proyecto ni publica datos */}finally{readingStates=false;}
   }
-  const stateTimer=w.setInterval(()=>{if(w.document?.visibilityState!=='hidden')readStates();},30000);
+  const stateTimer=w.setInterval(()=>{if(w.document?.visibilityState!=='hidden')readStates(false);},120000);
   w.addEventListener('beforeunload',()=>{w.clearInterval(stateTimer);availability.cancel();salesPublisher.cancel(); deliveryPublisher.cancel(); zonePublisher.cancel(); hoursPublisher.cancel(); configurationPublisher.cancel();});
-  w.addEventListener('focus',()=>readStates());
+  w.addEventListener('focus',()=>readStates(false));
   availability.onChange(() => { if (!w.document) return; ui.renderAvailability(); w._moAvailabilityStatus?.(); });
   w.addEventListener('sahten:availability', e => {
     if (!conn().storeId || session.readOnly || writeScope(role()) !== 'project') return;
@@ -255,6 +254,7 @@ export function createOnline({ w = window, project, events }) {
     async remoteView() {
       const cl = need(); availability.cancel(); salesPublisher.cancel(); deliveryPublisher.cancel(); zonePublisher.cancel(); hoursPublisher.cancel(); configurationPublisher.cancel(); photoPublisher.cancel(); if (sync) sync.cancel(); const id = rid(); let version = -1;
       const load = async () => {
+        if(version!==-1){const rows=await cl.raw('/rest/v1/projects?select=version&id=eq.'+encodeURIComponent(id),{token:await cl.auth.token()});if(rows?.[0]?.version===version)return;}
         const r = await cl.rpc('get_project_data', { pid: id }); if (r.version === version) return;
         const file = await controller.restoreFile(clone(r.data), w.SAHTEN_IMAGES || {}); file.online = { ...file.online, supabase: { ...conn(), projectId: id } };
         remoteViewing = true;

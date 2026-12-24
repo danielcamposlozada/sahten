@@ -81,6 +81,20 @@ describe('el proyecto es un archivo', () => {
     b.window.close();
   }, 60000);
 
+  it('venta manual de retiro con Supabase inaccesible se guarda en .sahten y reabre una única vez',async()=>{
+    const disk={},a=await app(disk),w=a.window;
+    try {
+      await a.p.openDemo();a.mem.queueSaveAs('Venta-offline.sahten');await a.s.saveAs();
+      w.fetch=vi.fn(async()=>({ok:false,status:402,json:async()=>({message:'quota'})}));
+      w.showPanel('mostrador');w.mostSetTab('pedido');w.document.querySelector('.most-product-add').click();
+      await w.mostradorCheckout();await w.mostradorCheckout();
+      expect(a.ev('SAHTEN_ORDERS.length')).toBe(1);
+      const id=a.ev('SAHTEN_ORDERS[0].id');expect(id).toMatch(/^ord_/);
+      await expect.poll(()=>JSON.parse(disk['Venta-offline.sahten']).sales.orders.map(o=>o.id),{timeout:8000}).toEqual([id]);
+      const b=await app(disk);try{b.mem.queueOpen('Venta-offline.sahten',disk['Venta-offline.sahten']);await b.s.openFromPicker();expect(b.ev('SAHTEN_ORDERS.length')).toBe(1);expect(b.ev('SAHTEN_ORDERS[0].id')).toBe(id);}finally{b.window.close();}
+    }finally{w.close();}
+  },60000);
+
   it('agregar clientes y medios de pago por botón activa guardado y los conserva en otra apertura', async () => {
     const disk={}; const a=await app(disk),w=a.window,d=w.document;
     await a.p.openDemo(); a.mem.queueSaveAs('Persistencia.sahten'); await a.s.saveAs();

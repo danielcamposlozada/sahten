@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+## 0.4.64
+
+- App: reduce consultas repetidas a Supabase. El respaldo de pedidos usa metadatos livianos y descarga el ticket completo cuando cambia; Realtime conserva sonido e impresión. El equipo/auditoría se consulta al abrir Nube, con caché; estados y sincronización de proyecto cada dos minutos, autorizaciones de delivery cada minuto. Un HTTP 402 por cuota pone en pausa las llamadas por cinco minutos sin borrar datos locales ni abandonar la sesión guardada; el canal Realtime se reconecta solo y consulta pedidos faltantes al volver.
+
 ## 0.4.63
 
 - App: los pedidos web detectados en una consulta periódica vuelven a generar el sonido de darbuka y el aviso de llegada (sin repetir el aviso si Realtime recibe después el mismo pedido). La consulta periódica también respalda un canal Realtime aparentemente activo; los eventos de una tienda cerrada no se importan.
