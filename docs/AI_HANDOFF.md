@@ -29,6 +29,19 @@
 
 ---
 
+## 2026-12-24 — Monitoreo preventivo en Nube y usuarios — OpenAI Codex
+
+- **Objetivo:** mostrar consumo de infraestructura y advertencias al dueño/admin de Sahten sin sumar polling ni mezclar proveedores.
+- **Inicio:** copia limpia de main `e5d3e5a` (0.4.64) en `feat/admin-usage-monitor`; no se tocaron los demás checkouts locales que tenían cambios.
+- **Implementado:** tarjeta de consulta manual en Nube; lectura Supabase y Cloudflare separadas, egress con/sin caché, base, archivos, disco, solicitudes y 5xx cuando existe fuente verificada. Umbrales 50/75/90/100 %, cuota real solo con unidades/alcance comparables y proyección lineal explícita para egress. Sin medición válida nunca se rellena con cero.
+- **Seguridad:** JWT de usuario, sesión validada por Auth, rol vigente con RPC, UUID fijo del proyecto permitido. Función nueva y caché exclusiva del servidor (claim atómico cada 24 h y expiración tras siete días); sin credenciales privilegiadas en UI. Los totales de organización y la lectura agregada de Logs son opcionales, apagados por defecto. No se cambió checkout, sincronización, planes ni workflows.
+- **Probado:** 22 casos de monitor en 2 archivos, incluida entrada Nube en jsdom, autorización/402, fixture de proveedores y migración en PGlite. Verificación 0.4.64 y builds online/offline pasaron. La primera suite completa en paralelo quedó interrumpida por IPC del ejecutor (`ERR_IPC_CHANNEL_CLOSED`), no se declara exitosa. No se probaron proveedores reales ni la app nativa instalada.
+- **Publicación:** sin aplicar migración, desplegar función, cambiar secretos, publicar un instalador ni mergear. Revisión en rama separada.
+- **Para continuar:** revisar [setup, fuentes y rollback](MONITOREO-USO.md), configurar permisos dedicados por proveedor y verificar primero en un proyecto de prueba. Si la API de Supabase responde 402, el monitor no puede validar permisos en servidor y enlaza el Dashboard; la UI solo puede mostrar una copia ya autorizada en la misma sesión válida. La app no programa alertas automáticas.
+
+
+---
+
 ## 2026-12-23 — Versión 0.4.64 — OpenAI Codex
 
 - El dueño autorizó publicación de optimización y reconexión de #186; suite final anterior 185 archivos, 1555 pruebas aprobadas, CI exitoso. Versión alineada en archivos de app y actualizador. No incluye control WhatsApp futuro ni migraciones. Publicación pendiente de verificar workflow y firmas de paquetes.

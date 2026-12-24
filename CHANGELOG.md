@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- App: «Nube y usuarios → Monitoreo preventivo» agrega una consulta manual y separada de Supabase y Cloudflare, exclusiva para dueño/administrador. Requiere configurar la función de servidor; no activa polling, compras ni cambios de plan.
+
 ## 0.4.64
 
 - App: reduce consultas repetidas a Supabase. El respaldo de pedidos usa metadatos livianos y descarga el ticket completo cuando cambia; Realtime conserva sonido e impresión. El equipo/auditoría se consulta al abrir Nube, con caché; estados y sincronización de proyecto cada dos minutos, autorizaciones de delivery cada minuto. Un HTTP 402 por cuota pone en pausa las llamadas por cinco minutos sin borrar datos locales ni abandonar la sesión guardada; el canal Realtime se reconecta solo y consulta pedidos faltantes al volver.
