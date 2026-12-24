@@ -29,7 +29,8 @@ export function createController(host) {
   const emit = () => listeners.forEach(fn => { try { fn(api.info()); } catch (e) { console.error(e); } });
   const set = (m, e) => { mode = m; error = e || null; emit(); };
   const sessKey = () => 'online-session:' + (host.projectId() || 'x');
-  const mk = (conn, session, persist = true) => createClient({ url: conn.url, anonKey: conn.anonKey, fetchImpl: host.fetchImpl, WebSocketImpl: host.WebSocketImpl, session, onSession: s => { if (persist) host.storage.set(sessKey(), s); } });
+  const quotas = new Map();
+  const mk = (conn, session, persist = true) => {const url=String(conn.url||'').replace(/\/+$/,'');if(!quotas.has(url))quotas.set(url,{until:0});return createClient({ quotaState:quotas.get(url),url: conn.url, anonKey: conn.anonKey, fetchImpl: host.fetchImpl, WebSocketImpl: host.WebSocketImpl, session, onSession: s => { if (persist) host.storage.set(sessKey(), s); } });};
 
   function importRow(row, { initial = false } = {}) {
     if (!row?.id) return;
@@ -169,7 +170,10 @@ export function createController(host) {
       try { client = mk(host.conn, session); } catch (e) { set('desconectado', e.message); return false; }
       if (!session) { set('sin sesión'); return false; }
       try { await client.auth.token(); set('conectado'); await startFeed(); return true; }
-      catch (e) { client = null; set('sin sesión', e.offline ? e.message : 'Hay que iniciar sesión de nuevo.'); return false; }
+      catch (e) {
+        if(e.offline||e.status===402){set('conectado',e.message);await startFeed();return true;}
+        client = null; set('sin sesión','Hay que iniciar sesión de nuevo.'); return false;
+      }
     },
 
     async signIn(email, password) {

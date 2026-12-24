@@ -80,9 +80,9 @@ export function createSync(deps) {
   };
 
   function offline(e) {
-    if (!(e instanceof SupabaseError) || !e.offline) return false;
+    if (!(e instanceof SupabaseError) || (!e.offline&&e.status!==402)) return false;
     pending = true; set('sin conexión', e.message);
-    timer.clear(retry); retry = timer.set(() => api.sync().catch(() => {}), BACKOFF_MS[Math.min(attempt++, BACKOFF_MS.length - 1)]);
+    timer.clear(retry); retry = timer.set(() => api.sync().catch(() => {}), e.status===402?300000:BACKOFF_MS[Math.min(attempt++, BACKOFF_MS.length - 1)]);
     return true;
   }
 

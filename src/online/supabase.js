@@ -67,13 +67,14 @@ export function parseEmailActionLink(link, baseUrl, purpose) {
   return token ? { type, token } : { type, token_hash: tokenHash };
 }
 
-export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () => Date.now(), session = null, onSession = () => {} }) {
+export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () => Date.now(), session = null, quotaState = {until:0}, onSession = () => {} }) {
   const v = validateConnection({ url, anonKey }); if (!v.ok) throw new SupabaseError(v.problem, { code: 'invalid_connection' });
   const base = v.url, key = v.anonKey;
   const f = fetchImpl || ((...a) => fetch(...a));
-  let sess = session, quotaUntil = 0, refreshing = null;
+  let sess = session, refreshing = null;
   const quotaError = () => new SupabaseError('Supabase restringió temporalmente el proyecto por cuota. Los datos locales se conservan.', {status:402,code:'quota_restricted'});
-  const quotaBlocked = () => now() < quotaUntil;
+  const quotaBlocked = () => now() < quotaState.until;
+  const restrictQuota = () => { quotaState.until = now()+300000; };
 
   async function raw(path, { method = 'GET', body, headers = {}, token, binary = false, download = false } = {}) {
     if (quotaBlocked()) throw quotaError();
@@ -83,7 +84,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     if (download && res.ok) return new Uint8Array(await res.arrayBuffer());
     let data = null; try { data = res.status === 204 ? null : await res.json(); } catch (e) { data = null; }
     if (!res.ok) {
-      if (res.status === 402) { quotaUntil = now() + 300000; throw quotaError(); }
+      if (res.status === 402) { restrictQuota(); throw quotaError(); }
       const code = (data && (data.code || data.error_code || data.error)) || '';
       const msg = MESSAGES[code] || MESSAGES[data && data.error_code] || (data && (data.message || data.msg || data.error_description)) || ('Error ' + res.status);
       throw new SupabaseError(msg, { status: res.status, code: String(code) });
@@ -185,7 +186,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
 
   // ── Tiempo real (protocolo Phoenix de Supabase Realtime) con respaldo por consulta periódica ──
   function subscribeOrders(storeId, { onInsert, onStatus = () => {}, pollMs = 15000, healthyPollMs = 60000, initialRows = [], heartbeatMs = 25000, setTimer = setInterval, clearTimer = clearInterval }) {
-    let ws = null, hb = null, poll = null, closed = false, ref = 0, mode = 'conectando';
+    let ws = null, hb = null, poll = null, retry = null, deadline = null, attempt = 0, closed = false, ref = 0, mode = 'conectando';
     const status = s => { if (!closed) { mode = s; onStatus(s); } };
     const seen = new Map();
     const emit = (row, allowUpdate=false) => { if (closed || !row || (seen.has(row.id)&&!allowUpdate)) return; const signature=JSON.stringify([row.payload,row.status,row.payment_provider,row.payment_status,row.payment_ref]); if(seen.get(row.id)===signature)return; seen.set(row.id,signature); onInsert(row); };
@@ -223,36 +224,71 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     };
     const startPolling = (degraded = true) => {
       if (closed) return;
-      if (degraded) status('consulta periódica');
+      if (degraded) status(quotaBlocked()?'cuota restringida':'consulta periódica');
       const next=degraded?pollMs:healthyPollMs;
       if(poll&&interval===next)return;
       clearTimer(poll);interval=next;
       poll=setTimer(refresh,next);
     };
-    try {
-      const WS = WebSocketImpl || (typeof WebSocket !== 'undefined' ? WebSocket : null);
-      if (!WS) throw new Error('sin websocket');
-      const wsUrl = base.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(key) + '&vsn=1.0.0';
-      ws = new WS(wsUrl);
-      const send = (topic, event, payload) => ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref) }));
-      ws.onopen = async () => {
-        let tok;try{tok=(await auth.token())||key;}catch{startPolling();return;}
-        if (closed) return;
-        send('realtime:orders-' + storeId, 'phx_join', { config: { postgres_changes: [{ event: '*', schema: 'public', table: 'orders', filter: 'store_id=eq.' + storeId }] }, access_token: tok });
-        hb = setTimer(() => {try{send('phoenix','heartbeat',{});}catch{clearTimer(hb);startPolling();}}, heartbeatMs);
+    const WS = WebSocketImpl || (typeof WebSocket !== 'undefined' ? WebSocket : null);
+    const topic='realtime:orders-'+storeId;
+    const clearConnectionTimers=()=>{clearTimer(hb);clearTimer(deadline);hb=deadline=null;};
+    const scheduleRetry=()=>{
+      if(closed||!WS||retry)return;
+      const delay=quotaBlocked()?60000:[2000,5000,15000,30000,60000][Math.min(attempt++,4)];
+      retry=setTimer(()=>{clearTimer(retry);retry=null;connectSocket();},delay);
+    };
+    function disconnectSocket(socket) {
+      if(closed||socket!==ws)return;
+      ws=null;clearConnectionTimers();
+      try{socket.close();}catch{}
+      startPolling();scheduleRetry();
+    }
+    function connectSocket(){
+      if(closed||!WS||ws)return;
+      if(quotaBlocked()){scheduleRetry();return;}
+      let socket;
+      try{socket=new WS(base.replace(/^http/,'ws')+'/realtime/v1/websocket?apikey='+encodeURIComponent(key)+'&vsn=1.0.0');}
+      catch{startPolling();scheduleRetry();return;}
+      ws=socket;
+      const current=()=>!closed&&ws===socket;
+      const send=(target,event,payload)=>{const id=String(++ref);socket.send(JSON.stringify({topic:target,event,payload,ref:id}));return id;};
+      let heartbeatRef=null,joined=false,accessToken=null;
+      deadline=setTimer(()=>disconnectSocket(socket),10000);
+      socket.onopen=async()=>{
+        try{accessToken=(await auth.token())||key;if(!current())return;
+          send(topic,'phx_join',{config:{postgres_changes:[{event:'*',schema:'public',table:'orders',filter:'store_id=eq.'+storeId}]},access_token:accessToken});
+          hb=setTimer(async()=>{
+            if(!current())return;
+            if(heartbeatRef){disconnectSocket(socket);return;}
+            try{
+              const token=(await auth.token())||key;if(!current())return;
+              if(token!==accessToken){send(topic,'access_token',{access_token:token});accessToken=token;}
+              heartbeatRef=send('phoenix','heartbeat',{});
+            }catch{disconnectSocket(socket);}
+          },heartbeatMs);
+        }catch{disconnectSocket(socket);}
       };
-      ws.onmessage = ev => {
-        if (closed) return;
-        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-        if (m.event === 'phx_reply' && m.topic.startsWith('realtime:orders-')) { if (m.payload && m.payload.status === 'ok') { status('en vivo'); startPolling(false); } else { status('error'); startPolling(); } }
-        else if (m.event === 'postgres_changes') { const d = m.payload && m.payload.data; if (d && ['INSERT','UPDATE'].includes(d.type) && d.record?.id) { revisions.set(d.record.id,(revisions.get(d.record.id)||0)+1); metadata.set(d.record.id,metaSig(d.record)); emit(d.record,d.type==='UPDATE'); } }
+      socket.onmessage=ev=>{
+        if(!current())return;
+        let m;try{m=JSON.parse(ev.data);}catch{return;}
+        if(m.topic==='phoenix'&&m.event==='phx_reply'&&String(m.ref)===heartbeatRef){heartbeatRef=null;return;}
+        if(m.topic===topic&&m.event==='phx_reply'&&!joined){
+          if(m.payload?.status!=='ok'){disconnectSocket(socket);return;}
+          joined=true;attempt=0;clearTimer(deadline);deadline=null;status('en vivo');startPolling(false);
+          // Recover any rows that arrived between disconnect/initial snapshot and ACK.
+          void refresh();
+        }else if(m.topic===topic&&['phx_error','phx_close'].includes(m.event))disconnectSocket(socket);
+        else if(m.topic===topic&&m.event==='postgres_changes'){
+          const d=m.payload?.data;
+          if(d&&['INSERT','UPDATE'].includes(d.type)&&d.record?.id){revisions.set(d.record.id,(revisions.get(d.record.id)||0)+1);metadata.set(d.record.id,metaSig(d.record));emit(d.record,d.type==='UPDATE');}
+        }
       };
-      ws.onclose = () => { if (!closed) { clearTimer(hb); startPolling(); } };
-      ws.onerror = () => { if (!closed) startPolling(); };
-    } catch (e) { /* REST fallback below */ }
-    // Start even if the socket never emits open/error or the join ACK is lost.
+      socket.onclose=socket.onerror=()=>disconnectSocket(socket);
+    }
     startPolling();
-    return { refresh, get mode() { return mode; }, close() { closed = true; clearTimer(hb); clearTimer(poll); try { ws && ws.close(); } catch (e) { /* */ } } };
+    connectSocket();
+    return { refresh, get mode() { return mode; }, close() { closed=true;clearConnectionTimers();clearTimer(poll);clearTimer(retry);try{ws?.close();}catch{}ws=null; } };
   }
 
   const storage = {
@@ -267,5 +303,5 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
       return raw('/storage/v1/object/public/sahten-photos/' + path.split('/').map(encodeURIComponent).join('/'), { download: true });
     },
   };
-  return { url: base, anonKey: key, auth, rpc, store, orders, storage, subscribeOrders, raw, quotaBlocked };
+  return { url: base, anonKey: key, auth, rpc, store, orders, storage, subscribeOrders, raw, quotaBlocked, restrictQuota };
 }

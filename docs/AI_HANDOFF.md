@@ -29,6 +29,15 @@
 
 ---
 
+## 2026-12-23 — Reconexión y operación manual durante restricción — OpenAI Codex
+
+- Realtime: reconecta con espera 2/5/15/30/60 s, timeout de join 10 s, detecta heartbeat sin respuesta y renueva token. Al ACK consulta metadata para completar hueco, ignorando eventos de sockets anteriores. Sigue respaldo REST cada 15 s degradado/60 s sano. Latencia de entrega en vivo depende de red y servidor, no espera al poll. No se promete latencia exacta ni hardware probado.
+- HTTP 402: cuota en memoria por URL compartida entre recreaciones del cliente, incluida validación de delivery directa. No descarta sesión guardada por cuota; sincronización local queda pendiente con retry 5 min. No modifica datos de producción.
+- Contingencia WhatsApp: registrar retiro manual desde Mostrador con proyecto guardado en disco; .sahten autoguarda después del cambio (2 s), verificar indicador Guardado antes de cerrar. El ID local no cambia al sincronizarse. No afirmar cobro de Mercado Pago verificado. **Delivery V2 activo requiere cotización y validación del servidor** y no tiene un flujo de borrador de entrega fuera de Supabase. Mantener conversación de WhatsApp y datos acordados, confirmar el precio/envío manualmente por ese canal y cargar el pedido al volver el servidor; no falsear como retiro ni desactivar precios/permisos. La app no recibe mensajes WhatsApp automáticamente.
+- Pruebas nuevas: caída de socket y recuperación de hueco una vez, almacenamiento manual y reapertura, sincronización de venta manual ante 402 y retorno con un único ID (backend ficticio/PGlite), cuotas compartidas. Ver CI y suite completa del PR. No publicar hasta autorización explícita.
+
+---
+
 ## 2026-12-23 — Reducir tráfico Supabase — OpenAI Codex
 
 - **Objetivo:** reducir egress y consultas redundantes tras la restricción HTTP 402, conservando los pedidos web y el modo local.

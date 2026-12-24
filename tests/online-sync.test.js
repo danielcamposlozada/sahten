@@ -88,6 +88,20 @@ describe('decisión', () => {
   });
 });
 
+it('una venta local conserva su ID durante HTTP 402 y se sube una vez al volver',async()=>{
+  let restricted=false;const cl=pgClient('owner'),client={
+    ...cl,raw:async(...args)=>{if(restricted)throw new SupabaseError('Cuota restringida',{status:402,code:'quota_restricted'});return cl.raw(...args);},
+    rpc:async(...args)=>{if(restricted)throw new SupabaseError('Cuota restringida',{status:402,code:'quota_restricted'});return cl.rpc(...args);}
+  };
+  const d=device('owner',{file:withProducts(2),client});const id=await d.sync.link();
+  d.file.sales.orders=[{id:'ord-whatsapp-test',num:1,status:'pendiente',createdAt:'2026-12-23T16:00:00Z',updatedAt:'2026-12-23T16:00:00Z',total:1000,origin:'mostrador',orderType:'retiro'}];
+  restricted=true;expect((await d.sync.sync()).action).toBe('offline');expect(d.sync.info().pending).toBe(true);
+  expect(d.file.sales.orders).toHaveLength(1);expect((await remote(id)).data.sales.orders).toHaveLength(0);
+  restricted=false;expect((await d.sync.sync()).action).toBe('push');
+  expect((await d.sync.sync()).action).toBe('noop');
+  expect((await remote(id)).data.sales.orders.map(o=>o.id)).toEqual(['ord-whatsapp-test']);
+});
+
 describe('dueño: local primero, nube por detrás', () => {
   let A, B, rid;
   it('vincular sube el proyecto (sin imágenes) y deja la versión 1', async () => {
