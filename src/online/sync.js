@@ -62,6 +62,16 @@ export function createSync(deps) {
   const key = () => 'sync:' + deps.projectId();
   let state = 'sin vincular', error = null, pending = false, attempt = 0, retry = null, debounce = null, conflict = null, lastAt = null, busy = false;
   let generation = 0;
+  // The server version is the CAS token. Keep just the acknowledged sales
+  // inputs for reconciliation, not photos/catalog/credentials or another
+  // user's snapshot. Never reuse across projects, roles or changed versions.
+  let salesSnapshot=null;
+  const snapshotScope=()=>JSON.stringify([deps.projectId(),deps.remoteId(),deps.role(),deps.client.auth?.user?.id||null]);
+  const rememberSales=(version,data)=>{
+    if(!data||version==null)return;
+    salesSnapshot={scope:snapshotScope(),version:Number(version),data:clone({sales:data.sales||{},costs:{saleCosts:data.costs?.saleCosts||{}}})};
+  };
+  const cachedSales=version=>salesSnapshot?.scope===snapshotScope()&&salesSnapshot.version===Number(version)?salesSnapshot:null;
   let transfer = null;
   const report = p => transfer?.update(p);
   const guard = () => {
@@ -80,9 +90,9 @@ export function createSync(deps) {
   };
 
   function offline(e) {
-    if (!(e instanceof SupabaseError) || (!e.offline&&e.status!==402)) return false;
+    if (!(e instanceof SupabaseError) || (!e.offline&&e.status!==402&&e.status!==429)) return false;
     pending = true; set('sin conexión', e.message);
-    timer.clear(retry); retry = timer.set(() => api.sync().catch(() => {}), e.status===402?300000:BACKOFF_MS[Math.min(attempt++, BACKOFF_MS.length - 1)]);
+    timer.clear(retry); retry = timer.set(() => api.sync().catch(() => {}), e.status===402?300000:e.status===429?60000:BACKOFF_MS[Math.min(attempt++, BACKOFF_MS.length - 1)]);
     return true;
   }
 
@@ -99,8 +109,8 @@ export function createSync(deps) {
       const prepared = deps.prepareFile ? await deps.prepareFile(f, report) : f;
       check();
       report({ detail: 'Guardando base de datos en la nube…' });
-      const r = await deps.client.rpc('create_project', { p_name: f.project.name || 'Proyecto', p_data: stripForSync(prepared), p_public: deps.publicOf(prepared) });
-      check(); deps.setRemoteId(r); save({ version: 1, hash: syncHash(f), at: new Date(now()).toISOString() }); lastAt = new Date(now()); set('al día'); transfer?.finish(); return r;
+      const sent=stripForSync(prepared);const r = await deps.client.rpc('create_project', { p_name: f.project.name || 'Proyecto', p_data: sent, p_public: deps.publicOf(prepared) });
+      check(); deps.setRemoteId(r); rememberSales(1,sent); save({ version: 1, hash: syncHash(f), at: new Date(now()).toISOString() }); lastAt = new Date(now()); set('al día'); transfer?.finish(); return r;
       } catch (e) { transfer?.fail(e); throw e; } finally { busy = false; transfer = null; }
     },
 
@@ -123,7 +133,7 @@ export function createSync(deps) {
         if (act === 'pull') return await pull(check);
         // Si sólo difieren las operaciones, se reconcilian automáticamente:
         // ni un clic ni la elección destructiva "mi versión / la nube".
-        const remote=await deps.client.rpc('get_project_data',{pid:deps.remoteId()});check();
+        const remote=await deps.client.rpc('get_project_data',{pid:deps.remoteId()});check();rememberSales(remote?.version,remote?.data);
         if(remote?.data && structuralHash(remote.data)===structuralHash(f))
           return await push(f,lh,remote.version,check);
         // Cambios simultáneos de precios/catálogo/fotos requieren decisión;
@@ -199,13 +209,13 @@ export function createSync(deps) {
 
     /** Programar una sincronización (se llama en cada guardado local): espera 5 s y junta los cambios. */
     schedule() { if (!deps.remoteId() || writeScope(deps.role()) === 'none') return; pending = true; timer.clear(debounce); debounce = timer.set(() => api.sync().catch(() => {}), 5000); },
-    cancel() { generation++; timer.clear(debounce); timer.clear(retry); },
+    cancel() { generation++; salesSnapshot=null;timer.clear(debounce); timer.clear(retry); },
   };
 
   async function push(f, lh, baseVersion, check = guard()) {
     // No pisar pedidos que ya existen en la nube pero aún no están en
     // este equipo. Incluso "usar mi versión" conserva el historial remoto.
-    const remote=await deps.client.rpc('get_project_data',{pid:deps.remoteId()});check();
+    const remote=cachedSales(baseVersion)||await deps.client.rpc('get_project_data',{pid:deps.remoteId()});check();rememberSales(remote?.version,remote?.data);
     if(Number(remote.version)!==Number(baseVersion)){
       conflict={remote,local:{hash:lh}};set('conflicto');
       return {action:'conflict',conflict};
@@ -225,10 +235,10 @@ export function createSync(deps) {
     const prepared = deps.prepareFile ? await deps.prepareFile(combined, report) : combined;
     check();
     report({ detail: 'Guardando proyecto y pedidos conciliados en la nube…' });
-    const r = await deps.client.rpc('save_project', { pid: deps.remoteId(), p_data: stripForSync(prepared), p_public: deps.publicOf(prepared), base_version: baseVersion });
+    const sent=stripForSync(prepared);const r = await deps.client.rpc('save_project', { pid: deps.remoteId(), p_data: sent, p_public: deps.publicOf(prepared), base_version: baseVersion });
     check();
     if (r.conflict) { conflict = { remote: r, local: { hash: syncHash(combined) } }; set('conflicto'); return { action: 'conflict', conflict }; }
-    save({ version: r.version, hash: syncHash(combined), at: r.updated_at });
+    rememberSales(r.version,sent);save({ version: r.version, hash: syncHash(combined), at: r.updated_at });
     conflict = null; pending = false; attempt = 0; lastAt = new Date(now()); set('al día');
     await mergeStaffOps(check);
     return { action: 'push', version: r.version };
@@ -238,7 +248,7 @@ export function createSync(deps) {
     report({ detail: 'Descargando base de datos…' });
     const r = await deps.client.rpc('get_project_data', { pid: deps.remoteId() });
     check();
-    let incoming = r.data; const local = deps.collect(), before = syncHash(local);
+    rememberSales(r.version,r.data);let incoming = r.data; const local = deps.collect(), before = syncHash(local);
     if (!incoming || typeof incoming !== 'object') throw new SupabaseError('El servidor no devolvió un proyecto válido.');
     incoming = deps.restoreFile ? await deps.restoreFile(incoming, local.images, report) : { ...incoming, images: local.images };
     check();

@@ -271,3 +271,14 @@ describe('precios sin costos', () => {
     }
   });
 });
+it('acknowledged version avoids full project snapshot download on repeated local saves, but checks changed versions',async()=>{
+ const cl=pgClient('owner'),calls=[],client={...cl,rpc:async(name,args)=>{calls.push(name);return cl.rpc(name,args);}};
+ const a=device('owner',{file:withProducts(2),client});const id=await a.sync.link();
+ for(let i=0;i<10;i++){a.file.project.name='Prueba '+i;expect((await a.sync.sync()).action).toBe('push');}
+ expect(calls.filter(x=>x==='get_project_data')).toHaveLength(0);
+ expect(calls.filter(x=>x==='save_project')).toHaveLength(10);
+ const b=device('owner',{remoteId:id,file:(await remote(id)).data});b.cfg['sync:local-1']={version:(await remote(id)).version,hash:syncHash(b.file)};
+ b.file.project.name='Otro equipo';await b.sync.sync();
+ a.file.project.name='Edición local';expect((await a.sync.sync()).action).toBe('conflict');
+ expect(calls.filter(x=>x==='get_project_data')).toHaveLength(1);
+});

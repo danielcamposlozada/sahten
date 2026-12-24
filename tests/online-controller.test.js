@@ -312,3 +312,12 @@ it('guarda un único horario con revisión y traduce un conflicto sin publicar e
  conflict=true;await expect(s.ctl.setServiceHours('opening',{hours,revision:'rev-1'})).rejects.toMatchObject({code:'service_hours_conflict',status:409,message:expect.stringContaining('otro equipo')});
  expect(s.calls.some(c=>c.url.includes('/rest/v1/menus'))).toBe(false);
 });
+
+it('duplicate resume shares one refresh and late project A refresh cannot overwrite B saved session',async()=>{
+  let finish;const old={access_token:'old',refresh_token:'old-r',expires_at:1,user:{id:'a'}},next={access_token:'b',refresh_token:'b-r',expires_at:9e9,user:{id:'b'}};
+  let id='p1';const s=setup({conn:{url:URL_OK,anonKey:ANON,storeId:'st'},storage:{'online-session:p1':old,'online-session:p2':next},routes:{'/auth/v1/token?grant_type=refresh_token':()=>new Promise(r=>finish=r),'/rest/v1/orders':{body:[]}}});
+  s.host.projectId=()=>id;
+  const a=s.ctl.resume(),duplicate=s.ctl.resume();expect(s.calls.filter(c=>c.url.includes('refresh_token'))).toHaveLength(1);
+  id='p2';await s.ctl.resume();finish({body:{access_token:'new-a',refresh_token:'new-a-r',expires_in:3600,user:{id:'a'}}});
+  expect(await a).toBe(false);expect(await duplicate).toBe(false);expect(s.store['online-session:p2']).toEqual(next);expect(s.ctl.client.auth.user.id).toBe('b');s.ctl.disconnect();
+});

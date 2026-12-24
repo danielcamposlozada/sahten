@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- App: conserva sesión y datos locales ante límites 402/429, comparte pausa persistida por proyecto, evita ráfagas de renovación y permite una comprobación manual acotada. Reutiliza conciliación de ventas por versión confirmada para no descargar nuevamente la base completa al guardar; lecturas de conexión de pagos agrupadas por cuenta/negocio.
+
 ## 0.4.64
 
 - App: reduce consultas repetidas a Supabase. El respaldo de pedidos usa metadatos livianos y descarga el ticket completo cuando cambia; Realtime conserva sonido e impresión. El equipo/auditoría se consulta al abrir Nube, con caché; estados y sincronización de proyecto cada dos minutos, autorizaciones de delivery cada minuto. Un HTTP 402 por cuota pone en pausa las llamadas por cinco minutos sin borrar datos locales ni abandonar la sesión guardada; el canal Realtime se reconecta solo y consulta pedidos faltantes al volver.

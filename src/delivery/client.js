@@ -7,7 +7,7 @@ export function createDeliveryClient(w=window){
   if(client?.quotaBlocked?.())throw new Error('Supabase restringido por cuota. El pedido sigue en el carrito; reintentá cuando se restablezca.');
   let token=c.anonKey;if(authenticated){if(!client||!online.controller.info().signedIn)throw new Error('Iniciá sesión para esta acción.');token=await client.auth.token();}
   const r=await w.fetch(c.url+'/functions/v1/sahten-delivery/'+action,{method:action==='provider'&&!fields.key||action==='requests'?'GET':action==='provider'?'PUT':'POST',headers:{apikey:c.anonKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},...(action==='provider'&&!fields.key||action==='requests'?{}:{body:JSON.stringify({...fields,storeId:c.storeId})})});
-  if(r.status===402){client?.restrictQuota?.();throw new Error('Supabase restringido por cuota. No se validó el pedido; se conserva el carrito.');}
+  if(r.status===402||r.status===429){client?.restrictQuota?.(r.status,r.headers?.get?.('Retry-After'));throw new Error('Supabase restringido por cuota. No se validó el pedido; se conserva el carrito.');}
   let data;try{data=await r.json();}catch{throw new Error('El servidor de envíos todavía no está disponible.');}
   if(!r.ok){const e=new Error(data.message||'No se pudo validar el envío.');e.code=data.error;throw e;}return data;
  }

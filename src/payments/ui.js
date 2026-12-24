@@ -7,7 +7,7 @@ export function createPaymentUi({ online, w = window }) {
   const context = () => online.conn().storeId + ':' + online.conn().projectId;
   const host = () => d.getElementById('mp-account-slot');
   const api = {
-    clear() { generation++; if (host()) host().replaceChildren(); },
+    clear() { client.clear();generation++; if (host()) host().replaceChildren(); },
     async render() {
       const el = host(); if (!el) return;
       const gen = ++generation, ctx = context(), info = online.controller.info();

@@ -11,7 +11,7 @@
 //   fetchImpl, WebSocketImpl                red
 // }
 // ═══════════════════════════════════════════════════════════
-import { createClient, validateConnection, validSlug, slugify, SupabaseError } from './supabase.js';
+import { createClient, createRequestCooldown, validateConnection, validSlug, slugify, SupabaseError } from './supabase.js';
 import { createImageStore, menuWithCloudImages } from './images.js';
 import { toLocalOrder, STATUS_FROM_REMOTE, STATUS_TO_REMOTE, paymentFields } from './orders.js';
 
@@ -29,8 +29,16 @@ export function createController(host) {
   const emit = () => listeners.forEach(fn => { try { fn(api.info()); } catch (e) { console.error(e); } });
   const set = (m, e) => { mode = m; error = e || null; emit(); };
   const sessKey = () => 'online-session:' + (host.projectId() || 'x');
-  const quotas = new Map();
-  const mk = (conn, session, persist = true) => {const url=String(conn.url||'').replace(/\/+$/,'');if(!quotas.has(url))quotas.set(url,{until:0});return createClient({ quotaState:quotas.get(url),url: conn.url, anonKey: conn.anonKey, fetchImpl: host.fetchImpl, WebSocketImpl: host.WebSocketImpl, session, onSession: s => { if (persist) host.storage.set(sessKey(), s); } });};
+  const quotas = new Map(),sessionOwners=new Map();
+  let resumePending=null,resumeScope=null;
+  const mk = (conn, session, persist = true) => {
+    const url=String(conn.url||'').trim().replace(/\/+$/,'');
+    if(!quotas.has(url))quotas.set(url,createRequestCooldown(host.storage,url,host.browserStorage));
+    const storageKey=sessKey(),owner={};
+    if(persist)sessionOwners.set(storageKey,owner);
+    return createClient({cooldown:quotas.get(url),url:conn.url,anonKey:conn.anonKey,fetchImpl:host.fetchImpl,WebSocketImpl:host.WebSocketImpl,session,
+      onSession:s=>{if(persist&&sessionOwners.get(storageKey)===owner)host.storage.set(storageKey,s);}});
+  };
 
   function importRow(row, { initial = false } = {}) {
     if (!row?.id) return;
@@ -140,9 +148,16 @@ export function createController(host) {
   }
 
   const api = {
-    info: () => ({ mode, error, signedIn: !!(client && client.auth.user), email: client && client.auth.user && client.auth.user.email, configured: !!(host.conn.url && host.conn.anonKey), storeId: host.conn.storeId || '', slug: host.conn.slug || '', feed: lastFeed, lastSync }),
+    info: () => ({ mode, error, signedIn: !!(client && client.auth.user), email: client && client.auth.user && client.auth.user.email, configured: !!(host.conn.url && host.conn.anonKey), storeId: host.conn.storeId || '', slug: host.conn.slug || '', feed: lastFeed, lastSync, cooldown:client?.quotaBlocked?.()?client.cooldownInfo():null }),
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get client() { return client; },
+    async retryConnection() {
+      if(!client)throw new SupabaseError('Conectá el proyecto primero.');
+      const ctx=context();await ctx.client.probeRecovery();check(ctx);
+      if(ctx.client.auth.session){await ctx.client.auth.token();check(ctx);}
+      if(feed)await feed.resumeNow();else if(ctx.client.auth.session)await startFeed();
+      check(ctx);set(ctx.client.auth.session?'conectado':'sin sesión');return true;
+    },
     async refreshOrders() { return feed?.refresh ? feed.refresh() : refreshOrderHistory(context()); },
 
     /** Conectar: valida, inicia sesión (o crea la cuenta), busca o crea la tienda por slug y guarda la conexión en el proyecto. */
@@ -164,16 +179,24 @@ export function createController(host) {
 
     /** Al abrir un proyecto ya conectado: retoma la sesión guardada (si no vence) y escucha pedidos. */
     async resume() {
-      stopFeed(); client = null;
-      if (!host.conn.url || !host.conn.anonKey) { set('desconectado'); return false; }
-      const session = host.storage.get(sessKey(), null);
-      try { client = mk(host.conn, session); } catch (e) { set('desconectado', e.message); return false; }
-      if (!session) { set('sin sesión'); return false; }
-      try { await client.auth.token(); set('conectado'); await startFeed(); return true; }
-      catch (e) {
-        if(e.offline||e.status===402){set('conectado',e.message);await startFeed();return true;}
-        client = null; set('sin sesión','Hay que iniciar sesión de nuevo.'); return false;
-      }
+      const scope=JSON.stringify([sessKey(),host.conn.url,host.conn.storeId]);
+      if(resumePending&&scope===resumeScope)return resumePending;
+      const run=async()=>{
+        stopFeed(); client=null;
+        if(!host.conn.url||!host.conn.anonKey){set('desconectado');return false;}
+        const session=host.storage.get(sessKey(),null);
+        try{client=mk(host.conn,session);}catch(e){set('desconectado',e.message);return false;}
+        if(!session){set('sin sesión');return false;}
+        const ctx=context();
+        try{await ctx.client.auth.token();check(ctx);set('conectado');await startFeed();return true;}
+        catch(e){
+          try{check(ctx);}catch{return false;}
+          if(e.offline||e.status===402||e.status===429||e.status>=500){set('conectado',e.message);await startFeed();return true;}
+          client=null;set('sin sesión','Hay que iniciar sesión de nuevo.');return false;
+        }
+      };
+      resumeScope=scope;const promise=run();resumePending=promise;
+      try{return await promise;}finally{if(resumePending===promise){resumePending=null;resumeScope=null;}}
     },
 
     async signIn(email, password) {
@@ -223,7 +246,7 @@ export function createController(host) {
 
     /** Cerrar sesión SIN perder la conexión del proyecto (URL, clave y tienda quedan guardadas para volver a entrar con email y contraseña). */
     signOut() {
-      stopFeed(); if (client) client.auth.signOut(); host.storage.set(sessKey(), null);
+      resumePending=null;resumeScope=null;stopFeed(); if (client) client.auth.signOut(); host.storage.set(sessKey(), null);
       client = mk(host.conn, null); set('sin sesión');
     },
     async recover(email) {
