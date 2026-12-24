@@ -129,6 +129,14 @@ describe('menú y pedidos', () => {
     expect(up.body.store_id).toBe('st-1'); expect(up.body.json.supabase).toBeUndefined(); expect(up.body.json.products).toHaveLength(2);
     expect(s.ctl.info().lastSync).toBeTruthy();
   });
+  it('replica pública opcional recibe solo identidad después de publicación confirmada y nunca tras fallo 402', async () => {
+    let fail=false;
+    const s=setup({conn,storage:{'online-session:p1':session},routes:{'/rest/v1/orders':{body:[]},'/rest/v1/menus': c=>c.method==='GET'?{body:[]}:(fail?{status:402,body:{message:'quota'}}:{status:204})}});
+    const schedule=vi.fn(()=>Promise.reject(new Error('replica offline')));
+    s.host.photoReplica={schedule};expect(await s.ctl.resume()).toBe(true);
+    expect(await s.ctl.syncMenu()).toBe(2);expect(schedule).toHaveBeenCalledExactlyOnceWith({storeId:'st-1',projectId:'p1'});
+    fail=true;await expect(s.ctl.syncMenu()).rejects.toMatchObject({status:402});expect(schedule).toHaveBeenCalledTimes(1);
+  });
   it('no publica un menú vacío ni uno que achica mucho el publicado sin confirmar', async () => {
     const big = setup({ conn, storage: { 'online-session:p1': session }, routes: { '/rest/v1/orders': { body: [] },
       '/rest/v1/menus': c => (c.method === 'GET' ? { body: [{ json: { products: new Array(10).fill({}) } }] } : { status: 204 }) } });
