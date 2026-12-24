@@ -4,7 +4,10 @@
 (function installWhatsAppContingency(){
  var ends=Date.parse('2027-01-16T03:00:00Z'),kibbePauseEnds=Date.parse('2026-12-24T03:00:00Z');
  var normalSheet=sheet,normalRender=render,normalRefresh=refreshSend,normalTotals=refreshTotals,normalSummary=renderOrderSummary;
- function noteHtml(){return '<div class="contingency-note" role="status"><div class="contingency-icon">'+waIcon()+'</div><div><strong>¡Seguimos tomando tus pedidos!</strong><p>'+ (Date.now()<ends?'Hasta el 15 de enero, armá tu pedido online y envialo por WhatsApp.':'Armá tu pedido online y envialo por WhatsApp.')+' Te confirmamos disponibilidad, entrega y forma de pago por chat.</p></div></div>';}
+ var noticeDismissed=false,noticeKey='sahten-whatsapp-contingency-dismissed-v1';
+ try{noticeDismissed=sessionStorage.getItem(noticeKey)==='1';}catch(e){}
+ function noteHtml(){var date=Date.now()<ends?'<span class="contingency-date">Hasta el 15 de enero</span>':'';return '<div class="contingency-note" role="region" aria-label="Pedidos por WhatsApp"><div class="contingency-icon">'+waIcon()+'</div><div class="contingency-copy" role="status"><div class="contingency-heading"><strong>¡Seguimos tomando tus pedidos!</strong>'+date+'</div><p>Armá tu pedido online y envialo por WhatsApp. Te confirmamos disponibilidad, entrega y forma de pago por chat.</p></div><button class="contingency-dismiss" type="button" aria-label="Cerrar aviso temporal">×</button></div>';}
+ function dismissNotice(){noticeDismissed=true;try{sessionStorage.setItem(noticeKey,'1');}catch(e){}var n=$('contingency-notice');if(n)n.hidden=true;var title=$('catalog-title');if(title)title.focus({preventScroll:true});}
  function mirrorImages(m){var maps=window.__sahtenPhotoMirror||{};m.products.forEach(function(p){if(typeof p.image==='string'&&maps[p.image])p.image=maps[p.image];if(typeof p.image==='string'&&p.image.includes('supabase.co/storage/'))p.image=null;});return m;}
  var temporarilyHidden=null;
  function applyTemporaryPause(){
@@ -37,19 +40,21 @@
  function valid(){return MENU.config.enabled!==false&&lines().length>0&&!unavailableItems()&&payMethods().includes(pay)&&serviceAvailable(type)&&clean(form.name)&&clean(form.phone)&&(type==='pickup'||clean(form.address))&&(pay!=='efectivo'||!Number.isNaN(cashTender()))&&!!waHref();}
  function status(){if(!lines().length||unavailableItems())return 'Revisá los productos de tu pedido.';if(!serviceAvailable(type))return 'El servicio seleccionado está fuera de horario o no disponible.';if(!clean(form.name))return 'Completá tu nombre para continuar.';if(!clean(form.phone))return 'Completá tu teléfono para continuar.';if(type==='delivery'&&!clean(form.address))return 'Completá calle, número y localidad.';if(pay==='efectivo'&&Number.isNaN(cashTender()))return 'Revisá el importe de efectivo.';if(!payMethods().includes(pay))return 'Elegí el medio de pago.';return 'Se abre WhatsApp con tu solicitud lista para enviar. No se realiza ningún cobro en la web.';}
  function message(){
-  var out=['¡Hola, Sahten! 👋','Quiero hacer este pedido desde la web.','','*MI PEDIDO*'];
-  lines().forEach(function(l){out.push('• '+l.qty+' × '+clean(l.name,200)+' · '+fmt(l.unitPrice)+' c/u — '+fmt(l.lineTotal));});
-  out.push('','*RESUMEN*','Subtotal de productos: '+fmt(subtotal()));
-  if(type==='delivery')out.push('Envío: a confirmar por el local','Total parcial: '+fmt(subtotal())+' + envío');
-  else out.push('Retiro: sin cargo de envío','Total estimado: '+fmt(subtotal()));
-  out.push('Descuentos y total final: a confirmar');
-  out.push('','*ENTREGA Y CONTACTO*','Modalidad: '+(type==='delivery'?'Delivery':'Retiro en local'),'Nombre: '+clean(form.name,100),'Teléfono: '+clean(form.phone,100));
+  var out=['*PEDIDO SAHTEN*','¡Hola! Armé mi pedido desde la web y quisiera confirmarlo.','','*Datos del cliente*',clean(form.name,100)+' · '+clean(form.phone,100)];
   if(form.email)out.push('Email: '+clean(form.email,150));
-  if(type==='delivery'){out.push('Dirección: '+clean(form.address,300));if(form.addressFloor)out.push('Piso: '+clean(form.addressFloor,30));if(form.addressApartment)out.push('Departamento: '+clean(form.addressApartment,30));if(form.deliveryReference)out.push('Referencia: '+clean(form.deliveryReference,200));}
-  out.push('','*PAGO*','Medio de pago: '+(pay==='transferencia'?'Transferencia bancaria':'Efectivo'));
-  if(pay==='efectivo'&&cashTender()!=null&&!Number.isNaN(cashTender())){out.push('Pago con: '+fmt(cashTender()));if(type==='pickup'&&cashTender()>=subtotal())out.push('Vuelto estimado: '+fmt(cashTender()-subtotal())+' (sujeto al total final)');else out.push('Vuelto: a confirmar con el total final');}
-  if(form.notes)out.push('','*NOTAS*',clean(form.notes,500));
-  out.push('','¿Me confirman la disponibilidad, el importe final y cómo avanzar? ¡Gracias!');
+  out.push('','*Mi pedido*');
+  lines().forEach(function(l){out.push('• '+l.qty+' × '+clean(l.name,200)+(l.qty>1?' ('+fmt(l.unitPrice)+' c/u)':'')+' — '+fmt(l.lineTotal));});
+  if(type==='delivery')out.push('*Total productos:* '+fmt(subtotal())+' + envío a confirmar');
+  else out.push('*Total estimado:* '+fmt(subtotal())+' (sin envío)');
+  if(couponCode&&String(couponCode).trim())out.push('Cupón solicitado: '+clean(couponCode,40)+' (a verificar)');
+  if(type==='delivery'){
+   var address=[clean(form.address,300)];if(form.addressFloor)address.push('Piso '+clean(form.addressFloor,30));if(form.addressApartment)address.push('Depto '+clean(form.addressApartment,30));
+   out.push('','*Delivery*',address.join(' · '));if(form.deliveryReference)out.push('Referencia: '+clean(form.deliveryReference,200));
+  }else out.push('','*Retiro en local*');
+  out.push('','*Forma de pago:* '+(pay==='transferencia'?'Transferencia bancaria':'Efectivo'));
+  if(pay==='efectivo'&&cashTender()!=null&&!Number.isNaN(cashTender())){var change=type==='pickup'&&cashTender()>=subtotal()?'Vuelto estimado: '+fmt(cashTender()-subtotal())+' (sujeto al total final)':'Vuelto a confirmar';out.push('Entrego '+fmt(cashTender())+' · '+change);}
+  if(form.notes)out.push('*Observaciones:* '+clean(form.notes,500));
+  out.push('','¿Me confirman disponibilidad y total? ¡Muchas gracias!');
   return out.join('\n');
  }
  function update(){
@@ -84,6 +89,6 @@
  send=function(){/* no normal order/payment submission in contingency */};
  refreshSend=function(){if(step==='details'){update();return;}normalRefresh();};
  refreshTotals=function(){if(step==='details'){update();return;}normalTotals();};
- render=function(){normalRender();var title=$('catalog-benefit');if(title){var old=$('contingency-notice');if(!old){old=document.createElement('div');old.id='contingency-notice';title.parentNode.insertBefore(old,title);}old.innerHTML=noteHtml();}document.body.classList.add('whatsapp-contingency');};
+ render=function(){normalRender();var title=$('catalog-benefit');if(title){var old=$('contingency-notice');if(!old){old=document.createElement('div');old.id='contingency-notice';title.parentNode.insertBefore(old,title);}old.hidden=noticeDismissed;if(!noticeDismissed){old.innerHTML=noteHtml();old.querySelector('.contingency-dismiss').addEventListener('click',dismissNotice);}}document.body.classList.add('whatsapp-contingency');};
  load=function(){return fetch('menu.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw Error('menu');return r.json();}).catch(function(){return JSON.parse($('menu-fallback').textContent.replace(/^\/\*.*?\*\//,''));}).then(function(base){if(!base||!Array.isArray(base.products))throw Error('No pudimos cargar el menú.');MENU=mirrorImages(base);restoreCart();applyTemporaryPause();activePromo='';applyTheme();render();route();});};
 })();
