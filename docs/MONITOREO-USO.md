@@ -38,3 +38,5 @@ Desactivar el valor `USAGE_MONITOR_ENABLED` (requiere la aprobación operativa c
 - [Supabase · Logs UTC / ClickHouse](https://supabase.com/docs/guides/observability/advanced-log-filtering)
 - [Cloudflare · HTTP requests adaptive groups](https://developers.cloudflare.com/analytics/graphql-api/migration-guides/graphql-api-analytics/)
 - [Cloudflare · Filtrado por hostname](https://developers.cloudflare.com/analytics/graphql-api/tutorials/end-customer-analytics/)
+
+Los tamaños de base y Storage son descriptivos: no se comparan con cuotas en GB-hora. Egress usa umbrales solo si coinciden unidad, agregación, alcance, variante y todo el ciclo de la cuota. El disco compara uso y capacidad física de la misma lectura. Si cambia el origen configurado (organización/proyecto de Supabase o zona/hostname de Cloudflare), la lectura previa no se comparte y el enfriamiento de 24 horas puede seguir activo.

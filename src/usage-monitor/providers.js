@@ -36,11 +36,22 @@ function billingContract(billing, now) {
     ? { cycle, plan: typeof a?.plan?.name==='string'? a.plan.name.slice(0,32):null, rates: Array.isArray(a.rates)?a.rates:[] }
     : {cycle:null,plan:null,rates:[]};
 }
-function includedRate(rates,meter,variant,window) {
+function includedRate(rates,meter,variant,cycle,catalog) {
+  // Unit-hour rates and instantaneous sizes aren't a like-for-like billing comparison.
+  if(meter!=='egress' || catalog?.kind!=='counter' || catalog.cycle_aggregation!=='sum' ||
+     catalog.display_aggregation!=='sum' || catalog.cycle_display_unit!==null ||
+     !['byte','gigabyte'].includes(catalog.unit)) return null;
   const candidates=rates.filter(r=>r?.meter===meter && (r.variant??null)===variant && ['organization','project'].includes(r.included?.scope)
-    && (r.effective_to===null || Date.parse(r.effective_to)>=Date.parse(window.end)));
+    && (r.effective_to===null || Date.parse(r.effective_to)>Date.parse(cycle.start)));
+  // An overlapping or mid-cycle rate must not be used for the whole cycle.
+
   if(candidates.length!==1) return null;
   const r=candidates[0], value=positiveNumber(r.included.quantity);
+  if((r.effective_from!=null && !(Date.parse(r.effective_from)<=Date.parse(cycle.start))) ||
+     (r.effective_to!==null && !(Date.parse(r.effective_to)>=Date.parse(cycle.end)))) return null;
+  const divisor=catalog.unit==='byte'?{B:1,GB:1e9}[catalog.display_unit]:{GB:1}[catalog.display_unit];
+  if(!divisor || catalog.display_divisor!==divisor || r.unit?.name!==catalog.display_unit ||
+     r.unit?.base_units!==divisor) return null;
   // Contract quantities are already in base units; never multiply by base_units.
   return value>0 ? { value, scope:r.included.scope, source:'Supabase · cuota incluida del plan' } : null;
 }
@@ -100,9 +111,9 @@ async function collectSupabase(config, now, get) {
     const record=(reading,scope)=>({id,...reading,scope,unit:meterLookup.get(meter)?.unit==='gigabyte'?'gigabyte':'bytes',source:'Supabase · Management API',meaning:reading.aggregation==='last'?'latest_sample':reading.aggregation});
     const project=meterReading(own,meter,variant);
     const validBillingWindow=cycle && commonWindow && Date.parse(commonWindow.start)%3600000===0;
-    const comparable=r=>validBillingWindow && Date.parse(r?.window?.start)===Date.parse(commonWindow.start) && Date.parse(r?.window?.end)===Date.parse(commonWindow.end);
-    const limit=validBillingWindow ? includedRate(rates,meter,variant,commonWindow) : null;
-    if(project) metrics.push(withLimit(record(project,'project'),limit?.scope==='project' && comparable(project)?limit:null,comparable(project)?cycle:null));
+    const comparable=r=>validBillingWindow && r?.aggregation==='sum' && Date.parse(r?.window?.start)===Date.parse(commonWindow.start) && Date.parse(r?.window?.end)===Date.parse(commonWindow.end);
+    const limit=validBillingWindow ? includedRate(rates,meter,variant,cycle,meterLookup.get(meter)) : null;
+    if(project) metrics.push(withLimit(record(project,'project'),limit?.scope==='project' && comparable(project)?limit:null,comparable(project)&&limit?.scope==='project'?cycle:null));
     else metrics.push(noRecord(id,orgBase?'unavailable':'not_configured'));
     const whole=meterReading(across,meter,variant);
     if(whole && config.includeOrganization && limit?.scope==='organization' && comparable(whole)){

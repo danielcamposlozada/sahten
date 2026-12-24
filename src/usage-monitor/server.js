@@ -12,10 +12,16 @@ const headers={
 };
 const json=(code,body)=>new Response(JSON.stringify(body),{status:code,headers});
 const error=(code,id,message)=>json(code,{code:id,message});
+export const usageCacheScope=config=>JSON.stringify([
+  1,config.projectRef??null,config.orgSlug??null,config.cloudflareZone??null,config.cloudflareHost??null,
+  Boolean(config.includeOrganization),Boolean(config.includeLogs),
+]);
 function filterSnapshot(snapshot,config){
+  const {cacheScope,...publicSnapshot}=snapshot??{};
+  if(cacheScope!==usageCacheScope(config))return null;
   if(snapshot?.schema!==1 || !Array.isArray(snapshot.supabase?.metrics))return null;
   return {
-    ...snapshot,
+    ...publicSnapshot,
     supabase:{...snapshot.supabase,metrics:snapshot.supabase.metrics.filter(m=>config.includeOrganization || m.scope!=='organization')},
   };
 }
@@ -40,7 +46,7 @@ export function usageMonitorHandler(cfg,{fetchImpl=fetch,now=Date.now,collect=co
     const old=filterSnapshot(entry?.snapshot,cfg);
     const at=Date.parse(entry?.collected_at);
     const lastAttempt=Date.parse(entry?.last_attempt_at);
-    const expired=!Number.isFinite(at)||current-at>7*USAGE_DAY;
+    const expired=!old||!Number.isFinite(at)||current-at>7*USAGE_DAY;
     return json(200,{
       snapshot:expired?null:old,
       stale:expired||current-at>=USAGE_DAY||state==='source_unavailable',
@@ -71,6 +77,8 @@ export function usageMonitorHandler(cfg,{fetchImpl=fetch,now=Date.now,collect=co
       if(!identity.id||identity.is_anonymous)return error(401,'usage_session','Volvé a iniciar sesión.');
       const role=await send('/rest/v1/rpc/project_role',{token,key:cfg.anonKey,body:{pid:id}});
       if(role.status===402)return error(402,'usage_project_restricted','Supabase restringió el acceso. No se pudo verificar el rol.');
+      if(role.status===401)return error(401,'usage_session','Volvé a iniciar sesión.');
+      if(role.status===403)return error(403,'usage_forbidden','Solo el dueño o un administrador puede consultar el consumo.');
       if(!role.ok)return error(503,'usage_auth_unavailable','No se pudo verificar tu rol.');
       if(!['owner','admin'].includes(await role.json()))return error(403,'usage_forbidden','Solo el dueño o un administrador puede consultar el consumo.');
       const current=now();
@@ -83,7 +91,7 @@ export function usageMonitorHandler(cfg,{fetchImpl=fetch,now=Date.now,collect=co
       if(won!==true) return answer(await cached(id),current,'cached');
       entry={...entry,last_attempt_at:new Date(current).toISOString()};
       let snapshot;
-      try{snapshot=await collect(cfg,{fetchImpl,now:current});}catch{return answer(entry,current,'source_unavailable');}
+      try{snapshot={...await collect(cfg,{fetchImpl,now:current}),cacheScope:usageCacheScope(cfg)};}catch{return answer(entry,current,'source_unavailable');}
       if(![...snapshot.supabase.metrics,...snapshot.cloudflare.metrics].some(m=>m.value!=null)){
         // Retain a previous measurement, not a zero or a falsely fresh copy.
         return entry.snapshot ? answer(entry,current,'source_unavailable') : answer({...entry,snapshot,collected_at:snapshot.collectedAt},current,'source_unavailable');
