@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Borrador incremental (requiere migración revisada): revisión de operaciones condicional por versión, cursor local validado y paginación de metadatos de pedidos al reconectar/periódicamente, sin repetir descargas completas ni omitir pagos históricos.
+
 - App: conserva sesión y datos locales ante límites 402/429, comparte pausa persistida por proyecto, evita ráfagas de renovación y permite una comprobación manual acotada. Reutiliza conciliación de ventas por versión confirmada para no descargar nuevamente la base completa al guardar; lecturas de conexión de pagos agrupadas por cuenta/negocio.
 
 ## 0.4.64

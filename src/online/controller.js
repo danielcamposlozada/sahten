@@ -98,7 +98,7 @@ export function createController(host) {
       await refreshOrderHistory(ctx, { full:true, generation });check(ctx);
     } catch (e) { if (e.code === 'project_changed' || !current()) return; set('conectado', e.message); }
     if (!current()) return;
-    feed = ctx.client.subscribeOrders(ctx.storeId, { initialRows:baselineRows, onInsert: row => { if (current()) importRow(row); }, onStatus: s => { if (current()) { lastFeed = s; emit(); } } });
+    feed = ctx.client.subscribeOrders(ctx.storeId, { initialRows:baselineRows, onInsert: (row,meta) => { if (current()) importRow(row,{initial:meta?.historical===true&&!(Date.parse(row.created_at||'')>=feedStarted)}); }, onStatus: s => { if (current()) { lastFeed = s; emit(); } } });
   }
   // Lectura completa al reabrir; lectura incremental en intervalos normales.
   // Nunca se borra un pedido local porque no aparezca en una página de resultados.
