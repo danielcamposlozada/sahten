@@ -13,6 +13,7 @@ import { SupabaseError } from './supabase.js';
 import { toPublicProject, applyPublicToFile, canSeePanel, receivesFullProject, writeScope, INVITABLE } from './roles.js';
 import { applyRole, installRoleGuard } from './roleView.js';
 import { createOnlineUi } from './ui.js';
+import { installWhatsAppOrders } from './whatsapp-orders.js';
 import { createUserMenu } from './userMenu.js';
 import { createCloudEntry } from './cloudEntry.js';
 import { stateFromSahten } from '../core/projectFile.js';
@@ -295,6 +296,7 @@ export function createOnline({ w = window, project, events }) {
     main.insertBefore(b, main.firstChild);
   }
 
+  api.whatsappOrders = installWhatsAppOrders({online:api,w});
   const ui = createOnlineUi({ online: api, w });
   api.payments = createPaymentUi({ online: api, w });
   api.ui = ui;

@@ -29,6 +29,15 @@
 
 ---
 
+## 2026-12-24 — Control operativo WhatsApp y señales livianas — OpenAI Codex
+
+- Propuesta rama separada de release 0.4.64: `menu.config.whatsappOrdersEnabled === true`, ausente equivale a falso; no cambia pagos ni contingencia forzada temporal. Owner/admin en Menú Online > Ajustes del menú, confirmación RPC y lectura posterior, indeterminado frente a 402. No publica precios o catálogo completos.
+- Migración propuesta `20261224010000_whatsapp_order_control.sql`: tabla pública mínima de control (store_id, enabled, revision, updated_at), RLS lectura únicamente, escritura RPC dueños/admin, CAS, trigger para conservar flag publicado incluso desde app antigua. Getter público liviano; publicación Realtime de tabla si existe. No se ha aplicado a Supabase. Probar migración en staging antes de habilitar UI en producción; después verificar getter, cambios y clientes antiguos; el switch no sustituye contingencia web.
+- Pruebas PGlite reales sobre esquema local y app simulada: roles, default, CAS, preservación de catálogo, 402 sin confirmación falsa. Pruebas y CI de esta rama antes de merge.
+- Propuesta independiente de señales por área: `docs/PUBLIC-LIVE-REVISIONS.md`; no incluye migración ampliada ni cambios de checkout.
+
+---
+
 ## 2026-12-23 — Versión 0.4.64 — OpenAI Codex
 
 - El dueño autorizó publicación de optimización y reconexión de #186; suite final anterior 185 archivos, 1555 pruebas aprobadas, CI exitoso. Versión alineada en archivos de app y actualizador. No incluye control WhatsApp futuro ni migraciones. Publicación pendiente de verificar workflow y firmas de paquetes.
