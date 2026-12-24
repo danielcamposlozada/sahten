@@ -75,7 +75,7 @@ export function createOnline({ w = window, project, events, photoReplica = null 
 
   const projectSignal=createProjectSignal({
     context:()=>{
-      const client=controller.client, localId=session.id, id=conn()?.projectId, user=client?.auth.user?.id;
+      const client=controller.client, localId=session.id, id=conn()?.projectId, user=client?.auth?.user?.id;
       if(!ONLINE_ENABLED||!session.isOpen||session.readOnly||remoteViewing||signalSuspended||viewTimer||!sync||sync.__client!==client||!user||!id||!controller.info().signedIn||!role())return null;
       const info=sync.info();
       return {client,id,localId,user,role:role(),version:info.version,ready:!client.quotaBlocked?.()&&!['dirty','saving'].includes(session.info().status)&&!['conflicto','sincronizando'].includes(info.state)};
