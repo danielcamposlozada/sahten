@@ -238,11 +238,19 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     async list(storeId, sinceIso, {offset=0,limit=200}={}) {
       return authed('/rest/v1/orders?select=*&store_id=eq.' + encodeURIComponent(storeId)
         + (sinceIso ? '&created_at=gt.' + encodeURIComponent(sinceIso) : '')
-        + '&order=created_at.desc&limit='+Math.min(200,Math.max(1,limit))
+        + '&order=created_at.desc,id.desc&limit='+Math.min(200,Math.max(1,limit))
         +'&offset='+Math.max(0,offset));
     },
-    async listMeta(storeId) {
-      return authed('/rest/v1/orders?select=id,status,created_at,payment_provider,payment_status,payment_ref,payment_updated_at&store_id=eq.' + encodeURIComponent(storeId) + '&order=created_at.desc&limit=200&offset=0');
+    async listMeta(storeId,cursor=null) {
+      let page='';
+      if(cursor){
+        if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cursor.id)||!Number.isFinite(Date.parse(cursor.created_at)))throw new SupabaseError('Cursor de pedidos inválido.');
+        // ISO timestamp and UUID comprise stable unique ordering, unlike
+        // creation time alone; no offset drift when a new order arrives.
+        const at=encodeURIComponent(cursor.created_at),id=encodeURIComponent(cursor.id);
+        page='&or=(created_at.lt.'+at+',and(created_at.eq.'+at+',id.lt.'+id+'))';
+      }
+      return authed('/rest/v1/orders?select=id,status,created_at,payment_provider,payment_status,payment_ref,payment_updated_at&store_id=eq.' + encodeURIComponent(storeId) + '&order=created_at.desc,id.desc&limit=200'+page);
     },
     async byIds(storeId, ids) {
       if (!ids.length) return [];
@@ -271,7 +279,9 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     const metadata = new Map(initialRows.map(row=>[row.id,metaSig(row)]));
     const revisions = new Map();
     let pollingBusy = null, interval = null, legacySchema=false,lastRefreshError=null;
-    const refresh = () => {
+    let deepRequested=true,scanCursor=null,lastDeepAt=0;
+    const refresh = (deep=false) => {
+      if(deep===true)deepRequested=true;
       if(closed || quotaBlocked())return Promise.resolve(0);
       if(pollingBusy)return pollingBusy;
       lastRefreshError=null;pollingBusy=(async()=>{
@@ -284,7 +294,28 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
           const full=await orders.list(storeId);if(!closed)full.slice().reverse().forEach(row=>emit(row,true));return full.length;
         }
         if(closed)return 0;
-        const changed=rows.filter(row=>metadata.get(row.id)!==metaSig(row));
+        if(!Array.isArray(rows))throw new SupabaseError('Lista de pedidos inválida.');
+        // Always check the newest page first; scan older pages on reconnect
+        // and every 10 min. Bound each pass (4 pages) and continue later.
+        // A row committed late may precede a cursor; repeating from the head
+        // repairs that gap. No creation-time watermark is treated as final.
+        const pageOne=rows,scan=deepRequested||scanCursor||now()-lastDeepAt>=600000;
+        if(scan){
+          deepRequested=false;
+          let cursor=scanCursor||pageOne.at(-1);
+          if(!scanCursor&&pageOne.length<200){lastDeepAt=now();cursor=null;}
+          for(let page=0;cursor&&page<3;page++){
+            const more=await orders.listMeta(storeId,cursor);
+            if(!Array.isArray(more))throw new SupabaseError('Página de pedidos inválida.');
+            if(closed)return 0;
+            if(more.some(row=>row.id===cursor.id))throw new SupabaseError('La página de pedidos no avanzó.');
+            rows=rows.concat(more);
+            if(more.length<200){cursor=null;lastDeepAt=now();}else cursor=more.at(-1);
+          }
+          scanCursor=cursor;
+        }
+        const unique=[...new Map(rows.map(row=>[row.id,row])).values()];
+        const changed=unique.filter(row=>metadata.get(row.id)!==metaSig(row));
         for(let i=0;i<changed.length;i+=50){
           const batch=changed.slice(i,i+50),ids=new Set(batch.map(row=>row.id));
           const full=await orders.byIds(storeId,[...ids]);
@@ -296,7 +327,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
         }
         if(mode==='cuota restringida'||mode==='límite temporal'||mode==='sin conexión')status(interval===healthyPollMs?'en vivo':'consulta periódica');
         return rows.length;
-      })().catch(e=>{lastRefreshError=e;if(e.status===402)status('cuota restringida');else if(e.status===429)status('límite temporal');else if(mode!=='en vivo')status('sin conexión');return 0;}).finally(()=>{pollingBusy=null;});
+      })().catch(e=>{lastRefreshError=e;deepRequested=true;scanCursor=null;if(e.status===402)status('cuota restringida');else if(e.status===429)status('límite temporal');else if(mode!=='en vivo')status('sin conexión');return 0;}).finally(()=>{pollingBusy=null;});
       return pollingBusy;
     };
     const startPolling = (degraded = true) => {
@@ -319,7 +350,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
       if(closed||socket!==ws)return;
       ws=null;clearConnectionTimers();
       try{socket.close();}catch{}
-      startPolling();scheduleRetry();
+      startPolling();deepRequested=true;scheduleRetry();
     }
     function connectSocket(){
       if(closed||!WS||ws)return;
@@ -354,7 +385,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
           if(m.payload?.status!=='ok'){disconnectSocket(socket);return;}
           joined=true;attempt=0;clearTimer(deadline);deadline=null;status('en vivo');startPolling(false);
           // Recover any rows that arrived between disconnect/initial snapshot and ACK.
-          void refresh();
+          void refresh(true);
         }else if(m.topic===topic&&['phx_error','phx_close'].includes(m.event))disconnectSocket(socket);
         else if(m.topic===topic&&m.event==='postgres_changes'){
           const d=m.payload?.data;
@@ -365,7 +396,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     }
     startPolling();
     connectSocket();
-    return { refresh, async resumeNow(){if(!closed&&!quotaBlocked()){clearTimer(retry);retry=null;connectSocket();const count=await refresh();if(lastRefreshError)throw lastRefreshError;return count;}}, get mode() { return mode; }, close() { closed=true;clearConnectionTimers();clearTimer(poll);clearTimer(retry);try{ws?.close();}catch{}ws=null; } };
+    return { refresh, async resumeNow(){if(!closed&&!quotaBlocked()){clearTimer(retry);retry=null;connectSocket();const count=await refresh(true);if(lastRefreshError)throw lastRefreshError;return count;}}, get mode() { return mode; }, close() { closed=true;clearConnectionTimers();clearTimer(poll);clearTimer(retry);try{ws?.close();}catch{}ws=null; } };
   }
 
   const storage = {
@@ -380,5 +411,5 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
       return raw('/storage/v1/object/public/sahten-photos/' + path.split('/').map(encodeURIComponent).join('/'), { download: true });
     },
   };
-  return { url: base, anonKey: key, auth, rpc, store, orders, storage, subscribeOrders, raw, quotaBlocked, restrictQuota, probeRecovery, cooldownInfo:()=>({...readCooldown()}) };
+  return { url: base, anonKey: key, auth, rpc, getOpsIfChanged:(pid,revision)=>rpc('get_ops_if_changed',{pid,known_revision:revision??null}), store, orders, storage, subscribeOrders, raw, quotaBlocked, restrictQuota, probeRecovery, cooldownInfo:()=>({...readCooldown()}) };
 }

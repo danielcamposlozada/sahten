@@ -367,3 +367,44 @@ it('explicit feed recovery rejects failed reconciliation instead of reporting ze
  const feed=c.subscribeOrders('store',{onInsert:()=>{},setTimer:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimer:()=>{}});
  await expect(feed.resumeNow()).rejects.toMatchObject({status:402});expect(feed.mode).toBe('cuota restringida');feed.close();
 });
+it('reconciles over 200 missed arrivals and an old payment with bounded keyset pages, and never emits a row twice',async()=>{
+ const uuid=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
+ const mk=i=>({id:uuid(i),created_at:new Date(Date.UTC(2026,0,1,0,0,i)).toISOString(),status:'pendiente',payment_status:'pending',payment_updated_at:null,payload:{number:i}});
+ const baseline=Array.from({length:650},(_,i)=>mk(i+1));let rows=baseline.map(r=>({...r})),now=0;const calls=[],received=[];
+ const sort=(a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id);
+ const fetchImpl=async(url)=>{const u=new URL(url);calls.push(u);let result;
+  if(u.searchParams.get('select')==='*'){const filter=u.searchParams.get('id');result=rows.filter(r=>filter.includes(r.id));}
+  else {let ordered=[...rows].sort(sort);const filter=u.searchParams.get('or');
+   if(filter){const at=/created_at\.lt\.([^,]+)/.exec(filter)[1],id=/id\.lt\.([^)]+)/.exec(filter)[1];ordered=ordered.filter(r=>r.created_at<at||(r.created_at===at&&r.id<id));}
+   result=ordered.slice(0,200).map(({payload,...meta})=>meta);
+  }
+  return {ok:true,status:200,json:async()=>result};
+ };
+ const client=createClient({url:URL_OK,anonKey:ANON,session:{access_token:'T',refresh_token:'R',expires_at:9e9,user:{id:'u'}},now:()=>now,fetchImpl,WebSocketImpl:FakeWS});
+ const feed=client.subscribeOrders('store',{initialRows:baseline,onInsert:r=>received.push(r),setTimer:()=>1,clearTimer:()=>{}});
+ rows.push(...Array.from({length:260},(_,i)=>mk(651+i)));rows[0]={...rows[0],payment_status:'paid',payment_updated_at:'2026-12-24T00:00:00Z'};
+ await feed.refresh(true);expect(received.filter(x=>x.payload.number>650)).toHaveLength(260);
+ expect(calls.filter(u=>u.searchParams.get('select')!=='*')).toHaveLength(4);
+ expect(received.some(r=>r.id===uuid(1))).toBe(false);
+ await feed.refresh();expect(received.find(r=>r.id===uuid(1))?.payment_status).toBe('paid');
+ expect(new Set(received.map(r=>r.id)).size).toBe(261);expect(received).toHaveLength(261);
+ // Late commit behind the previously completed scan can still be reconciled.
+ rows.push({...mk(999),created_at:baseline[4].created_at});now=600001;
+ await feed.refresh();await feed.refresh();expect(received.filter(x=>x.id===uuid(999))).toHaveLength(1);
+ feed.close();
+});
+it('an immediate Realtime payment update beats stale detail returned during historical pagination',async()=>{
+ const id=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0'),mk=i=>({id:id(i),created_at:new Date(Date.UTC(2026,0,1,0,0,i)).toISOString(),status:'pendiente',payment_status:'pending',payment_updated_at:null,payload:{}});
+ const baseline=Array.from({length:220},(_,i)=>mk(i+1)),old={...baseline[0],payment_status:'paid',payment_updated_at:'2026-12-24T00:00:00Z'};
+ let resolveDetails,startDetails;const waiting=new Promise(r=>startDetails=r),got=[],fetchImpl=async raw=>{
+  const u=new URL(raw);if(u.searchParams.get('select')==='*'){startDetails();return new Promise(r=>resolveDetails=()=>r({ok:true,status:200,json:async()=>[old]}));}
+  const rows=[old,...baseline.slice(1)].reverse(),result=u.searchParams.has('or')?rows.slice(200):rows.slice(0,200);
+  return {ok:true,status:200,json:async()=>result.map(({payload,...meta})=>meta)};
+ };
+ const c=createClient({url:URL_OK,anonKey:ANON,fetchImpl,WebSocketImpl:FakeWS,session:{access_token:'T',refresh_token:'R',expires_at:9e9,user:{id:'u'}}});
+ const feed=c.subscribeOrders('s',{initialRows:baseline,onInsert:r=>got.push(r),setTimer:()=>1,clearTimer:()=>{}});
+ const ws=FakeWS.last;await ws.open();const topic=ws.sent[0].topic;ws.msg({topic,event:'phx_reply',payload:{status:'ok'}});
+ const pending=feed.refresh();await waiting;const fresh={...old,payment_status:'refunded',payment_updated_at:'2026-12-24T00:01:00Z'};
+ ws.msg({topic,event:'postgres_changes',payload:{data:{type:'UPDATE',record:fresh}}});
+ resolveDetails();await pending;expect(got).toEqual([fresh]);feed.close();
+});
