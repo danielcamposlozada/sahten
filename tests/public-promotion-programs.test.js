@@ -43,16 +43,16 @@ it('dice todo el menú disponible solo cuando todos los productos disponibles pa
  }finally{all.window.close();partial.window.close();}
 });
 it('conserva abiertas las condiciones al actualizar los beneficios de la home',async()=>{
- const runtime=readFileSync('media/sahten-editorial/home-runtime.js','utf8');let calls=0,items=structuredClone(programs);
+ const runtime=readFileSync('src/online/web-state.js','utf8').replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')+'\n'+readFileSync('media/sahten-editorial/home-runtime.js','utf8');let calls=0,revision=0,items=structuredClone(programs);
  const dom=new JSDOM('<section id="live-public-promos"></section><script id="editorial-menu" type="application/json">'+JSON.stringify(menu)+'</script>',{url:'https://test.shop/',runScripts:'outside-only',pretendToBeVisual:true});
- try{const w=dom.window;w.matchMedia=()=>({matches:true});w.setInterval=()=>0;w.salesPaused=salesPaused;w.editorialBenefitEnabled=()=>false;w.editorialCampaignMarkup=editorialCampaignMarkup;w.editorialLoyaltyMarkup=editorialLoyaltyMarkup;
-  w.fetch=async url=>{calls++;return {ok:true,json:async()=>String(url).includes('/rpc/')?items:[{json:menu}]}};
+ try{const w=dom.window;w.matchMedia=()=>({matches:true});w.WebSocket=undefined;w.setInterval=()=>0;w.salesPaused=salesPaused;w.editorialBenefitEnabled=()=>false;w.editorialCampaignMarkup=editorialCampaignMarkup;w.editorialLoyaltyMarkup=editorialLoyaltyMarkup;
+  w.fetch=async url=>{calls++;return {ok:true,json:async()=>String(url).includes('/rpc/get_store_web_revisions')?{revision,catalog_revision:0,availability_revision:0,service_revision:0,promotions_revision:revision,checkout_revision:0}:String(url).includes('/rpc/get_public_loyalty_programs')?items:[menu]}};
   w.eval(runtime);
   await vi.waitFor(()=>expect(w.document.querySelector('[data-public-promotion] details')).not.toBeNull());
   w.document.querySelector('details').open=true;const before=calls;
   w.dispatchEvent(new w.Event('focus'));await vi.waitFor(()=>expect(calls).toBeGreaterThan(before));
   await vi.waitFor(()=>expect(w.document.querySelector('details').open).toBe(true));
-  items=[{...items[0],name:'Bienvenida actualizada'}];w.dispatchEvent(new w.Event('focus'));
+  items=[{...items[0],name:'Bienvenida actualizada'}];revision++;w.dispatchEvent(new w.Event('focus'));
   await vi.waitFor(()=>expect(w.document.querySelector('#live-public-promos').textContent).toContain('Bienvenida actualizada'));
   expect(w.document.querySelector('details').open).toBe(true);
  }finally{dom.window.close();}

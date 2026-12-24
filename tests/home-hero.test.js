@@ -394,12 +394,12 @@ describe('hero rotativo: dos placas seguidas nunca comparten fondo ni diagramaci
 // El runtime publicado (editorial/home.js), armado como en el deploy, con un reloj fijo en el navegador simulado.
 // editorial/home.js tal como lo arma el deploy (sahten-safe-promo-checkout.mjs): ayudantes del motor + estado + runtime.
 const homeScript=()=>"const PROMOTIONS_TZ='America/Argentina/Buenos_Aires';\n"+[localDateParts,scheduleMatches,activeCampaigns,salesPaused].map(f=>f.toString()).join('\n')+'\n'
- +fs.readFileSync('src/online/editorial-state.js','utf8').replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')+'\n'+fs.readFileSync('media/sahten-editorial/home-runtime.js','utf8');
+ +['src/online/editorial-state.js','src/online/web-state.js'].map(f=>fs.readFileSync(f,'utf8').replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')).join('\n')+'\n'+fs.readFileSync('media/sahten-editorial/home-runtime.js','utf8');
 const fakeMatchMedia=q=>({matches:/reduce/.test(q)?false:/hover/.test(q),media:q,addEventListener(){},addListener(){}});
 function runtimeAt(html,fixed,{fetch}={}){
  const dom=new JSDOM(html.replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g,''),{runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window;
- w.matchMedia=fakeMatchMedia;
+ w.matchMedia=fakeMatchMedia;w.WebSocket=undefined;
  if(fetch)w.fetch=fetch;
  w.eval('(function(){var F='+Number(fixed)+',R=Date;Date=function(...a){return a.length?new R(...a):new R(F)};Date.now=function(){return F};Date.UTC=R.UTC;Date.parse=R.parse;Date.prototype=R.prototype;})();');
  w.eval(homeScript());
@@ -467,7 +467,7 @@ describe('hero rotativo: revisión del PR #171 (I2, M3, M4)',()=>{
   const live=JSON.parse(new JSDOM(html).window.document.getElementById('editorial-menu').textContent);
   live.promotions.campaigns.find(c=>c.id==='weekly-meals').enabled=false;
   const calls=[];
-  const fetch=async url=>{calls.push(String(url));return String(url).includes('/rest/v1/menus')?{ok:true,json:async()=>[{json:live}]}:{ok:true,json:async()=>[]};};
+  const fetch=async url=>{calls.push(String(url));if(String(url).includes('/rpc/get_store_web_revisions'))return {ok:false,status:404};if(decodeURIComponent(String(url)).includes('select=updated_at,'))return {ok:true,json:async()=>[{updated_at:'live',whatsapp_enabled:false}]};return String(url).includes('/rest/v1/menus')?{ok:true,json:async()=>[live]}:{ok:true,json:async()=>[]};};
   const dom=runtimeAt(html,ba('2026-12-08T15:00:00'),{fetch}),d=dom.window.document;
   // Al cargar, la copia publicada todavía trae la campaña.
   expect(d.querySelector('[data-hero-slide="promo-weekly-meals"]')).not.toBeNull();

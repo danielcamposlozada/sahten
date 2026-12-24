@@ -182,7 +182,7 @@ export function getStorePublicPageFeed(cfg, root=globalThis) {
   if(hubs[key])return hubs[key];
   const listeners=[],rewards=new Set();
   let blockedUntil=0,rewardBusy=null,rewardQueued=false,rewardAt=-Infinity,rewardRows=[],startTimer=null,started=false;
-  const visible=()=>root.document?.visibilityState!=='hidden';
+  const visible=()=>!!root.document&&root.document.visibilityState!=='hidden';
   const headers={apikey:cfg.anonKey,Authorization:'Bearer '+cfg.anonKey,'Content-Type':'application/json'};
   async function request(url,opts={}){
     if(Date.now()<blockedUntil){const e=Error('Cuota temporal');e.status=402;throw e;}
@@ -214,7 +214,7 @@ export function getStorePublicPageFeed(cfg, root=globalThis) {
     socketFactory:handlers=>connectStoreWebRevisions({url:cfg.url,key:cfg.anonKey,storeId:cfg.storeId,WS:root.WebSocket,...handlers}),
     onUnavailable:e=>{if(e?.status===402){blockedUntil=Math.max(blockedUntil,Date.now()+300000);rewardRows=[];for(const listener of rewards)listener([]);}}});
   function start(){
-    if(started)return;started=true;feed.start();refreshRewards();
+    if(started||!root.document)return;started=true;feed.start();refreshRewards();
     root.addEventListener('focus',()=>{feed.refresh(true);refreshRewards();});
     root.addEventListener('online',()=>feed.refresh(true));
     root.document.addEventListener('visibilitychange',()=>{feed.onVisibility();if(visible())refreshRewards();});

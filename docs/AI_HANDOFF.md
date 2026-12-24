@@ -35,6 +35,15 @@
 - Migración propuesta `20261224010000_whatsapp_order_control.sql`: tabla pública mínima de control (store_id, enabled, revision, updated_at), RLS lectura únicamente, escritura RPC dueños/admin, CAS, trigger para conservar flag publicado incluso desde app antigua. Getter público liviano; publicación Realtime de tabla si existe. No se ha aplicado a Supabase. Probar migración en staging antes de habilitar UI en producción; después verificar getter, cambios y clientes antiguos; el switch no sustituye contingencia web.
 - Pruebas PGlite reales sobre esquema local y app simulada: roles, default, CAS, preservación de catálogo, 402 sin confirmación falsa. Pruebas y CI de esta rama antes de merge.
 - Señales por área implementadas como segunda migración propuesta `20261224011000_public_web_revisions.sql` con trigger universal sobre menus.json, ignora generatedAt y detecta cambios de MP aunque updated_at quede igual. Pruebas de metadatos, roles, cambios aislados y tiendas; sin apply. Los cambios privados que no pasan por menus requieren hooks separados revisados. Ver `docs/PUBLIC-LIVE-REVISIONS.md`.
+## 2026-12-23 — Regresiones detectadas por CI del PR190 — OpenAI Codex
+
+- **Observación:** primer CI (51481256656 y 51481256618) ejecutó 1572 tests: 1566 aprobados, 6 fallos y 2 rechazos tardíos al cerrar JSDOM. No alcanzó el empaquetado ni publicación.
+- **Corrección:** guards del feed al destruir documento durante inicio asíncrono y del hub editorial cuando la ventana ya cerró; adaptar fixtures de catálogo, hero, promociones y SEO a las lecturas escalares/proyectadas, revision RPC y composición del runtime reales; la prueba antigua de fallback directo WhatsApp se actualiza para exigir que un intento online ambiguo NO ofrezca otro envío y NO dé orden por confirmada, consistente con la nueva autorización explícita y protección anti duplicados. No se elimina cobertura.
+- **Pruebas:** 122/122 locales (los seis archivos que incluyen todos los fallos CI, más integración de dos clientes). Se conserva validación real de Chromium anterior; CI remoto completo relanzado por actualización de rama, pendiente.
+- **Producción:** ninguna modificación. No ejecutar migraciones, ni publicar checkout normal hasta recuperación Supabase y aprobación.
+
+---
+
 ## 2026-12-23 — Integración aislada de operación normal — OpenAI Codex
 
 - **Base y trazabilidad:** main 0.4.64 e5d3e5a; PR188 head exacto 60d4630 (incluye 54eb11b, 78deb25), PR189 exacto 28524b6 aplicado encima. Conflictos únicamente en CHANGELOG/bitácora resueltos conservando ambas entradas. Rama separada, no publicación.
