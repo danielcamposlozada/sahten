@@ -67,24 +67,74 @@ export function parseEmailActionLink(link, baseUrl, purpose) {
   return token ? { type, token } : { type, token_hash: tokenHash };
 }
 
-export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () => Date.now(), session = null, quotaState = {until:0}, onSession = () => {} }) {
+/** Persist only rate-limit metadata, never credentials. localStorage also coordinates
+ * same-origin windows; native app config is the restart fallback. */
+export function createRequestCooldown(storage, url, browserStorage = null) {
+  const key='online-cooldown:'+String(url||'').trim().replace(/\/+$/,'');
+  let memory={until:0,status:402,attempt:0};
+  const persisted=()=>{try{return storage?.get(key,null);}catch{return null;}};
+  const browser=()=>{try{return JSON.parse(browserStorage?.getItem(key)||'null');}catch{return null;}};
+  return {
+    read(){
+      for(const candidate of [persisted(),browser()]){
+        if(candidate&&Number.isFinite(candidate.until)&&((candidate.writtenAt||0)>(memory.writtenAt||0)||((candidate.writtenAt||0)===(memory.writtenAt||0)&&candidate.until>memory.until)))memory=candidate;
+      }
+      return memory;
+    },
+    write(next){
+      const previous=this.read();memory={...next,writtenAt:Math.max(Date.now(),(previous.writtenAt||0)+1)};
+      try{storage?.set(key,memory);}catch{}
+      try{browserStorage?.setItem(key,JSON.stringify(memory));}catch{}
+    },
+  };
+}
+export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () => Date.now(), session = null, quotaState = {until:0}, cooldown = null, onSession = () => {} }) {
   const v = validateConnection({ url, anonKey }); if (!v.ok) throw new SupabaseError(v.problem, { code: 'invalid_connection' });
   const base = v.url, key = v.anonKey;
   const f = fetchImpl || ((...a) => fetch(...a));
-  let sess = session, refreshing = null;
-  const quotaError = () => new SupabaseError('Supabase restringió temporalmente el proyecto por cuota. Los datos locales se conservan.', {status:402,code:'quota_restricted'});
-  const quotaBlocked = () => now() < quotaState.until;
-  const restrictQuota = () => { quotaState.until = now()+300000; };
+  let sess = session, refreshing = null, refreshFailure=null, refreshRetryAt=0, refreshAttempt=0;
+  const readCooldown = () => cooldown?.read() || quotaState;
+  const writeCooldown = value => { if(cooldown)cooldown.write(value);else Object.assign(quotaState,value); };
+  const quotaError = () => {
+    const current=readCooldown(),limited=current.status===429;
+    return new SupabaseError(limited?'Supabase limitó las solicitudes temporalmente. Se conserva la sesión.':'Supabase restringió temporalmente el proyecto por cuota. Los datos locales se conservan.', {status:limited?429:402,code:limited?'rate_limited':'quota_restricted'});
+  };
+  const quotaBlocked = () => now() < readCooldown().until;
+  const restrictQuota = (status=402,retryAfter=null) => {
+    const old=readCooldown(),attempt=old.status===status&&now()-(old.until||0)<3600000?(old.attempt||0)+1:1;
+    const seconds=retryAfter==null?NaN:Number(retryAfter);
+    const retryMs=Number.isFinite(seconds)?seconds*1000:Date.parse(retryAfter||'')-now();
+    const baseDelay=status===402?300000:60000;
+    const delay=Math.max(Math.min(1800000,baseDelay*2**Math.min(attempt-1,5)),Number.isFinite(retryMs)?Math.min(3600000,Math.max(0,retryMs)):0);
+    writeCooldown({until:Math.max(old.until||0,now()+delay),status,attempt,lastProbeAt:now()});
+  };
 
-  async function raw(path, { method = 'GET', body, headers = {}, token, binary = false, download = false } = {}) {
-    if (quotaBlocked()) throw quotaError();
+  const gate=cooldown||quotaState;
+  async function raw(path,opts={}) {
+    if(quotaBlocked())throw quotaError();
+    // Exactly one recovery probe per client group after a restriction, not a
+    // burst of token/RPC calls. Never replay a write, even if its result is lost.
+    if(gate.probe){await gate.probe;if(quotaBlocked())throw quotaError();}
+    const previous=readCooldown();
+    if(previous.until>0&&!quotaBlocked()){
+      let release;gate.probe=new Promise(resolve=>{release=resolve;});
+      try{
+        const result=await rawRequest(path,opts);
+        if(!quotaBlocked())writeCooldown({until:0,status:402,attempt:0});
+        return result;
+      }finally{gate.probe=null;release();}
+    }
+    return rawRequest(path,opts);
+  }
+  async function rawRequest(path, { method = 'GET', body, headers = {}, token, binary = false, download = false } = {}, recoveryProbe=false) {
+    if (!recoveryProbe && quotaBlocked()) throw quotaError();
     let res;
     try { res = await f(base + path, { method, headers: { apikey: key, Authorization: 'Bearer ' + (token || key), 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : (binary ? body : JSON.stringify(body)) }); }
     catch (e) { throw new SupabaseError('Sin conexión con Supabase. Revisá tu internet.', { offline: true }); }
     if (download && res.ok) return new Uint8Array(await res.arrayBuffer());
     let data = null; try { data = res.status === 204 ? null : await res.json(); } catch (e) { data = null; }
     if (!res.ok) {
-      if (res.status === 402) { restrictQuota(); throw quotaError(); }
+      if (res.status === 402 || res.status === 429) { restrictQuota(res.status,res.headers?.get?.('Retry-After')); throw quotaError(); }
       const code = (data && (data.code || data.error_code || data.error)) || '';
       const msg = MESSAGES[code] || MESSAGES[data && data.error_code] || (data && (data.message || data.msg || data.error_description)) || ('Error ' + res.status);
       throw new SupabaseError(msg, { status: res.status, code: String(code) });
@@ -92,14 +142,41 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     return data;
   }
 
+  // Explicit user action, never an automatic bypass of Retry-After.
+  // One harmless public metadata read per minute, without refreshing a token.
+  async function probeRecovery(){
+    const old=readCooldown();
+    if(!quotaBlocked())return true;
+    if(old.status===429||gate.probe||now()-(old.lastProbeAt||0)<60000)throw quotaError();
+    writeCooldown({...old,lastProbeAt:now()});const claimed=readCooldown();
+    let release;gate.probe=new Promise(resolve=>{release=resolve;});
+    try{
+      await rawRequest('/rest/v1/stores?select=id&limit=1',{},true);
+      const latest=readCooldown();if(latest.writtenAt!==claimed.writtenAt||latest.status!==claimed.status||latest.until!==claimed.until){if(quotaBlocked())throw quotaError();return true;}
+      writeCooldown({until:0,status:402,attempt:0});return true;
+    }finally{gate.probe=null;release();}
+  }
+
   // ── Auth ─────────────────────────────────────────────
-  const setSession = d => { sess = d ? { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: d.expires_at || Math.floor(now() / 1000) + (d.expires_in || 3600), user: d.user || (sess && sess.user) } : null; onSession(sess); return sess; };
+  const setSession = d => { refreshFailure=null;refreshRetryAt=0;refreshAttempt=0; sess = d ? { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: d.expires_at || Math.floor(now() / 1000) + (d.expires_in || 3600), user: d.user || (sess && sess.user) } : null; onSession(sess); return sess; };
   const auth = {
     get session() { return sess; },
     async signIn(email, password) { return setSession(await raw('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })); },
     async signUp(email, password) { const d = await raw('/auth/v1/signup', { method: 'POST', body: { email, password } }); return d && d.access_token ? setSession(d) : { pendingConfirmation: true, user: d && (d.user || d) }; },
-    async refresh() { if (!sess || !sess.refresh_token) throw new SupabaseError('Hay que volver a iniciar sesión.', { code: 'no_session' }); if(refreshing)return refreshing;const original=sess;refreshing=raw('/auth/v1/token?grant_type=refresh_token', { method:'POST',body:{refresh_token:original.refresh_token} }).then(result=>{if(sess!==original)throw new SupabaseError('Cambió la sesión.',{code:'no_session'});return setSession(result);}).finally(()=>{refreshing=null;});return refreshing; },
-    signOut() { sess = null; onSession(null); },
+    async refresh() { if (!sess || !sess.refresh_token) throw new SupabaseError('Hay que volver a iniciar sesión.', { code: 'no_session' }); if(refreshing)return refreshing;if(refreshFailure&&now()<refreshRetryAt)throw refreshFailure;const original=sess;refreshing=raw('/auth/v1/token?grant_type=refresh_token', { method:'POST',body:{refresh_token:original.refresh_token} }).then(result=>{
+      if(sess!==original)throw new SupabaseError('Cambió la sesión.',{code:'no_session'});
+      if(!result?.access_token||!result?.refresh_token)throw new SupabaseError('La renovación devolvió una sesión incompleta.',{status:503});
+      return setSession(result);
+    }).catch(error=>{
+      if(sess===original){
+        // Only explicit auth revocation ends the session. Network, quota and
+        // throttling errors keep the saved account available for recovery.
+        if(['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired'].includes(error.code)){setSession(null);}
+        else if(error.offline||error.status>=500){refreshFailure=error;refreshRetryAt=now()+Math.min(300000,15000*2**Math.min(refreshAttempt++,5));}
+      }
+      throw error;
+    }).finally(()=>{refreshing=null;});return refreshing; },
+    signOut() { setSession(null); },
     /** Solicita un código temporal solo para cuentas existentes (no crea usuarios). */
     async sendLoginCode(email) {
       await raw('/auth/v1/otp', { method: 'POST', body: { email: String(email).trim(), create_user: false } });
@@ -136,7 +213,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
       await raw('/auth/v1/user', { method: 'PUT', body: { password }, token: await auth.token() });
       return true;
     },
-    async token() { if (!sess) return null; if (sess.expires_at - 60 <= Math.floor(now() / 1000)) await auth.refresh(); return sess.access_token; },
+    async token() { if (!sess) return null; if (sess.expires_at - 60 <= Math.floor(now() / 1000)) await auth.refresh(); return sess?.access_token||null; },
     get user() { return sess && sess.user; },
   };
 
@@ -193,11 +270,11 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     const metaSig = row => JSON.stringify([row.status,row.payment_provider??null,row.payment_status??null,row.payment_ref??null,row.payment_updated_at??null]);
     const metadata = new Map(initialRows.map(row=>[row.id,metaSig(row)]));
     const revisions = new Map();
-    let pollingBusy = null, interval = null, legacySchema=false;
+    let pollingBusy = null, interval = null, legacySchema=false,lastRefreshError=null;
     const refresh = () => {
       if(closed || quotaBlocked())return Promise.resolve(0);
       if(pollingBusy)return pollingBusy;
-      pollingBusy=(async()=>{
+      lastRefreshError=null;pollingBusy=(async()=>{
         const before = new Map(revisions);
         if(legacySchema){const rows=await orders.list(storeId);if(!closed)rows.slice().reverse().forEach(row=>emit(row,true));return rows.length;}
         let rows;
@@ -217,14 +294,14 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
             emit(row,true);metadata.set(row.id,metaSig(row));
           }
         }
-        if(mode==='cuota restringida'||mode==='sin conexión')status(interval===healthyPollMs?'en vivo':'consulta periódica');
+        if(mode==='cuota restringida'||mode==='límite temporal'||mode==='sin conexión')status(interval===healthyPollMs?'en vivo':'consulta periódica');
         return rows.length;
-      })().catch(e=>{if(e.status===402)status('cuota restringida');else if(mode!=='en vivo')status('sin conexión');return 0;}).finally(()=>{pollingBusy=null;});
+      })().catch(e=>{lastRefreshError=e;if(e.status===402)status('cuota restringida');else if(e.status===429)status('límite temporal');else if(mode!=='en vivo')status('sin conexión');return 0;}).finally(()=>{pollingBusy=null;});
       return pollingBusy;
     };
     const startPolling = (degraded = true) => {
       if (closed) return;
-      if (degraded) status(quotaBlocked()?'cuota restringida':'consulta periódica');
+      if (degraded) status(quotaBlocked()?(readCooldown().status===429?'límite temporal':'cuota restringida'):'consulta periódica');
       const next=degraded?pollMs:healthyPollMs;
       if(poll&&interval===next)return;
       clearTimer(poll);interval=next;
@@ -288,7 +365,7 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
     }
     startPolling();
     connectSocket();
-    return { refresh, get mode() { return mode; }, close() { closed=true;clearConnectionTimers();clearTimer(poll);clearTimer(retry);try{ws?.close();}catch{}ws=null; } };
+    return { refresh, async resumeNow(){if(!closed&&!quotaBlocked()){clearTimer(retry);retry=null;connectSocket();const count=await refresh();if(lastRefreshError)throw lastRefreshError;return count;}}, get mode() { return mode; }, close() { closed=true;clearConnectionTimers();clearTimer(poll);clearTimer(retry);try{ws?.close();}catch{}ws=null; } };
   }
 
   const storage = {
@@ -303,5 +380,5 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
       return raw('/storage/v1/object/public/sahten-photos/' + path.split('/').map(encodeURIComponent).join('/'), { download: true });
     },
   };
-  return { url: base, anonKey: key, auth, rpc, store, orders, storage, subscribeOrders, raw, quotaBlocked, restrictQuota };
+  return { url: base, anonKey: key, auth, rpc, store, orders, storage, subscribeOrders, raw, quotaBlocked, restrictQuota, probeRecovery, cooldownInfo:()=>({...readCooldown()}) };
 }

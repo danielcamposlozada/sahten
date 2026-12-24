@@ -26,3 +26,11 @@ it('un payload del navegador no puede presentarse como pago aprobado',()=>{
   expect(paymentFields({payload:{paymentMethod:'mercadopago',paymentStatus:'paid',paymentProvider:'mercadopago'}})).toMatchObject({paymentStatus:'unverified',paymentProvider:null});
   expect(paymentFields({payment_provider:'mercadopago',payment_status:'refunded',payment_ref:'checkout1',payload:{}})).toMatchObject({paymentStatus:'refunded',paymentStatusLabel:'Reembolsado'});
 });
+it('coalesces repeated account reads, invalidates after mutation and never shares across stores',async()=>{
+ const {createPaymentClient}=await import('../src/payments/client.js');
+ let now=0,calls=0;const conn={storeId:'one',projectId:'p1'},cl={auth:{token:async()=> 'USER'},raw:async(path,opts)=>{calls++;return {store:conn.storeId};}};
+ const client=createPaymentClient({online:{conn:()=>conn,controller:{client:cl,info:()=>({signedIn:true})}},now:()=>now});
+ const rows=await Promise.all(Array.from({length:50},()=>client.load()));expect(rows.every(r=>r.store==='one')).toBe(true);expect(calls).toBe(1);
+ await client.load();expect(calls).toBe(1);now=60001;await client.load();expect(calls).toBe(2);
+ await client.save({});await client.load();expect(calls).toBe(4);conn.storeId='two';expect((await client.load()).store).toBe('two');expect(calls).toBe(5);
+});

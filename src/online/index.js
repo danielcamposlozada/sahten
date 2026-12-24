@@ -40,7 +40,7 @@ export function createOnline({ w = window, project, events }) {
     orders: { list: () => w.sahtenOrders(), save: () => { if (typeof w._saveOrders === 'function') w._saveOrders(); }, add: (o, { initial = false } = {}) => { w.SAHTEN.pricing?.capture(o, { basis: 'from-quote' }); w.sahtenOrders().unshift(o); if (typeof w._saveOrders === 'function') w._saveOrders(); w.SAHTEN.receipts?.enqueue(o, {origin:'online', initial, timing:'arrival'}); }, arrived: o => w.SAHTEN.receipts?.enqueue(o, {origin:'online', timing:'arrival'}) },
     notify: n => { try { w.pushNotification({ type: 'order', source: 'menu-online', sound: n.sound === true, title: n.title, body: n.body }); } catch (e) { /* sin notificaciones */ } },
     refresh: () => { try { if (w.currentPanel === 'mostrador') w.renderMostrador(); } catch (e) { /* */ } },
-    storage: config,
+    storage: config, browserStorage: (()=>{try{return w.localStorage;}catch{return null;}})(),
   };
   const controller = createController(host);
 
@@ -148,12 +148,12 @@ export function createOnline({ w = window, project, events }) {
   w.addEventListener('sahten:delivery-state',e=>{if(!conn()?.storeId||session.readOnly||writeScope(role())!=='project')return;deliveryPublisher.set('delivery',e.detail.enabled);});
   salesPublisher.onChange(info=>{if(info.state==='publicado')readStates();if(w.document){w.SAHTEN.salesAvailability?.renderStatus();ui.renderAvailability();w._moAvailabilityStatus?.();}});
   w.addEventListener('sahten:sales-availability',e=>{if(!conn()?.storeId||session.readOnly||writeScope(role())!=='project')return;const {id,available,resumeAt}=e.detail||{};salesPublisher.set(id,available,resumeAt);});
-  let readingStates=false,lastStatesAt=0,lastStatesScope='';
+  let readingStates=false,lastStatesAt=0,lastStatesScope='',lastStatesClient=null;
   async function readStates(force=true){
     if(readingStates||!w.document||!controller.info().signedIn||!conn()?.storeId||remoteViewing||controller.client?.quotaBlocked?.())return;
-    const scope=JSON.stringify([session.id,conn().url,conn().storeId]);if(!force&&scope===lastStatesScope&&Date.now()-lastStatesAt<120000)return;lastStatesScope=scope;lastStatesAt=Date.now();
+    const scope=JSON.stringify([session.id,conn().url,conn().storeId]);const readClient=controller.client;if(!force&&scope===lastStatesScope&&readClient===lastStatesClient&&Date.now()-lastStatesAt<120000)return;lastStatesScope=scope;lastStatesClient=readClient;lastStatesAt=Date.now();
     readingStates=true;const id=session.id,storeId=conn().storeId,url=conn().url,deliveryBefore=w._getTiendaConfig?.().deliveryEnabled,zoneBefore=clone(w._getTiendaConfig?.().deliveryV2||null),hoursBefore=clone(w._getTiendaConfig?.()||{});
-    try{const [remote,delivery,zones,hours,configuration]=await Promise.all([controller.readAvailability(),controller.readDeliveryAvailability().catch(()=>null),controller.readDeliveryZoneState().catch(()=>null),controller.readServiceHours().catch(()=>null),controller.readDeliveryConfiguration().catch(()=>null)]);if(!w.document||id!==session.id||storeId!==conn()?.storeId||url!==conn()?.url)return;let changed=false;
+    try{const [remote,delivery,zones,hours,configuration]=await Promise.all([controller.readAvailability(),controller.readDeliveryAvailability().catch(()=>null),controller.readDeliveryZoneState().catch(()=>null),controller.readServiceHours().catch(()=>null),controller.readDeliveryConfiguration().catch(()=>null)]);if(!w.document||readClient!==controller.client||id!==session.id||storeId!==conn()?.storeId||url!==conn()?.url)return;let changed=false;
       if(delivery&&!deliveryPublisher.info().changes.delivery&&deliveryBefore===w._getTiendaConfig?.().deliveryEnabled)w.SAHTEN.delivery?.operation?.applyRemote(delivery);
       if(zones)w.SAHTEN.delivery?.zoneOperation?.applyRemote(zones,zoneBefore);
       if(hours)w.SAHTEN.delivery?.hours?.applyRemote(hours,hoursBefore);

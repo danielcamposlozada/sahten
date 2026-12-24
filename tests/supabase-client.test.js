@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createClient, validateConnection, slugify, validSlug, SupabaseError, parseEmailActionLink } from '../src/online/supabase.js';
+import { createClient, createRequestCooldown, validateConnection, slugify, validSlug, SupabaseError, parseEmailActionLink } from '../src/online/supabase.js';
 import { toLocalOrder, STATUS_TO_REMOTE } from '../src/online/orders.js';
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -300,4 +300,70 @@ describe('pedido de la web → pedido del Mostrador', () => {
     expect(toLocalOrder({ ...row, status: 'preparando', payload: { ...row.payload, source: 'pickup' } }, [])).toMatchObject({ source: 'pickup', status: 'en_preparacion' });
     expect(STATUS_TO_REMOTE.en_preparacion).toBe('preparando');
   });
+});
+
+describe('request discipline across sessions',()=>{
+  const expired={access_token:'T1',refresh_token:'R1',expires_at:-1,user:{id:'u'}};
+  it('500 concurrent refresh callers during quota make one request; persists cooldown across reopening',async()=>{
+    let now=0,status=402,requests=0;
+    const m=new Map(),storage={get:(k,d)=>m.get(k)??d,set:(k,v)=>m.set(k,v)};
+    const fetchImpl=async()=>{requests++;return {status,ok:status===200,headers:new Headers(),json:async()=>status===200?{access_token:'T2',refresh_token:'R2',expires_in:3600,user:{id:'u'}}:{message:'quota'}};};
+    const make=()=>createClient({url:URL_OK,anonKey:ANON,session:expired,now:()=>now,fetchImpl,cooldown:createRequestCooldown(storage,URL_OK)});
+    const first=make();
+    const result=await Promise.allSettled(Array.from({length:500},()=>first.auth.token()));
+    expect(result.every(r=>r.status==='rejected'&&r.reason.status===402)).toBe(true);expect(requests).toBe(1);
+    expect(first.auth.session).toEqual(expired);
+    const reopened=make();now=299000;await expect(reopened.auth.token()).rejects.toMatchObject({status:402});expect(requests).toBe(1);
+    now=300001;await expect(reopened.auth.token()).rejects.toMatchObject({status:402});expect(requests).toBe(2);
+    now+=599000;await expect(make().auth.token()).rejects.toMatchObject({status:402});expect(requests).toBe(2);
+    now+=2000;status=200;expect(await reopened.auth.token()).toBe('T2');expect(requests).toBe(3);
+    expect(JSON.stringify([...m])).not.toMatch(/T1|R1|T2|R2/);
+  });
+  it('honors 429 Retry-After, suppresses repeat, retains session and resets cooldown after success',async()=>{
+    let now=0,requests=0;const quotaState={until:0};
+    const c=createClient({url:URL_OK,anonKey:ANON,session:expired,quotaState,now:()=>now,
+      fetchImpl:async()=>{requests++;return requests===1?{ok:false,status:429,headers:new Headers({'Retry-After':'120'}),json:async()=>({})}:{ok:true,status:200,json:async()=>({access_token:'T2',refresh_token:'R2',expires_in:3600})};}});
+    await expect(c.auth.token()).rejects.toMatchObject({status:429});
+    now=119000;await expect(c.auth.token()).rejects.toMatchObject({status:429});expect(requests).toBe(1);expect(c.auth.session).toEqual(expired);
+    now=120001;expect(await c.auth.token()).toBe('T2');expect(requests).toBe(2);expect(quotaState.until).toBe(0);
+  });
+  it('after sign-out a late refresh cannot revive a session',async()=>{
+    let finish;const c=createClient({url:URL_OK,anonKey:ANON,session:expired,fetchImpl:()=>new Promise(r=>finish=r)});
+    const pending=c.auth.token();c.auth.signOut();finish({ok:true,status:200,json:async()=>({access_token:'new',refresh_token:'new'})});
+    await expect(pending).rejects.toMatchObject({code:'no_session'});expect(c.auth.session).toBeNull();
+  });
+  it('after quota release serializes a single recovery probe even for unrelated pending reads',async()=>{
+    let now=0,count=0,finish;const q={until:1,status:402,attempt:1};
+    const client=createClient({url:URL_OK,anonKey:ANON,quotaState:q,now:()=>now,fetchImpl:()=>{count++;return new Promise(r=>finish=r);}});
+    now=2;const reads=Array.from({length:50},()=>client.raw('/rest/v1/orders'));expect(count).toBe(1);
+    finish({ok:false,status:402,json:async()=>({})});const results=await Promise.allSettled(reads);expect(results.every(r=>r.reason?.status===402)).toBe(true);expect(count).toBe(1);
+  });
+});
+it('manual quota probe is rate limited, public and read-only; 429 honors Retry-After',async()=>{
+  let now=1000,status=402;const requests=[];const quotaState={until:0};
+  const c=createClient({url:URL_OK,anonKey:ANON,session:{access_token:'private',refresh_token:'r',expires_at:9e9,user:{id:'u'}},quotaState,now:()=>now,fetchImpl:async(url,opts)=>{requests.push({url,opts});return {status,ok:status===200,json:async()=>({})};}});
+  await expect(c.raw('/rest/v1/orders')).rejects.toMatchObject({status:402});
+  await expect(c.probeRecovery()).rejects.toMatchObject({status:402});expect(requests).toHaveLength(1);
+  now+=60001;status=200;expect(await c.probeRecovery()).toBe(true);expect(requests).toHaveLength(2);
+  expect(requests[1].url).toContain('/rest/v1/stores?select=id&limit=1');expect(requests[1].opts.headers.Authorization).toBe('Bearer '+ANON);expect(c.quotaBlocked()).toBe(false);
+  status=429;await expect(c.raw('/rest/v1/orders')).rejects.toMatchObject({status:429});await expect(c.probeRecovery()).rejects.toMatchObject({status:429});expect(requests).toHaveLength(3);
+});
+it('successful manual recovery propagates clearing cooldown to another context sharing metadata',async()=>{
+ let now=1000,status=402;const m=new Map(),storage={get:(k,d)=>m.get(k)??d,set:(k,v)=>m.set(k,v)};
+ const make=()=>createClient({url:URL_OK,anonKey:ANON,now:()=>now,cooldown:createRequestCooldown(storage,URL_OK),fetchImpl:async()=>({status,ok:status===200,json:async()=>({})})});
+ const a=make(),b=make();await expect(a.raw('/rest/v1/orders')).rejects.toMatchObject({status:402});expect(b.quotaBlocked()).toBe(true);
+ now+=60001;status=200;await a.probeRecovery();expect(b.quotaBlocked()).toBe(false);
+});
+it('a late successful manual probe does not erase a newer rate limit from another client',async()=>{
+ let now=1000,complete;const m=new Map(),storage={get:(k,d)=>m.get(k)??d,set:(k,v)=>m.set(k,v)};
+ const a=createClient({url:URL_OK,anonKey:ANON,now:()=>now,cooldown:createRequestCooldown(storage,URL_OK),fetchImpl:()=>new Promise(r=>complete=r)});
+ const b=createClient({url:URL_OK,anonKey:ANON,now:()=>now,cooldown:createRequestCooldown(storage,URL_OK)});
+ a.restrictQuota();now+=60001;const pending=a.probeRecovery();b.restrictQuota(429,'120');
+ complete({ok:true,status:200,json:async()=>({})});await expect(pending).rejects.toMatchObject({status:429});expect(a.quotaBlocked()).toBe(true);
+});
+it('explicit feed recovery rejects failed reconciliation instead of reporting zero as success',async()=>{
+ const f=fakeFetch({'/rest/v1/orders':{status:402,body:{message:'quota'}}});
+ const timers=[];const c=createClient({url:URL_OK,anonKey:ANON,fetchImpl:f,WebSocketImpl:FakeWS,session:{access_token:'T',refresh_token:'R',expires_at:9e9,user:{id:'u'}}});
+ const feed=c.subscribeOrders('store',{onInsert:()=>{},setTimer:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimer:()=>{}});
+ await expect(feed.resumeNow()).rejects.toMatchObject({status:402});expect(feed.mode).toBe('cuota restringida');feed.close();
 });
