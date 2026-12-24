@@ -60,6 +60,7 @@ export function buildMenuJson(s, { menuConfig = {}, tienda = {}, images = {}, su
     },
     config: {
       enabled: menuConfig.enabled !== false, title: menuConfig.title || 'Nuestro Menú', subtitle: menuConfig.subtitle || '',
+      whatsappOrdersEnabled: menuConfig.whatsappOrdersEnabled === true,
       showPrices, showImages, deliveryNote: menuConfig.deliveryNote || '',
       categories: cats, categoryImages,
       productVisibility: Object.fromEntries(s.products.filter(p => !p.recetaOnly && p.name).map(p => [p.id, items.some(item => item.id === p.id && !item.upsellOnly)])),

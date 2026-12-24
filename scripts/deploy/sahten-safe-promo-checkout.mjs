@@ -14,6 +14,7 @@ import {localDateParts,scheduleMatches,activeCampaigns} from '../../src/core/pro
 import {salesPaused} from '../../src/core/sales-availability.js';
 import {parseStorefrontCart,storefrontCartKey,storefrontCartLabel} from '../../src/online/storefront.js';
 import {productionSourceFromEnv} from './production-source.mjs';
+import {preparePublicPhotoAssets,writePublicPhotoAssets} from './photo-pages-assets.mjs';
 
 // Producción de origen: la lee el workflow de Cloudflare (canonical_deployment) antes de armar; ver production-source.mjs.
 const {id:SOURCE_DEPLOYMENT_ID,url:PINNED_URL}=productionSourceFromEnv();
@@ -58,7 +59,7 @@ async function run(){
  const base=JSON.parse(assets.get('/menu.json').toString('utf8'));
  const live=await liveMenu(base);
  const vite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
- let storefront,menu,homepage,descriptions,deliveryPage;
+ let storefront,menu,homepage,descriptions,deliveryPage,photoAssets=null;
  const infoPages=new Map();
  const barrioPages=new Map(),barrioHashes={};
  let notFoundPage;
@@ -71,6 +72,9 @@ async function run(){
   menu=accurateEditorialMenu(publishedMenuWithLiveCatalog(base,live));
   menu.supabase={...base.supabase,storeId:base.supabase.storeId};
   check(menu,base,live);
+  // Explicit build-time opt-in; default production packaging stays unchanged.
+  if(process.env.SAHTEN_APPROVED_PHOTO_DERIVATIVES){photoAssets=await preparePublicPhotoAssets(process.env.SAHTEN_APPROVED_PHOTO_DERIVATIVES,menu);menu.publicPhotoManifestPath=photoAssets.manifestPath;menu.supabase.publicPhotoVariants=true;}
+  if(process.env.SAHTEN_ENABLE_PUBLIC_CACHE==='true')menu.supabase.publicProjectionCache=true;
   const hoursScript=serviceHoursPageScript(menu);
   const pinnedHome=new JSDOM(assets.get('/index.html').toString('utf8'));
   const videoDates=Object.fromEntries([...pinnedHome.window.document.querySelectorAll('script[type="application/ld+json"]')].map(el=>JSON.parse(el.textContent)).filter(x=>x['@type']==='VideoObject'&&x.contentUrl&&x.uploadDate).map(x=>[x.contentUrl.split('/').at(-1).replace(/\.mp4$/,''),x.uploadDate]));
@@ -141,8 +145,9 @@ async function run(){
  await fs.writeFile(path.join(output,'editorial','editorial-shell.js'),cartHelpers+'\n'+shellRuntime);
  const state=await fs.readFile('src/online/editorial-state.js','utf8');
  const runtime=await fs.readFile('media/sahten-editorial/home-runtime.js','utf8');
+ const webState=await fs.readFile('src/online/web-state.js','utf8');
  const helpers="const PROMOTIONS_TZ='America/Argentina/Buenos_Aires';\n"+[localDateParts,scheduleMatches,activeCampaigns,salesPaused].map(f=>f.toString()).join('\n');
- await fs.writeFile(path.join(output,'editorial','home.js'),helpers+'\n'+state.replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')+'\n'+runtime);
+ await fs.writeFile(path.join(output,'editorial','home.js'),helpers+'\n'+[state,webState].map(s=>s.replace(/^import[^\n]*\n/gm,'').replace(/^export\s+/gm,'')).join('\n')+'\n'+runtime);
  await fs.writeFile(path.join(output,INDEXNOW_KEY+'.txt'),INDEXNOW_KEY);
  await fs.writeFile(path.join(output,'index.html'),homepage);
  await fs.writeFile(path.join(output,'sitemap.xml'),sitemapWithBarrios(editorialSitemap(assets.get('/sitemap.xml').toString('utf8'),menu.site.seo.url),menu.site.seo.url,new Date(),barrioHashes));
@@ -153,6 +158,7 @@ async function run(){
  await fs.writeFile(path.join(output,'404.html'),notFoundPage);
  await fs.writeFile(path.join(output,'_redirects'),redirectsFile());
  await fs.writeFile(path.join(output,'menu.json'),JSON.stringify(menu,null,1));
+ await writePublicPhotoAssets(photoAssets,output);
  const generated=['/index.html','/pedir/index.html','/menu.json',...[...infoPages.keys()].map(p=>'/'+p),'/sitemap.xml',...[...barrioPages.keys()].map(p=>'/'+p),'/404.html','/_redirects'];
  const report={
   status:'ready-for-safe-checkout-review',sourceDeploymentId:SOURCE_DEPLOYMENT_ID,

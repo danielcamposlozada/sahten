@@ -2,6 +2,17 @@
 
 ## Sin publicar
 
+- App: «Nube y usuarios → Monitoreo preventivo» agrega una consulta manual y separada de Supabase y Cloudflare, exclusiva para dueño/administrador. Requiere configurar la función de servidor; no activa polling, compras ni cambios de plan.
+
+- Borrador incremental (requiere migración revisada): revisión de operaciones condicional por versión, cursor local validado y paginación de metadatos de pedidos al reconectar/periódicamente, sin repetir descargas completas ni omitir pagos históricos.
+
+- App: conserva sesión y datos locales ante límites 402/429, comparte pausa persistida por proyecto, evita ráfagas de renovación y permite una comprobación manual acotada. Reutiliza conciliación de ventas por versión confirmada para no descargar nuevamente la base completa al guardar; lecturas de conexión de pagos agrupadas por cuenta/negocio.
+
+- Integración normal (borrador): une app owner/admin + contrato público de revisiones y checkout, portada y páginas SEO con una señal ligera por página, sin repetir la carta completa. Conserva precio en carrito abierto y actualiza precio publicado al quitarlo. Evita pedidos duplicados entre WhatsApp y el checkout. Configuración pública de fidelidad también emite solo contador, sin datos privados. No se aplicaron migraciones ni se publicó esta fase.
+
+- Menú Online: control separado «Permitir pedidos por WhatsApp» para dueño y administrador; conserva checkout principal. Depende de migración de estado operativo específica, por aplicar con aprobación. Confirma lectura del servidor y no publica catálogo ni precios pendientes; ante error mantiene estado sin verificar.
+- Web (borrador): WhatsApp como opción secundaria solo con autorización pública explícita. Las revisiones de catálogo, disponibilidad, servicio, promociones y checkout reemplazan la descarga periódica de la carta completa; compatibilidad con servidor antiguo por lectura escalar y respaldo, y pausa de cinco minutos ante cuota HTTP 402. Pendiente integrar migraciones y probar en staging, no publicado.
+
 ## 0.4.64
 
 - App: reduce consultas repetidas a Supabase. El respaldo de pedidos usa metadatos livianos y descarga el ticket completo cuando cambia; Realtime conserva sonido e impresión. El equipo/auditoría se consulta al abrir Nube, con caché; estados y sincronización de proyecto cada dos minutos, autorizaciones de delivery cada minuto. Un HTTP 402 por cuota pone en pausa las llamadas por cinco minutos sin borrar datos locales ni abandonar la sesión guardada; el canal Realtime se reconecta solo y consulta pedidos faltantes al volver.
@@ -619,3 +630,5 @@ Los campos de historia y movimiento, publicados en la web el 29/10, también se 
 - i18n mínimo (`t()`, es-AR) para los textos del núcleo.
 - Tests con Vitest (95): baseline de precios idéntico a v3 en 6 escenarios, GF mensual, costos, combos, precios, proyección,
   stock, asistente de estrategia y eventos.
+
+- Propuesta: sincronización de escritorios por señal Realtime de versión, sin replicar JSON de proyecto y con fallback periódico.

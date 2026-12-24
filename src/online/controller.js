@@ -11,7 +11,7 @@
 //   fetchImpl, WebSocketImpl                red
 // }
 // ═══════════════════════════════════════════════════════════
-import { createClient, validateConnection, validSlug, slugify, SupabaseError } from './supabase.js';
+import { createClient, createRequestCooldown, validateConnection, validSlug, slugify, SupabaseError } from './supabase.js';
 import { createImageStore, menuWithCloudImages } from './images.js';
 import { toLocalOrder, STATUS_FROM_REMOTE, STATUS_TO_REMOTE, paymentFields } from './orders.js';
 
@@ -29,8 +29,16 @@ export function createController(host) {
   const emit = () => listeners.forEach(fn => { try { fn(api.info()); } catch (e) { console.error(e); } });
   const set = (m, e) => { mode = m; error = e || null; emit(); };
   const sessKey = () => 'online-session:' + (host.projectId() || 'x');
-  const quotas = new Map();
-  const mk = (conn, session, persist = true) => {const url=String(conn.url||'').replace(/\/+$/,'');if(!quotas.has(url))quotas.set(url,{until:0});return createClient({ quotaState:quotas.get(url),url: conn.url, anonKey: conn.anonKey, fetchImpl: host.fetchImpl, WebSocketImpl: host.WebSocketImpl, session, onSession: s => { if (persist) host.storage.set(sessKey(), s); } });};
+  const quotas = new Map(),sessionOwners=new Map();
+  let resumePending=null,resumeScope=null;
+  const mk = (conn, session, persist = true) => {
+    const url=String(conn.url||'').trim().replace(/\/+$/,'');
+    if(!quotas.has(url))quotas.set(url,createRequestCooldown(host.storage,url,host.browserStorage));
+    const storageKey=sessKey(),owner={};
+    if(persist)sessionOwners.set(storageKey,owner);
+    return createClient({cooldown:quotas.get(url),url:conn.url,anonKey:conn.anonKey,fetchImpl:host.fetchImpl,WebSocketImpl:host.WebSocketImpl,session,
+      onSession:s=>{if(persist&&sessionOwners.get(storageKey)===owner)host.storage.set(storageKey,s);}});
+  };
 
   function importRow(row, { initial = false } = {}) {
     if (!row?.id) return;
@@ -90,7 +98,7 @@ export function createController(host) {
       await refreshOrderHistory(ctx, { full:true, generation });check(ctx);
     } catch (e) { if (e.code === 'project_changed' || !current()) return; set('conectado', e.message); }
     if (!current()) return;
-    feed = ctx.client.subscribeOrders(ctx.storeId, { initialRows:baselineRows, onInsert: row => { if (current()) importRow(row); }, onStatus: s => { if (current()) { lastFeed = s; emit(); } } });
+    feed = ctx.client.subscribeOrders(ctx.storeId, { initialRows:baselineRows, onInsert: (row,meta) => { if (current()) importRow(row,{initial:meta?.historical===true&&!(Date.parse(row.created_at||'')>=feedStarted)}); }, onStatus: s => { if (current()) { lastFeed = s; emit(); } } });
   }
   // Lectura completa al reabrir; lectura incremental en intervalos normales.
   // Nunca se borra un pedido local porque no aparezca en una página de resultados.
@@ -140,9 +148,18 @@ export function createController(host) {
   }
 
   const api = {
-    info: () => ({ mode, error, signedIn: !!(client && client.auth.user), email: client && client.auth.user && client.auth.user.email, configured: !!(host.conn.url && host.conn.anonKey), storeId: host.conn.storeId || '', slug: host.conn.slug || '', feed: lastFeed, lastSync }),
+    info: () => ({ mode, error, signedIn: !!(client && client.auth.user), email: client && client.auth.user && client.auth.user.email, configured: !!(host.conn.url && host.conn.anonKey), storeId: host.conn.storeId || '', slug: host.conn.slug || '', feed: lastFeed, lastSync, cooldown:client?.quotaBlocked?.()?client.cooldownInfo():null }),
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get client() { return client; },
+    async retryConnection() {
+      if(!client)throw new SupabaseError('Conectá el proyecto primero.');
+      const ctx=context();await ctx.client.probeRecovery();check(ctx);
+      if(ctx.client.auth.session){await ctx.client.auth.token();check(ctx);}
+      if(feed)await feed.resumeNow();else if(ctx.client.auth.session)await startFeed();
+      check(ctx);if(ctx.client.quotaBlocked())throw new SupabaseError('La conexión todavía está limitada. Los pedidos y datos locales se conservan.',{status:ctx.client.cooldownInfo().status});
+      if(lastFeed==='sin conexión'||lastFeed==='límite temporal'||lastFeed==='cuota restringida')throw new SupabaseError('Todavía no se pudo verificar la recepción de pedidos. Reintentá cuando se restablezca la conexión.');
+      set(ctx.client.auth.session?'conectado':'sin sesión');return true;
+    },
     async refreshOrders() { return feed?.refresh ? feed.refresh() : refreshOrderHistory(context()); },
 
     /** Conectar: valida, inicia sesión (o crea la cuenta), busca o crea la tienda por slug y guarda la conexión en el proyecto. */
@@ -164,16 +181,24 @@ export function createController(host) {
 
     /** Al abrir un proyecto ya conectado: retoma la sesión guardada (si no vence) y escucha pedidos. */
     async resume() {
-      stopFeed(); client = null;
-      if (!host.conn.url || !host.conn.anonKey) { set('desconectado'); return false; }
-      const session = host.storage.get(sessKey(), null);
-      try { client = mk(host.conn, session); } catch (e) { set('desconectado', e.message); return false; }
-      if (!session) { set('sin sesión'); return false; }
-      try { await client.auth.token(); set('conectado'); await startFeed(); return true; }
-      catch (e) {
-        if(e.offline||e.status===402){set('conectado',e.message);await startFeed();return true;}
-        client = null; set('sin sesión','Hay que iniciar sesión de nuevo.'); return false;
-      }
+      const scope=JSON.stringify([sessKey(),host.conn.url,host.conn.storeId]);
+      if(resumePending&&scope===resumeScope)return resumePending;
+      const run=async()=>{
+        stopFeed(); client=null;
+        if(!host.conn.url||!host.conn.anonKey){set('desconectado');return false;}
+        const session=host.storage.get(sessKey(),null);
+        try{client=mk(host.conn,session);}catch(e){set('desconectado',e.message);return false;}
+        if(!session){set('sin sesión');return false;}
+        const ctx=context();
+        try{await ctx.client.auth.token();check(ctx);set('conectado');await startFeed();return true;}
+        catch(e){
+          try{check(ctx);}catch{return false;}
+          if(e.offline||e.status===402||e.status===429||e.status>=500){set('conectado',e.message);await startFeed();return true;}
+          client=null;set('sin sesión','Hay que iniciar sesión de nuevo.');return false;
+        }
+      };
+      resumeScope=scope;const promise=run();resumePending=promise;
+      try{return await promise;}finally{if(resumePending===promise){resumePending=null;resumeScope=null;}}
     },
 
     async signIn(email, password) {
@@ -223,7 +248,7 @@ export function createController(host) {
 
     /** Cerrar sesión SIN perder la conexión del proyecto (URL, clave y tienda quedan guardadas para volver a entrar con email y contraseña). */
     signOut() {
-      stopFeed(); if (client) client.auth.signOut(); host.storage.set(sessKey(), null);
+      resumePending=null;resumeScope=null;stopFeed(); if (client) client.auth.signOut(); host.storage.set(sessKey(), null);
       client = mk(host.conn, null); set('sin sesión');
     },
     async recover(email) {
@@ -329,6 +354,13 @@ export function createController(host) {
         p_settings:settings,p_expected_revision:revision
       });
     },
+    async readWhatsAppOrderState() {
+      const ctx=context(); if(!ctx.client||!ctx.storeId)throw new SupabaseError('Conectá la tienda en Nube y usuarios.');
+      const result=await ctx.client.rpc('get_store_whatsapp_order_state',{p_store_id:ctx.storeId});check(ctx);return result;
+    },
+    async setWhatsAppOrderState(enabled,revision) {
+      return stateRpc('set_store_whatsapp_order_state',{p_enabled:enabled,p_expected_revision:revision});
+    },
     async readDeliveryZoneState() {
       if (!client || !host.conn.storeId) return null;
       const ctx=context(),result=await ctx.client.rpc('get_delivery_zone_states',{p_store_id:ctx.storeId});check(ctx);return result;
@@ -370,7 +402,10 @@ export function createController(host) {
         check(ctx);
         if (!allowed()) throw new SupabaseError('Se canceló la publicación automática.', { code: 'project_changed' });
         task?.update({ detail: 'Guardando el menú publicado…' });
-        await ctx.client.store.publishMenu(ctx.storeId, m); check(ctx); lastSync = new Date().toISOString(); syncStoreName(); emit(); task?.finish(); return m.products.length;
+        await ctx.client.store.publishMenu(ctx.storeId, m); check(ctx);
+        // Optional replica hook: never changes the authoritative publish result and never receives secrets.
+        try { Promise.resolve(host.photoReplica?.schedule({storeId:ctx.storeId,projectId:ctx.projectId})).catch(() => {}); } catch (e) { /* replica pending is separate from menu publication */ }
+        lastSync = new Date().toISOString(); syncStoreName(); emit(); task?.finish(); return m.products.length;
       } catch (e) { task?.fail(e); throw e; } finally { publishing = false; }
     },
 
