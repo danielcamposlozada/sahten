@@ -1,0 +1,38 @@
+[
+  {
+    "build": "staged-normal",
+    "route": "/",
+    "seconds": 32,
+    "requests": 9,
+    "bodyBytes": 106878,
+    "hours": 3,
+    "catalog": 3
+  },
+  {
+    "build": "staged-normal",
+    "route": "/pedir/",
+    "seconds": 32,
+    "requests": 7,
+    "bodyBytes": 106874,
+    "hours": 3,
+    "catalog": 3
+  },
+  {
+    "build": "staged-photo",
+    "route": "/",
+    "seconds": 32,
+    "requests": 6,
+    "bodyBytes": 74748,
+    "hours": 0,
+    "catalog": 3
+  },
+  {
+    "build": "staged-photo",
+    "route": "/pedir/",
+    "seconds": 32,
+    "requests": 4,
+    "bodyBytes": 84425,
+    "hours": 0,
+    "catalog": 3
+  }
+]
