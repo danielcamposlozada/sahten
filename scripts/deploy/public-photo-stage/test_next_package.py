@@ -79,6 +79,20 @@ class NextPackageTest(unittest.TestCase):
   self.assertEqual(mode,'bootstrap');self.assertEqual(len(d['photos']),40)
   d,mode=p.descriptor(PAGES,DEPLOY,reader)
   self.assertEqual(mode,'first_build');self.assertFalse(d['photos'])
+ def test_preserved_editorial_site_url_is_not_a_live_product_source(self):
+  au,_,_,_=self.a;bu,_,_,_=self.b
+  m=menu([au]);m['site']['images']={'hero':bu}
+  _,eligible,_=p.approved_sources(m)
+  self.assertIn(au,eligible);self.assertNotIn(bu,eligible)
+ def test_previous_static_photo_cleanup_keeps_original_and_unrelated(self):
+  opt=p.import_file('opt',HERE/'optimize-public-web.py')
+  u,_,entry,_=self.a
+  tag='<img src="'+u+'" alt="original">'
+  wrapped=opt.static_img(tag,{u:{'webp':[[entry['variants'][0]['src'],320]]}})
+  old=opt.add_runtime('<head></head>'+wrapped+'<img src="other.jpg" srcset="other-320.jpg 320w">','/photos/v1/runtime-'+'a'*64+'.js')
+  clean=opt.remove_previous_photo_markup(old)
+  self.assertIn(tag,clean);self.assertNotIn('data-sahten-photo',clean);self.assertNotIn('runtime-',clean)
+  self.assertIn('srcset="other-320.jpg 320w"',clean)
  def test_pinned_source_rejects_other_host_and_mismatch(self):
   with self.assertRaises(ValueError):p.pinned_pages_source('https://attacker.invalid',DEPLOY)
   with self.assertRaises(ValueError):p.pinned_pages_source('https://87654321.sahten-menu.pages.dev',DEPLOY)
