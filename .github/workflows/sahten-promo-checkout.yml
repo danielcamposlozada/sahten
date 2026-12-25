@@ -4,6 +4,7 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - "scripts/deploy/sahten-safe-promo-checkout.mjs"
+      - "scripts/deploy/public-photo-stage/**"
       - "scripts/deploy/catalog-integrity.mjs"
       - "scripts/deploy/indexnow.mjs"
       - "scripts/deploy/editorial-home.mjs"
@@ -24,6 +25,7 @@ on:
     branches: [main]
     paths:
       - "scripts/deploy/sahten-safe-promo-checkout.mjs"
+      - "scripts/deploy/public-photo-stage/**"
       - "scripts/deploy/catalog-integrity.mjs"
       - "scripts/deploy/indexnow.mjs"
       - "scripts/deploy/editorial-home.mjs"
@@ -68,6 +70,13 @@ jobs:
       - run: npm run check:versions
       - run: npm test
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar codificadores de fotos reproducibles
+        run: python -m pip install --disable-pip-version-check -r scripts/deploy/public-photo-stage/requirements.txt
+      - name: Probar identidad, reemplazo y reutilización de fotos
+        run: python -m unittest discover -s scripts/deploy/public-photo-stage -p 'test_*.py' -v
       - name: Leer la producción de origen en Cloudflare
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -89,6 +98,13 @@ jobs:
           rm -f "$RUNNER_TEMP/sahten-project.json"
       - name: Preservar portada, fotos y preparar checkout con promociones
         run: node scripts/deploy/sahten-safe-promo-checkout.mjs
+      - name: Empaquetar derivados inmutables y conservar polling optimizado
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/sahten-photo-verified"
+          python scripts/deploy/public-photo-stage/prepare-next-package.py --package sahten-promo-export --source-url "$SAHTEN_SOURCE_URL" --source-id "$SAHTEN_SOURCE_DEPLOYMENT_ID" --output "$stage"
+          mv sahten-promo-export "$RUNNER_TEMP/sahten-normal-package"
+          mv "$stage" sahten-promo-export
       - name: Revisar integridad del paquete antes de publicación
         run: |
           node --input-type=module <<'NODE'
@@ -100,6 +116,14 @@ jobs:
           assert.match(r.analyticsMeasurementId,/^G-[A-Z0-9]+$/);
           assert.ok(r.products>0);
           assert.equal(r.catalogPreserved,true);
+          const photo=r.publicPhotoOptimization;
+          assert.equal(photo.profile,'sahten-photo-v1-pillow13-webp82-avif65');
+          const publicPhotoIndex=JSON.parse(fs.readFileSync('sahten-promo-export/public-photo-index.json','utf8'));
+          assert.equal(publicPhotoIndex.version,1);
+          assert.equal(Object.keys(publicPhotoIndex.photos).length,photo.optimizedSources);
+          const photoHeaders=fs.readFileSync('sahten-promo-export/_headers','utf8');
+          assert.ok(photoHeaders.includes('/photos/v1/*\n  Cache-Control: public, max-age=31536000, immutable'));
+          assert.ok(photoHeaders.includes('/public-photo-index.json\n  Cache-Control: no-cache'));
           assert.equal(r.commercialFingerprint,r.sourceCatalogFingerprint);
           assert.equal(r.reviewedUpsellClient,true);
           const menu=JSON.parse(fs.readFileSync('sahten-promo-export/menu.json','utf8'));
