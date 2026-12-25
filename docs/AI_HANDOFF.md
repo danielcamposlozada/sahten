@@ -31,7 +31,7 @@
 
 ## 2026-12-25 — Release escritorio 0.4.66 — OpenAI Codex
 
-- Autorización de publicar solo optimización #200 head aa1cabdd; CI 51863405903 185 archivos, 1574 tests, builds online/offline OK. Merge exacto 0482752c (árbol PR verificado). Versiones 0.4.66 alineadas, sin cambios web/DB/plan, sin #197 ni otros PR. Canonical web antes a9ffb83a. Release instaladores pendiente de verificación. Rollback: usar instalador firmado 0.4.65, guardar/resguardar archivo local primero; no borrar objetos, no restaurar BD ni revertir web. Hardware y requests reales después de actualización no probados.
+- Autorización de publicar solo optimización #200 head aa1cabdd; CI 51863405903 185 archivos, 1574 tests, builds online/offline OK. Merge exacto 0482752c (árbol PR verificado). Versiones 0.4.66 alineadas, sin cambios web/DB/plan, sin #197 ni otros PR. Canonical web antes a9ffb83a. Release workflow 51864123440 attempt1 SUCCESS, 185 archivos/1574 tests, versiones y builds online/offline, Windows y Mac universal, publicación 23:54:21 UTC (20:54 ART) target 9f420fd. Descargados 8 assets con SHA256 GitHub coincidente; firmas Ed25519/Blake2b + trusted comment y 7 entradas manifest/3 paquetes verificados. Apple notarización no configurada. No workflow web disparado; canonical bd989480 corresponde a optimización web separada, no a este release. Rollback: usar instalador firmado 0.4.65, guardar/resguardar archivo local primero; no borrar objetos, no restaurar BD ni revertir web. Hardware y requests reales después de actualización no probados.
 
 ---
 
