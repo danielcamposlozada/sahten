@@ -30,6 +30,23 @@ def compact_manifest(directory,menu,out):
  runtime=(ROOT/'photo-runtime.js').read_text().replace('/*__PHOTO_MAP__*/{}',json.dumps(maps,separators=(',',':')).replace('<','\\u003c'))
  name='runtime-'+sha(runtime.encode())+'.js';(dest/name).write_text(runtime)
  return maps,'/photos/v1/'+name,files
+def remove_previous_photo_markup(s):
+ # Informational HTML may be copied from the previously optimized canonical.
+ # Strip only our explicitly marked static attributes and content-hashed runtime,
+ # leaving unrelated images/scripts and the original src intact.
+ s=re.sub(r'<script\b[^>]*\bsrc="/photos/v1/runtime-[a-f0-9]{64}\.js"[^>]*></script\s*>','',s,flags=re.I)
+ s=s.replace('<style>.sahten-photo-picture{display:contents}</style>','')
+ def clean(m):
+  tag=m.group()
+  if ' data-sahten-photo="1"' not in tag:return tag
+  tag=re.sub(r' (?:data-sahten-photo|srcset|sizes)="[^"]*"','',tag)
+  err=re.search(r' onerror="([^"]*)"',tag)
+  if err:
+   if not err[1].startswith('if(window.sahtenPhoto){window.sahtenPhoto.fallback(this)}else{') or 'removeAttribute' not in err[1]:raise ValueError('Unexpected previous static photo fallback')
+   tag=tag.replace(err[0],'',1)
+  return tag
+ chunks=re.split(r'(<script\b[^>]*>[\s\S]*?</script\s*>)',s,flags=re.I)
+ return ''.join(x if i%2 else re.sub(r'<img\b[^>]+>',clean,x) for i,x in enumerate(chunks))
 def static_img(s,maps):
  def apply(m):
   tag=m.group();found=re.search(r'\bsrc="([^"]+)"',tag)
@@ -122,7 +139,7 @@ def build(src,derivatives,out):
  m=json.loads((out/'menu.json').read_text())
  maps,runtime,n=compact_manifest(derivatives,m,out)
  for p in out.rglob('*.html'):
-  s=p.read_text()
+  s=remove_previous_photo_markup(p.read_text())
   if p.relative_to(out).as_posix()=='pedir/index.html':s=promo_images(checkout(s))
   before=s;s=static_img(s,maps)
   if s!=before or p.relative_to(out).as_posix() in ('index.html','pedir/index.html'):s=add_runtime(s,runtime)
