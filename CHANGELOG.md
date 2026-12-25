@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- App: al reconectar, verifica en Storage las fotos con nombre SHA-256, tamaño, formato y ETag antes de subirlas; evita volver a enviar archivos idénticos, mantiene cambios y recupera faltantes. Tras confirmar un estado operativo, consulta solo las áreas relacionadas, conservando respaldo periódico completo.
+
 ## 0.4.65
 
 - App: conserva sesión y datos locales ante límites 402/429, comparte pausa persistida por proyecto, evita ráfagas de renovación y permite una comprobación manual acotada. Reutiliza conciliación de ventas por versión confirmada para no descargar nuevamente la base completa al guardar; lecturas de conexión de pagos agrupadas por cuenta/negocio.
