@@ -1,0 +1,116 @@
+[
+  {
+    "page": "/",
+    "width": 390,
+    "DPR": 1,
+    "before": {
+      "cdnRequests": 0,
+      "storageRequests": 7,
+      "photoBytes": 1132849,
+      "publicRequests": 3,
+      "publicBytes": 35626
+    },
+    "after": {
+      "cdnRequests": 7,
+      "storageRequests": 0,
+      "photoBytes": 261741,
+      "publicRequests": 3,
+      "publicBytes": 26503
+    }
+  },
+  {
+    "page": "/",
+    "width": 390,
+    "DPR": 2,
+    "before": {
+      "cdnRequests": 0,
+      "storageRequests": 7,
+      "photoBytes": 1132849,
+      "publicRequests": 3,
+      "publicBytes": 35626
+    },
+    "after": {
+      "cdnRequests": 7,
+      "storageRequests": 0,
+      "photoBytes": 453761,
+      "publicRequests": 3,
+      "publicBytes": 26503
+    }
+  },
+  {
+    "page": "/",
+    "width": 1280,
+    "DPR": 1,
+    "before": {
+      "cdnRequests": 0,
+      "storageRequests": 7,
+      "photoBytes": 1132849,
+      "publicRequests": 3,
+      "publicBytes": 35626
+    },
+    "after": {
+      "cdnRequests": 7,
+      "storageRequests": 0,
+      "photoBytes": 261741,
+      "publicRequests": 3,
+      "publicBytes": 26503
+    }
+  },
+  {
+    "page": "/pedir/",
+    "width": 390,
+    "DPR": 1,
+    "before": {
+      "cdnRequests": 0,
+      "storageRequests": 16,
+      "photoBytes": 2433507,
+      "publicRequests": 5,
+      "publicBytes": 35710
+    },
+    "after": {
+      "cdnRequests": 32,
+      "storageRequests": 0,
+      "photoBytes": 370800,
+      "publicRequests": 5,
+      "publicBytes": 35710
+    }
+  },
+  {
+    "page": "/pedir/",
+    "width": 390,
+    "DPR": 2,
+    "before": {
+      "cdnRequests": 0,
+      "storageRequests": 17,
+      "photoBytes": 2617578,
+      "publicRequests": 5,
+      "publicBytes": 35710
+    },
+    "after": {
+      "cdnRequests": 32,
+      "storageRequests": 0,
+      "photoBytes": 370800,
+      "publicRequests": 5,
+      "publicBytes": 35710
+    }
+  },
+  {
+    "page": "/pedir/",
+    "width": 1280,
+    "DPR": 1,
+    "before": {
+      "cdnRequests": 0,
+      "storageRequests": 24,
+      "photoBytes": 3732373,
+      "publicRequests": 5,
+      "publicBytes": 35710
+    },
+    "after": {
+      "cdnRequests": 48,
+      "storageRequests": 0,
+      "photoBytes": 1823268,
+      "publicRequests": 5,
+      "publicBytes": 35710
+    }
+  }
+]
