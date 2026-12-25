@@ -1,5 +1,5 @@
 // Lo online dentro de la app real (jsdom): publicar, panel, roles, pedidos en vivo, build sin online.
-import { webcrypto } from 'node:crypto';
+import { webcrypto,createHash } from 'node:crypto';
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { buildTestBundle, openApp } from './app-harness.js';
 import { createMemoryAdapter } from '../src/project/adapters/memory.js';
@@ -509,17 +509,18 @@ describe('fotos en la nube desde la app real', () => {
   it('conserva las fotos locales y publica fotos nuevas y eliminadas con la opción automática', async () => {
     const a = await app(); await a.p.openDemo(); const w = a.window;
     Object.defineProperty(w.crypto, 'subtle', { value: webcrypto.subtle });
+    let inventory=[];
     const calls = backend(w, {
       '/auth/v1/token': { body: { access_token: 'T', refresh_token: 'R', expires_in: 3600, user: { id: 'u1' } } },
       '/rest/v1/stores?select': { body: [{ id: 'st-1', slug: 'mi-local' }] }, '/rest/v1/stores': { status: 204 },
-      '/rest/v1/orders': { body: [] }, '/rest/v1/menus': { status: 204 }, '/storage/v1/object/sahten-photos/': { body: {} },
+      '/rest/v1/orders': { body: [] }, '/rest/v1/menus': { status: 204 }, '/storage/v1/object/list/sahten-photos': () => ({body:inventory}), '/storage/v1/object/sahten-photos/': { body: {} },
     });
     await a.on.connect({ url: URL_OK, anonKey: ANON, slug: 'mi-local', email: 'owner@test.com', password: 'password' });
     const id = a.on.publish.currentMenu().products[0].id;
     w.SAHTEN_IMAGES[id] = 'data:image/png;base64,AQID'; w.SAHTEN.photos.refresh(id);
     expect(a.on.photoPublisher.info().pending).toBe(false); // desactivado por defecto
     a.on.setAutoPhotos(true); await a.on.photoPublisher.flush();
-    const uploads = calls.filter(c => c.url.includes('/storage/') && c.method === 'POST');
+    const uploads = calls.filter(c => c.url.includes('/storage/v1/object/sahten-photos/') && c.method === 'POST');
     expect(uploads).toHaveLength(1); expect([...uploads[0].body]).toEqual([1,2,3]);
     let menu = calls.filter(c => c.url.includes('/rest/v1/menus') && c.method === 'POST').at(-1).body.json;
     expect(menu.products.find(p => p.id === id).image).toMatch(/storage.*st-1\/[a-f0-9]{64}\.png/);
@@ -527,10 +528,17 @@ describe('fotos en la nube desde la app real', () => {
     expect(a.p.collect().online.menuConfig.autoSyncPhotos).toBe(true);
     a.ev("showPanel('nube')"); await a.on.ui.render();
     expect(w.document.getElementById('panel-nube').textContent).toMatch(/Fotos publicadas/);
+    // A new authenticated client resets the in-memory upload map. Inventory
+    // still recognises exact bytes and does not POST the same photo again.
+    inventory=[{id:'photo-fixture',name:uploads[0].url.split('/').at(-1),metadata:{size:3,mimetype:'image/png',eTag:'"'+createHash('md5').update(Buffer.from([1,2,3])).digest('hex')+'"'}}];
+    a.on.signOut();await a.on.signIn('owner@test.com','password');
+    await a.on.controller.syncMenu();
+    expect(calls.filter(c=>c.url.includes('/storage/v1/object/sahten-photos/')&&c.method==='POST')).toHaveLength(1);
+    expect(calls.filter(c=>c.url.includes('/storage/v1/object/list/sahten-photos'))).toHaveLength(2);
     delete w.SAHTEN_IMAGES[id]; w.SAHTEN.photos.refresh(id); await a.on.photoPublisher.flush();
     menu = calls.filter(c => c.url.includes('/rest/v1/menus') && c.method === 'POST').at(-1).body.json;
     expect(menu.products.find(p => p.id === id).image).toBeNull();
-    expect(calls.filter(c => c.url.includes('/storage/') && c.method === 'POST')).toHaveLength(1);
+    expect(calls.filter(c => c.url.includes('/storage/v1/object/sahten-photos/') && c.method === 'POST')).toHaveLength(1);
     a.on.signOut(); w.close();
   }, 60000);
 });
@@ -552,7 +560,7 @@ it('guardar horario usa solo su RPC, confirma en web y conserva el borrador de t
  const changed={...hours,weekly:hours.weekly.map((v,i)=>i===1?[{start:'12:00',end:'15:30'}]:v)};
  expect(w.SAHTEN.delivery.hours.save('opening',changed,'r1')).toBe(true);await a.on.hoursPublisher.flush();
  expect(a.on.hoursPublisher.info().pending).toBe(0);expect(d.querySelector('[data-hours-status=opening]').textContent).toContain('confirmado');
- const write=calls.find(c=>c.url.includes('/rpc/set_store_service_hours'));expect(write.body).toEqual({p_store_id:'st-1',p_kind:'opening',p_hours:changed,p_expected_revision:'r1'});expect(calls.some(c=>c.url.includes('/rest/v1/menus'))).toBe(false);expect(d.activeElement).toBe(price);expect(price.value).toBe('7777');
+ const write=calls.find(c=>c.url.includes('/rpc/set_store_service_hours'));expect(write.body).toEqual({p_store_id:'st-1',p_kind:'opening',p_hours:changed,p_expected_revision:'r1'});await vi.waitFor(()=>expect(calls.slice(calls.indexOf(write)+1).some(c=>c.url.includes('/rpc/get_store_service_hours'))).toBe(true));expect(calls.slice(calls.indexOf(write)+1).filter(c=>c.url.includes('/rpc/get_')).map(c=>c.url.split('/rpc/')[1]).sort()).toEqual(['get_store_delivery_configuration','get_store_service_hours']);expect(calls.some(c=>c.url.includes('/rest/v1/menus'))).toBe(false);expect(d.activeElement).toBe(price);expect(price.value).toBe('7777');
  }finally{a.window.close();}
 },60000);
 

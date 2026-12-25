@@ -131,7 +131,7 @@ export function createOnline({ w = window, project, events }) {
     context:()=>conn()?.storeId&&session.id?JSON.stringify([session.id,conn().url,conn().storeId]):'',
     enabled:()=>!!w.document&&ONLINE_ENABLED&&session.isOpen&&controller.info().signedIn&&!session.readOnly&&!remoteViewing&&writeScope(role())==='project',store:config,
   });
-  configurationPublisher.onChange(info=>{if(info.state==='publicado')readStates();if(w.document){w.SAHTEN.delivery?.configuration?.refreshStatus();ui.renderAvailability();}});
+  configurationPublisher.onChange(info=>{if(info.state==='publicado')readStates(true,['configuration','zones','hours','delivery']);if(w.document){w.SAHTEN.delivery?.configuration?.refreshStatus();ui.renderAvailability();}});
   w.addEventListener('sahten:delivery-configuration',e=>{if(!conn()?.storeId||session.readOnly||writeScope(role())!=='project')return;const value=e.detail?.value;if(value)configurationPublisher.set('configuration',clone(value));});
   const hoursPublisher=createAvailabilityPublisher({
     namespace:'service-hours',
@@ -140,28 +140,44 @@ export function createOnline({ w = window, project, events }) {
     context:()=>conn()?.storeId&&session.id?JSON.stringify([session.id,conn().url,conn().storeId]):'',
     enabled:()=>!!w.document&&ONLINE_ENABLED&&session.isOpen&&controller.info().signedIn&&!session.readOnly&&!remoteViewing&&writeScope(role())==='project',store:config,
   });
-  hoursPublisher.onChange(info=>{if(info.state==='publicado')readStates();if(w.document)w.SAHTEN.delivery?.hours?.refreshStatus();});
+  hoursPublisher.onChange(info=>{if(info.state==='publicado')readStates(true,['hours','configuration']);if(w.document)w.SAHTEN.delivery?.hours?.refreshStatus();});
   w.addEventListener('sahten:service-hours',e=>{if(!conn()?.storeId||session.readOnly||writeScope(role())!=='project')return;const {kind,value}=e.detail||{};if(['opening','delivery'].includes(kind)&&value)hoursPublisher.set(kind,clone(value));});
-  zonePublisher.onChange(info=>{if(info.state==='publicado')readStates();if(w.document){w.SAHTEN.delivery?.admin?.refreshOperational();ui.renderAvailability();}});
+  zonePublisher.onChange(info=>{if(info.state==='publicado')readStates(true,['zones','configuration']);if(w.document){w.SAHTEN.delivery?.admin?.refreshOperational();ui.renderAvailability();}});
   w.addEventListener('sahten:delivery-zone-state',e=>{if(!conn()?.storeId||session.readOnly||writeScope(role())!=='project')return;const {id,flag,value}=e.detail||{};zonePublisher.set(zoneStateKey(id,flag),value);});
-  deliveryPublisher.onChange(info=>{if(info.state==='publicado')readStates();if(w.document){w.SAHTEN.delivery?.operation?.render();ui.renderAvailability();}});
+  deliveryPublisher.onChange(info=>{if(info.state==='publicado')readStates(true,['delivery','configuration']);if(w.document){w.SAHTEN.delivery?.operation?.render();ui.renderAvailability();}});
   w.addEventListener('sahten:delivery-state',e=>{if(!conn()?.storeId||session.readOnly||writeScope(role())!=='project')return;deliveryPublisher.set('delivery',e.detail.enabled);});
-  salesPublisher.onChange(info=>{if(info.state==='publicado')readStates();if(w.document){w.SAHTEN.salesAvailability?.renderStatus();ui.renderAvailability();w._moAvailabilityStatus?.();}});
+  salesPublisher.onChange(info=>{if(info.state==='publicado')readStates(true,['availability']);if(w.document){w.SAHTEN.salesAvailability?.renderStatus();ui.renderAvailability();w._moAvailabilityStatus?.();}});
   w.addEventListener('sahten:sales-availability',e=>{if(!conn()?.storeId||session.readOnly||writeScope(role())!=='project')return;const {id,available,resumeAt}=e.detail||{};salesPublisher.set(id,available,resumeAt);});
-  let readingStates=false,lastStatesAt=0,lastStatesScope='',lastStatesClient=null;
-  async function readStates(force=true){
-    if(readingStates||!w.document||!controller.info().signedIn||!conn()?.storeId||remoteViewing||controller.client?.quotaBlocked?.())return;
-    const scope=JSON.stringify([session.id,conn().url,conn().storeId]);const readClient=controller.client;if(!force&&scope===lastStatesScope&&readClient===lastStatesClient&&Date.now()-lastStatesAt<120000)return;lastStatesScope=scope;lastStatesClient=readClient;lastStatesAt=Date.now();
-    readingStates=true;const id=session.id,storeId=conn().storeId,url=conn().url,deliveryBefore=w._getTiendaConfig?.().deliveryEnabled,zoneBefore=clone(w._getTiendaConfig?.().deliveryV2||null),hoursBefore=clone(w._getTiendaConfig?.()||{});
-    try{const [remote,delivery,zones,hours,configuration]=await Promise.all([controller.readAvailability(),controller.readDeliveryAvailability().catch(()=>null),controller.readDeliveryZoneState().catch(()=>null),controller.readServiceHours().catch(()=>null),controller.readDeliveryConfiguration().catch(()=>null)]);if(!w.document||readClient!==controller.client||id!==session.id||storeId!==conn()?.storeId||url!==conn()?.url)return;let changed=false;
+  const allStateAreas=['availability','delivery','zones','hours','configuration'];
+  let readingStates=false,lastStatesAt=0,lastStatesScope='',lastStatesClient=null,pendingStateRead=null,activeStateRead=null;
+  async function readStates(force=true,areas=allStateAreas){
+    if(!w.document||!controller.info().signedIn||!conn()?.storeId||remoteViewing||controller.client?.quotaBlocked?.())return;
+    const scope=JSON.stringify([session.id,conn().url,conn().storeId]),readClient=controller.client;
+    const selected=new Set(areas.filter(a=>allStateAreas.includes(a))),full=selected.size===allStateAreas.length;
+    if(!selected.size)return;
+    if(!force&&full&&scope===lastStatesScope&&readClient===lastStatesClient&&Date.now()-lastStatesAt<120000)return;
+    if(readingStates){
+      if(full&&activeStateRead?.full&&activeStateRead.scope===scope&&activeStateRead.client===readClient)return;
+      if(!pendingStateRead||pendingStateRead.scope!==scope||pendingStateRead.client!==readClient)pendingStateRead={scope,client:readClient,areas:new Set()};
+      for(const area of selected)pendingStateRead.areas.add(area);
+      return;
+    }
+    if(full){lastStatesScope=scope;lastStatesClient=readClient;lastStatesAt=Date.now();}
+    readingStates=true;activeStateRead={scope,client:readClient,full};const id=session.id,storeId=conn().storeId,url=conn().url,deliveryBefore=w._getTiendaConfig?.().deliveryEnabled,zoneBefore=clone(w._getTiendaConfig?.().deliveryV2||null),hoursBefore=clone(w._getTiendaConfig?.()||{});
+    const read=(area,fn)=>selected.has(area)?fn().catch(()=>null):Promise.resolve(null);
+    try{const [remote,delivery,zones,hours,configuration]=await Promise.all([read('availability',()=>controller.readAvailability()),read('delivery',()=>controller.readDeliveryAvailability()),read('zones',()=>controller.readDeliveryZoneState()),read('hours',()=>controller.readServiceHours()),read('configuration',()=>controller.readDeliveryConfiguration())]);if(!w.document||readClient!==controller.client||id!==session.id||storeId!==conn()?.storeId||url!==conn()?.url)return;let changed=false;
       if(delivery&&!deliveryPublisher.info().changes.delivery&&deliveryBefore===w._getTiendaConfig?.().deliveryEnabled)w.SAHTEN.delivery?.operation?.applyRemote(delivery);
       if(zones)w.SAHTEN.delivery?.zoneOperation?.applyRemote(zones,zoneBefore);
       if(hours)w.SAHTEN.delivery?.hours?.applyRemote(hours,hoursBefore);
       if(configuration)w.SAHTEN.delivery?.configuration?.applyRemote(configuration,hoursBefore);
-      for(const row of remote.sales||[]){const p=w.PRODUCTS?.find(p=>p.id===row.id);if(!p||salesPublisher.info().changes[row.id])continue;if(JSON.stringify(row.salesAvailability)!==JSON.stringify(p.salesAvailability)){p.salesAvailability=row.salesAvailability;changed=true;}}
-      for(const row of remote.visibility||[]){const p=w.PRODUCTS?.find(p=>p.id===row.id);if(!p||p.recetaOnly||availability.info().changes[row.id]||!w.MENU_CONFIG)continue;const hidden=w.MENU_CONFIG.hiddenProducts||[];if(hidden.includes(row.id)===row.visible){w.MENU_CONFIG.hiddenProducts=row.visible?hidden.filter(x=>x!==row.id):[...hidden,row.id];changed=true;}}
+      for(const row of remote?.sales||[]){const p=w.PRODUCTS?.find(p=>p.id===row.id);if(!p||salesPublisher.info().changes[row.id])continue;if(JSON.stringify(row.salesAvailability)!==JSON.stringify(p.salesAvailability)){p.salesAvailability=row.salesAvailability;changed=true;}}
+      for(const row of remote?.visibility||[]){const p=w.PRODUCTS?.find(p=>p.id===row.id);if(!p||p.recetaOnly||availability.info().changes[row.id]||!w.MENU_CONFIG)continue;const hidden=w.MENU_CONFIG.hiddenProducts||[];if(hidden.includes(row.id)===row.visible){w.MENU_CONFIG.hiddenProducts=row.visible?hidden.filter(x=>x!==row.id):[...hidden,row.id];changed=true;}}
       if(changed){w._saveMenuConfig?.();if(!session.readOnly)project.markDirty();w._moAvailabilityStatus?.();if(w.currentPanel==='mostrador')w.renderMostrador();if(w.currentPanel==='menuonline')w.renderMenuOnline?.();if(w.currentPanel==='productos')w.renderProductos();}
-    }catch{/* servidor anterior o desconectado: no cambia el proyecto ni publica datos */}finally{readingStates=false;}
+    }catch{/* servidor anterior o desconectado: no cambia el proyecto ni publica datos */}finally{
+      readingStates=false;activeStateRead=null;
+      const next=pendingStateRead;pendingStateRead=null;
+      if(next&&w.document&&next.client===controller.client&&next.scope===JSON.stringify([session.id,conn().url,conn().storeId]))void readStates(true,[...next.areas]);
+    }
   }
   const stateTimer=w.setInterval(()=>{if(w.document?.visibilityState!=='hidden')readStates(false);},120000);
   w.addEventListener('beforeunload',()=>{w.clearInterval(stateTimer);availability.cancel();salesPublisher.cancel(); deliveryPublisher.cancel(); zonePublisher.cancel(); hoursPublisher.cancel(); configurationPublisher.cancel();});

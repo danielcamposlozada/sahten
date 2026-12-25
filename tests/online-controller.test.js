@@ -274,7 +274,7 @@ describe('subida de fotos antes de publicar el menú', () => {
   });
   it('cambiar de proyecto durante la subida impide publicar en la tienda nueva', async () => {
     let finish, started; const uploading = new Promise(r => { started = r; });
-    const s = photos({ '/storage/': () => { started(); return new Promise(r => { finish = r; }); } }); await s.ctl.resume();
+    const s = photos({ '/storage/v1/object/list/sahten-photos': {body:[]}, '/storage/': () => { started(); return new Promise(r => { finish = r; }); } }); await s.ctl.resume();
     const result = s.ctl.syncMenu(); await uploading;
     s.host.conn.storeId = 'st-other'; finish({ body: {} });
     await expect(result).rejects.toMatchObject({ code: 'project_changed' });

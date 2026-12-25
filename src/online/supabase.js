@@ -369,6 +369,10 @@ export function createClient({ url, anonKey, fetchImpl, WebSocketImpl, now = () 
   }
 
   const storage = {
+    async list(storeId,{limit=100,offset=0}={}) {
+      if (!auth.user || !/^[a-zA-Z0-9_-]+$/.test(storeId||'')) throw new SupabaseError('Iniciá sesión y conectá la tienda para consultar fotos.',{code:'no_session'});
+      return authed('/storage/v1/object/list/sahten-photos',{method:'POST',body:{prefix:storeId,limit,offset,sortBy:{column:'name',order:'asc'}}});
+    },
     async upload(path, bytes, contentType) {
       if (!auth.user) throw new SupabaseError('Iniciá sesión para subir fotos.', { code: 'no_session' });
       return authed('/storage/v1/object/sahten-photos/' + path.split('/').map(encodeURIComponent).join('/'), {

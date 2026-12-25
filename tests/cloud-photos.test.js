@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import {createHash,randomBytes} from 'node:crypto';
+import {photoETag} from '../src/online/photo-etag.js';
 import { createImageStore, menuWithCloudImages, decodePhoto } from '../src/online/images.js';
 import { createPhotoPublisher } from '../src/online/photoPublisher.js';
 import { createClient, SupabaseError } from '../src/online/supabase.js';
@@ -163,4 +165,60 @@ describe('publicación automática', () => {
     const busy = s.q.flush(); s.q.cancel(); s.context('b'); finish(); await busy;
     expect(s.q.info()).toMatchObject({ pending: false, state: 'sin cambios' });
   });
+});
+
+describe('fresh session inventory reconciliation',()=>{
+ const makePhoto=i=>'data:image/png;base64,'+Buffer.from([0,i%256,Math.floor(i/256),1]).toString('base64');
+ const rowsOf=files=>[...files.entries()].map(([path,bytes])=>({id:path,name:path.split('/').at(-1),metadata:{size:bytes.length,mimetype:'image/png',eTag:'"'+createHash('md5').update(bytes).digest('hex')+'"'}}));
+ it('53 existing photos on reconnect: 0 POST uploads, two pages for 161 objects; one new and one missing each uploaded',async()=>{
+   const s=storage(),photos=Object.fromEntries(Array.from({length:53},(_,i)=>['p'+i,makePhoto(i)]));
+   const other=Object.fromEntries(Array.from({length:108},(_,i)=>['p'+i,makePhoto(i+53)]));
+   await s.images.prepare({images:{...photos,...Object.fromEntries(Object.entries(other).map(([k,v])=>['other'+k,v]))}},'store1');
+   const seeded=s.client.storage.upload.mock.calls.length;expect(seeded).toBe(161);
+   s.client.storage.upload.mockClear();
+   s.client.auth={user:{id:'owner'}};
+   s.client.storage.list=vi.fn(async(store,{limit,offset})=>rowsOf(new Map([...s.files].filter(([k])=>k.startsWith(store+'/')))).slice(offset,offset+limit));
+   let time=0;const next=createImageStore(s.client,{now:()=>time,ttlMs:100});
+   const remote=await next.prepare({images:photos},'store1');
+   expect(Object.keys(remote.images)).toHaveLength(53);
+   expect(s.client.storage.upload).toHaveBeenCalledTimes(0);expect(s.client.storage.list).toHaveBeenCalledTimes(2);
+   const missing=remote.images.p0.split('/sahten-photos/')[1];s.files.delete(missing);time=101;
+   const changed={...photos,p1:makePhoto(240)};delete changed.p2;
+   const result=await next.prepare({images:changed},'store1');
+   expect(s.client.storage.upload).toHaveBeenCalledTimes(2);
+   expect(result.images.p0).toBe(remote.images.p0);expect(result.images.p1).not.toBe(remote.images.p1);expect(result.images.p2).toBeUndefined();
+   expect(s.client.storage.list).toHaveBeenCalledTimes(4);
+ });
+ it('metadata mismatch repairs canonical path; same-size corruption detected on restore invalidates inventory',async()=>{
+   const s=storage();const file=await s.images.prepare({images:{p:PHOTO}},'store1'),path=file.images.p.split('/sahten-photos/')[1];
+   s.client.storage.upload.mockClear();s.client.auth={user:{id:'u'}};
+   s.client.storage.list=vi.fn(async()=>rowsOf(s.files));s.files.set(path,new Uint8Array([1]));
+   const next=createImageStore(s.client);await next.prepare({images:{p:PHOTO}},'store1');expect(s.client.storage.upload).toHaveBeenCalledTimes(1);
+   s.files.set(path,new Uint8Array([9,9,9]));await expect(next.restore(file)).rejects.toThrow(/verificar/);
+   // The invalidated cache checks the changed same-size ETag and repairs on next prepare.
+   expect(s.client.storage.download).toHaveBeenCalled();await next.prepare({images:{p:PHOTO}},'store1');expect(s.client.storage.upload).toHaveBeenCalledTimes(2);
+ });
+ it.each([402,429,403])('inventory error %s never falls back to mass uploads',async(status)=>{
+   const s=storage();s.client.storage.list=vi.fn(async()=>{throw new SupabaseError('no inventory',{status});});
+   const next=createImageStore(s.client);
+   await expect(next.prepare({images:{a:PHOTO,b:makePhoto(5)}},'store1')).rejects.toMatchObject({status});
+   expect(s.client.storage.upload).not.toHaveBeenCalled();
+ });
+ it('session and store isolation, and concurrent preparation shares listing and upload',async()=>{
+   const s=storage();s.client.auth={user:{id:'a'}};
+   s.client.storage.list=vi.fn(async()=>[]);const next=createImageStore(s.client);
+   await Promise.all([next.upload({p:PHOTO},'store1'),next.upload({p:PHOTO},'store1')]);
+   expect(s.client.storage.list).toHaveBeenCalledTimes(1);expect(s.client.storage.upload).toHaveBeenCalledTimes(1);
+   await next.upload({p:PHOTO},'store2');expect(s.client.storage.list).toHaveBeenCalledTimes(2);
+   s.client.auth.user={id:'b'};await next.upload({p:PHOTO},'store1');expect(s.client.storage.list).toHaveBeenCalledTimes(3);
+ });
+ it('authenticated list API sends only exact folder, bounded pagination and public key',async()=>{
+   const calls=[],client=createClient({url:URL,anonKey:'sb_publishable_fixture',session:{access_token:'owner',refresh_token:'refresh',expires_at:9e9,user:{id:'u'}},fetchImpl:async(url,opts)=>{calls.push({url,opts});return {ok:true,status:200,json:async()=>[]};}});
+   await client.storage.list('store-1',{offset:100});expect(calls[0].url).toBe(URL+'/storage/v1/object/list/sahten-photos');expect(JSON.parse(calls[0].opts.body)).toEqual({prefix:'store-1',limit:100,offset:100,sortBy:{column:'name',order:'asc'}});expect(calls[0].opts.headers.Authorization).toBe('Bearer owner');
+ });
+});
+
+it('transport ETag MD5 matches Node crypto over RFC vectors, block boundaries and random image bytes',()=>{
+ for(const bytes of [Buffer.from(''),Buffer.from('abc'),Buffer.from('message digest'),...([1,55,56,63,64,65,127,128,129,1024,131072].map(n=>randomBytes(n)))])
+  expect(photoETag(bytes)).toBe(createHash('md5').update(bytes).digest('hex'));
 });
