@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 0.4.66
+
 - App: al reconectar, verifica en Storage las fotos con nombre SHA-256, tamaño, formato y ETag antes de subirlas; evita volver a enviar archivos idénticos, mantiene cambios y recupera faltantes. Tras confirmar un estado operativo, consulta solo las áreas relacionadas, conservando respaldo periódico completo.
 
 ## 0.4.65

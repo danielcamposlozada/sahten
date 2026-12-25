@@ -29,6 +29,12 @@
 
 ---
 
+## 2026-12-25 — Release escritorio 0.4.66 — OpenAI Codex
+
+- Autorización de publicar solo optimización #200 head aa1cabdd; CI 51863405903 185 archivos, 1574 tests, builds online/offline OK. Merge exacto 0482752c (árbol PR verificado). Versiones 0.4.66 alineadas, sin cambios web/DB/plan, sin #197 ni otros PR. Canonical web antes a9ffb83a. Release instaladores pendiente de verificación. Rollback: usar instalador firmado 0.4.65, guardar/resguardar archivo local primero; no borrar objetos, no restaurar BD ni revertir web. Hardware y requests reales después de actualización no probados.
+
+---
+
 ## 2026-12-25 — Evitar reenvíos de fotos y refrescos de estado — OpenAI Codex
 
 - **Base:** main a56959a (app 0.4.65). No integrar #197/195/196 ni editar web/Edge/Supabase. Evidencia read-only 22:36–23:09 UTC: 53 POST a objetos distintos existentes, 10,7 MB ingress y 52 OPTIONS; 161 objetos/24,3 MB sin creación nueva, 53 updated. 37/37 muestras de fotos exactas verificadas por agente web: SHA-256 del contenido = nombre y MD5 local = metadata.eTag. No se demuestra que todas las 53 escrituras históricas fueron bytes idénticos.
