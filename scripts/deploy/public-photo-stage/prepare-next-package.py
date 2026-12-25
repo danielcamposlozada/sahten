@@ -35,7 +35,10 @@ def approved_sources(menu):
     s=menu['supabase'];u=urlsplit(s['url']);store=s['storeId']
     if u.scheme!='https' or not re.fullmatch(r'[a-z0-9]+\.supabase\.co',u.netloc) or u.path not in ('','/') or u.query or u.fragment or not re.fullmatch(r'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}',store):raise ValueError('Unexpected public source origin')
     origin=u.scheme+'://'+u.netloc;prefix=origin+'/storage/v1/object/public/sahten-photos/'+store+'/'
-    urls={p.get('image') for p in menu['products']}|set(menu.get('config',{}).get('categoryImages',{}).values())|set(menu.get('site',{}).get('images',{}).values())
+    # The source builder intentionally preserves site editorial metadata from its
+    # previous deployment. Do not fetch obsolete site.image URLs as if live product
+    # material: generated hero/product tiles choose an actual catalogue photo.
+    urls={p.get('image') for p in menu['products']}|set(menu.get('config',{}).get('categoryImages',{}).values())
     exact={};skipped=[]
     for url in sorted(x for x in urls if isinstance(x,str) and x):
         if url.startswith(prefix):
