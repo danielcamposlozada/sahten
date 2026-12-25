@@ -77,6 +77,8 @@ jobs:
         run: python -m pip install --disable-pip-version-check -r scripts/deploy/public-photo-stage/requirements.txt
       - name: Probar identidad, reemplazo y reutilización de fotos
         run: python -m unittest discover -s scripts/deploy/public-photo-stage -p 'test_*.py' -v
+      - name: Probar rollback sólo sobre el deployment actual
+        run: node --test scripts/deploy/public-photo-stage/test-rollback-guard.mjs
       - name: Leer la producción de origen en Cloudflare
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -240,6 +242,28 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || '897988dca067b1fdc6daf228fce49ab7' }}
           command: pages deploy sahten-promo-export --project-name sahten-menu --branch main
+      - name: Confirmar identidad del deployment recién publicado
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || '897988dca067b1fdc6daf228fce49ab7' }}
+          DEPLOYED_ID: ${{ steps.deploy_pages.outputs.pages-deployment-id }}
+        run: |
+          set -euo pipefail
+          source=$(node -p "require('./sahten-promo-export/_deployment-report.json').sourceDeploymentId")
+          [[ "$DEPLOYED_ID" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || { echo "::error::Wrangler no devolvió el ID de deployment; no se permite rollback automático."; exit 1; }
+          current=""
+          for i in {1..5}; do
+            data=$(curl --fail --silent --show-error -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/pages/projects/sahten-menu")
+            current=$(echo "$data" | jq -er '.result.canonical_deployment.id')
+            [[ "$current" == "$DEPLOYED_ID" ]] && break
+            [[ "$current" == "$source" ]] || { echo "::error::Otro deployment pasó a producción; no se revierte."; exit 1; }
+            sleep 2
+          done
+          node --input-type=module - "$source" "$DEPLOYED_ID" "$current" <<'NODE'
+          import {verifiedRollbackTarget} from './scripts/deploy/public-photo-stage/rollback-guard.mjs';
+          verifiedRollbackTarget(...process.argv.slice(2));
+          console.log('Deployment canonical exacto confirmado.');
+          NODE
       - name: "Verificar producción: descuentos, productos y checkout"
         run: |
           set -euo pipefail
@@ -253,7 +277,7 @@ jobs:
              const commercial=Object.fromEntries(['products','config','payments','promotions','delivery','cartRecommendations'].map(k=>[k,d[k]??null]));
              const digest=crypto.createHash('sha256').update(JSON.stringify(canonical(commercial))).digest('hex');
              if(digest!==report.commercialFingerprint)process.exit(1);
-            })" && curl --fail --silent --show-error "https://sahten.online/pedir/?verify=$GITHUB_RUN_ID-$i" | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{if(!s.includes('data-upsell-consult')||!s.includes('upsell-offer')||!s.includes('function couponSection()'))process.exit(1)})" && curl --fail --silent --show-error "https://sahten.online/?verify=$GITHUB_RUN_ID-$i" | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{if(!s.includes('data-editorial=\"sahten-c-3\"'))process.exit(1)})"; then
+            })" && curl --fail --silent --show-error "https://sahten.online/pedir/?verify=$GITHUB_RUN_ID-$i" | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{if(!s.includes('data-upsell-consult')||!s.includes('upsell-offer')||!s.includes('function couponSection()')||!s.includes('/photos/v1/runtime-'))process.exit(1)})" && curl --fail --silent --show-error "https://sahten.online/?verify=$GITHUB_RUN_ID-$i" | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{if(!s.includes('data-editorial=\"sahten-c-3\"')||!s.includes('/photos/v1/runtime-'))process.exit(1)})"; then
               if node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const {analyticsMeasurementId}=JSON.parse(fs.readFileSync('sahten-promo-export/_deployment-report.json','utf8'));
@@ -267,6 +291,18 @@ jobs:
             if(analyticsMeasurementId&&!html.includes('data-measurement-id="'+analyticsMeasurementId+'"'))throw new Error('No se verificó GA4 en '+url.pathname);
             if(page==='home'&&(html.match(/id="restaurant-schema"/g)||[]).length!==1)throw new Error('La portada publicada no tiene exactamente una ficha Restaurant (id="restaurant-schema")');
           }));
+          // Confirmar descriptor y un asset CDN exactamente igual al paquete; jamás bajar el original Storage.
+          const {createHash}=await import('node:crypto');
+          const checksum=b=>createHash('sha256').update(b).digest('hex');
+          const localIndex=fs.readFileSync('sahten-promo-export/public-photo-index.json');
+          const indexRes=await fetch('https://sahten.online/public-photo-index.json?verify='+process.env.GITHUB_RUN_ID,{signal:AbortSignal.timeout(10000)});
+          if(!indexRes.ok||checksum(Buffer.from(await indexRes.arrayBuffer()))!==checksum(localIndex))throw new Error('Descriptor público distinto del paquete');
+          if(!/no-cache/i.test(indexRes.headers.get('cache-control')||''))throw new Error('Descriptor mutable sin no-cache');
+          const sample=Object.values(JSON.parse(localIndex).photos).flatMap(x=>x.variants)[0];
+          if(sample){
+            const photoRes=await fetch('https://sahten.online'+sample.src,{signal:AbortSignal.timeout(10000)});
+            if(!photoRes.ok||checksum(Buffer.from(await photoRes.arrayBuffer()))!==sample.sha256||!/immutable/i.test(photoRes.headers.get('cache-control')||''))throw Error('No se verificó el derivado inmutable');
+          }
           // Páginas de barrio con su H1, 404 real, redirecciones 301 (con anti-caché) y bloque de barrios en la página madre.
           // Lógica con pruebas en tests/verify-live-barrios.test.js; sin dependencias (este job no corre npm ci).
           const {verifyLiveBarrios}=await import('./scripts/deploy/verify-live-barrios.mjs');
@@ -289,10 +325,15 @@ jobs:
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || '897988dca067b1fdc6daf228fce49ab7' }}
+          DEPLOYED_ID: ${{ steps.deploy_pages.outputs.pages-deployment-id }}
         run: |
+          set -euo pipefail
           source=$(node -p "require('./sahten-promo-export/_deployment-report.json').sourceDeploymentId")
+          data=$(curl --fail --silent --show-error -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/pages/projects/sahten-menu")
+          current=$(echo "$data" | jq -er '.result.canonical_deployment.id')
+          target=$(node --input-type=module -e "import {verifiedRollbackTarget} from './scripts/deploy/public-photo-stage/rollback-guard.mjs'; console.log(verifiedRollbackTarget(...process.argv.slice(1)))" "$source" "$DEPLOYED_ID" "$current")
           curl --fail --silent --show-error -X POST \
             -H "Authorization: Bearer $CF_TOKEN" \
             -H 'Content-Type: application/json' \
             -d '{}' \
-            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/pages/projects/sahten-menu/deployments/$source/rollback"
+            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/pages/projects/sahten-menu/deployments/$target/rollback"
